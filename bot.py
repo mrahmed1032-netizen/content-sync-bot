@@ -5,7 +5,7 @@ from io import BytesIO
 import feedparser
 import requests
 from bs4 import BeautifulSoup
-from PIL import Image, ImageEnhance
+from PIL import Image, ImageEnhance, ImageOps
 from google import genai
 from google.genai import types
 
@@ -130,25 +130,28 @@ def fetch_article_data(url, summary):
     if len(full_text) < 250:
         full_text = BeautifulSoup(summary, "html.parser").get_text()
     return full_text, image_url
-
 def rewrite_with_gemini(title, content, style):
     client = genai.Client(api_key=GEMINI_API_KEY)
     prompt = f"""
-    أنت رئيس تحرير موقع فيروسي عربي مشهور (ترندا Buzz).
+    أنت رئيس تحرير ومدقق لغوي في موقع فيروسي عربي مشهور (ترندا Buzz).
     المطلوب: اقرأ الخبر التالي، افهم فكرته، وأعد صياغته بالكامل بأسلوبك ككاتب محترف (وليس ترجمة حرفية).
     
     الأسلوب المطلوب لهذا القسم: {style}
     
     الشروط الإلزامية:
-    1. اكتب عنواناً عربياً مشوقاً وجذاباً يثير الفضول للنقر (بدون تضليل).
-    2. اجعل المقال غنياً ومفيداً بطول يتراوح بين 400 إلى 600 كلمة.
+    1. اكتب عنواناً عربياً مشوقاً وجذاباً يثير الفضول للنقر ومهيأ للظهور في Google Discover (بدون تضليل).
+    2. اجعل المقال غنياً ومفيداً بطول يتراوح بين 450 إلى 650 كلمة.
     3. قسّم المقال إلى فقرات قصيرة باستخدام وسوم HTML (<p>) وعناوين فرعية (<h2>).
     4. أضف في نهاية المقال فقرة قصيرة بعنوان <h2>أسئلة شائعة حول الموضوع</h2> تحتوي على سؤالين وإجابتيهما لزيادة قوة السيو.
+    5. استخرج كلمة مفتاحية رئيسية (Focus Keyword) من كلمتين إلى 4 كلمات، واكتب وصف ميتا (Meta Description) مشوقاً بطول 140 إلى 155 حرفاً يتضمن الكلمة المفتاحية.
+    6. قم بمراجعة لغوية وإملائية دقيقة جداً للنص بالكامل للتأكد من خلوه تماماً من الكلمات المكررة بالخطأ أو الركاكة.
 
     أرجع النتيجة بصيغة JSON فقط بهذا الهيكل الدقيق:
     {{
         "new_title": "العنوان العربي الجديد",
-        "html_content": "محتوى المقال المنسق بوسوم HTML"
+        "html_content": "محتوى المقال المنسق بوسوم HTML",
+        "focus_keyword": "الكلمة المفتاحية الرئيسية",
+        "meta_description": "وصف الميتا الجذاب لمحركات البحث"
     }}
 
     الخبر الأصلي:
@@ -160,12 +163,12 @@ def rewrite_with_gemini(title, content, style):
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            temperature=0.7
+            temperature=0.65
         )
     )
     return json.loads(response.text)
 
-def upload_image_to_wp(image_url):
+def upload_image_to_wp(image_url, alt_text):
     if not image_url:
         return None
     try:
@@ -173,19 +176,20 @@ def upload_image_to_wp(image_url):
         res = requests.get(image_url, headers=headers_dl, timeout=20)
         res.raise_for_status()
         img = Image.open(BytesIO(res.content)).convert("RGB")
+        
         w, h = img.size
-        crop_x = int(w * 0.06)
-        crop_y = int(h * 0.06)
+        crop_x = int(w * 0.05)
+        crop_y = int(h * 0.05)
         img = img.crop((crop_x, crop_y, w - crop_x, h - crop_y))
-        if img.width > 1200:
-            ratio = 1200 / float(img.width)
-            new_height = int(float(img.height) * ratio)
-            img = img.resize((1200, new_height), Image.Resampling.LANCZOS)
+        
+        img = ImageOps.fit(img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.35))
         img = ImageEnhance.Contrast(img).enhance(1.04)
         img = ImageEnhance.Sharpness(img).enhance(1.05)
+        
         webp_io = BytesIO()
-        img.save(webp_io, format="WEBP", quality=82)
+        img.save(webp_io, format="WEBP", quality=84)
         webp_data = webp_io.getvalue()
+        
         media_endpoint = f"{WP_URL}/wp-json/wp/v2/media"
         headers_wp = {
             "Content-Disposition": f'attachment; filename="trendabuzz-{int(time.time())}.webp"',
@@ -202,21 +206,36 @@ def upload_image_to_wp(image_url):
             print("خطأ 401: تأكد من اسم المستخدم وكلمة مرور التطبيقات في ووردبريس!")
             return "AUTH_ERROR"
         wp_res.raise_for_status()
-        return wp_res.json().get("id")
+        media_id = wp_res.json().get("id")
+        
+        if media_id and alt_text:
+            requests.post(
+                f"{media_endpoint}/{media_id}",
+                json={"alt_text": alt_text, "title": alt_text},
+                auth=(WP_USER, WP_APP_PASS),
+                timeout=15
+            )
+        return media_id
     except Exception as e:
         print(f"تعذر رفع الصورة: {e}")
         return None
 
-def publish_to_wordpress(title, content, category_id, media_id):
+def publish_to_wordpress(ai_data, category_id, media_id):
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
     payload = {
-        "title": title,
-        "content": content,
+        "title": ai_data["new_title"],
+        "content": ai_data["html_content"],
+        "excerpt": ai_data.get("meta_description", ""),
         "status": "publish",
-        "categories": [category_id]
+        "categories": [category_id],
+        "meta": {
+            "rank_math_focus_keyword": ai_data.get("focus_keyword", ""),
+            "rank_math_description": ai_data.get("meta_description", "")
+        }
     }
     if media_id and media_id != "AUTH_ERROR":
         payload["featured_media"] = media_id
+        
     res = requests.post(
         post_endpoint,
         json=payload,
@@ -243,17 +262,12 @@ def main():
                 try:
                     raw_text, orig_img = fetch_article_data(link, entry.get("summary", ""))
                     ai_data = rewrite_with_gemini(entry.get("title", ""), raw_text, category["style"])
-                    print("جاري معالجة ورفع الصورة البارزة...")
-                    media_id = upload_image_to_wp(orig_img)
+                    print("جاري معالجة الصورة بمقاس Google Discover (1200x675)...")
+                    media_id = upload_image_to_wp(orig_img, ai_data["new_title"])
                     if media_id == "AUTH_ERROR":
                         return
-                    print("جاري نشر المقال في ووردبريس...")
-                    post_link = publish_to_wordpress(
-                        ai_data["new_title"],
-                        ai_data["html_content"],
-                        category["id"],
-                        media_id
-                    )
+                    print("جاري نشر المقال مع بيانات Rank Math...")
+                    post_link = publish_to_wordpress(ai_data, category["id"], media_id)
                     save_posted_url(link)
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                     print(f"تم النشر بنجاح! الرابط: {post_link}")
