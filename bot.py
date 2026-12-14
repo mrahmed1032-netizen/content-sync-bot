@@ -26,21 +26,23 @@ CATEGORIES_CONFIG = [
         "name": "ترند الآن",
         "id": 1,
         "feeds": [
+            make_url("https://google.com", "/rss/search?q=ترند+السوشيال+ميديا+OR+تصدر+الترند&hl=ar&gl=EG&ceid=EG:ar"),
+            make_url("https://google.com", "/rss/search?q=تونس+OR+المغرب+OR+السعودية+ترند&hl=ar&gl=TN&ceid=TN:ar"),
             make_url("boredpanda.com", "/feed/"),
-            make_url("upworthy.com", "/feeds/feed.rss"),
-            make_url("buzzfeed.com", "/index.xml")
+            make_url("upworthy.com", "/feeds/feed.rss")
         ],
-        "style": "أسلوب صحفي سريع ومباشر ومشوق، يبدأ بجذب الانتباه ويلخص القصة الرائجة ولماذا يتحدث عنها الجميع."
+        "style": "أسلوب صحفي سريع ومباشر ومشوق يلائم الذوق العربي، يبدأ بجذب الانتباه ويلخص القصة الرائجة ولماذا يتحدث عنها الجمهور."
     },
     {
         "name": "المشاهير والنجوم",
         "id": 5,
         "feeds": [
-            make_url("eonline.com", "/syndication/feeds/rssfeeds/topstories.xml"),
+            make_url("https://google.com", "/rss/search?q=أخبار+الفن+والمشاهير+العرب&hl=ar&gl=EG&ceid=EG:ar"),
+            make_url("https://google.com", "/rss/search?q=نجوم+الفن+العرب+OR+دراما+عربية&hl=ar&gl=LB&ceid=LB:ar"),
             make_url("people.com", "/feed/"),
-            make_url("https://google.com", "/rss/search?q=أخبار+المشاهير+والفن&hl=ar&gl=EG&ceid=EG:ar")
+            make_url("variety.com", "/feed/")
         ],
-        "style": "أسلوب مجلات الفن والمنوعات الجذاب، مع التركيز على الكواليس والتفاصيل المثيرة للاهتمام بأسلوب راقٍ."
+        "style": "أسلوب مجلات الفن والمنوعات العربية الجذاب، مع التركيز على الكواليس والتفاصيل المثيرة للاهتمام بأسلوب راقٍ."
     },
     {
         "name": "عجائب وغرائب",
@@ -118,11 +120,13 @@ def fetch_article_data(url, summary):
     image_url = None
     full_text = ""
     try:
-        res = requests.get(url, headers=headers, timeout=15)
+        res = requests.get(url, headers=headers, timeout=15, allow_redirects=True)
         soup = BeautifulSoup(res.text, "html.parser")
         og_img = soup.find("meta", property="og:image")
         if og_img and og_img.get("content"):
-            image_url = og_img["content"]
+            candidate = og_img["content"]
+            if "googleusercontent.com" not in candidate and "gstatic.com" not in candidate:
+                image_url = candidate
         paragraphs = [p.get_text().strip() for p in soup.find_all("p") if len(p.get_text().strip()) > 40]
         full_text = "\n".join(paragraphs[:15])
     except Exception as e:
@@ -130,24 +134,28 @@ def fetch_article_data(url, summary):
     if len(full_text) < 250:
         full_text = BeautifulSoup(summary, "html.parser").get_text()
     return full_text, image_url
-def rewrite_with_gemini(title, content, style):
+def rewrite_with_gemini(title, content, style, category_name):
     client = genai.Client(api_key=GEMINI_API_KEY)
     prompt = f"""
-    أنت رئيس تحرير ومدقق لغوي في موقع فيروسي عربي مشهور (ترندا Buzz).
-    المطلوب: اقرأ الخبر التالي، افهم فكرته، وأعد صياغته بالكامل بأسلوبك ككاتب محترف (وليس ترجمة حرفية).
-    
-    الأسلوب المطلوب لهذا القسم: {style}
-    
-    الشروط الإلزامية:
+    أنت رئيس تحرير ومدقق لغوي في موقع فيروسي عربي مشهور (ترندا Buzz) موجه للجمهور العربي.
+    القسم الحالي: {category_name}
+    الأسلوب المطلوب: {style}
+
+    خطوة الفلترة الإلزامية قبل الكتابة:
+    - إذا كان الخبر يتعلق بشخصية أو فنان أجنبي ثانوي/مغمور لا يعرفه الجمهور العربي العادي (مثل ممثلي المسلسلات الأمريكية الفرعية أو مشاهير السوشيال ميديا الأجانب غير العالميين)، أرجع فوراً: {{"skip": true}} ولا تكتب المقال.
+    - اقبل المقال فقط إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب عامة لا تعتمد على شهرة الشخص، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين (مثل محمد صلاح، رونالدو، ميسي)، أو مشاهير هوليوود الصف الأول المعروفين عالمياً (مثل توم كروز، ليوناردو دي كابريو، تايلور سويفت، إلخ).
+
+    إذا كان الخبر مناسباً للجمهور العربي، اكتب المقال وفق هذه الشروط:
     1. اكتب عنواناً عربياً مشوقاً وجذاباً يثير الفضول للنقر ومهيأ للظهور في Google Discover (بدون تضليل).
     2. اجعل المقال غنياً ومفيداً بطول يتراوح بين 450 إلى 650 كلمة.
     3. قسّم المقال إلى فقرات قصيرة باستخدام وسوم HTML (<p>) وعناوين فرعية (<h2>).
     4. أضف في نهاية المقال فقرة قصيرة بعنوان <h2>أسئلة شائعة حول الموضوع</h2> تحتوي على سؤالين وإجابتيهما لزيادة قوة السيو.
     5. استخرج كلمة مفتاحية رئيسية (Focus Keyword) من كلمتين إلى 4 كلمات، واكتب وصف ميتا (Meta Description) مشوقاً بطول 140 إلى 155 حرفاً يتضمن الكلمة المفتاحية.
-    6. قم بمراجعة لغوية وإملائية دقيقة جداً للنص بالكامل للتأكد من خلوه تماماً من الكلمات المكررة بالخطأ أو الركاكة.
+    6. راجع النص لغوياً وإملائياً بدقة لمنع أي تكرار لفظي أو أخطاء.
 
-    أرجع النتيجة بصيغة JSON فقط بهذا الهيكل الدقيق:
+    أرجع النتيجة بصيغة JSON فقط:
     {{
+        "skip": false,
         "new_title": "العنوان العربي الجديد",
         "html_content": "محتوى المقال المنسق بوسوم HTML",
         "focus_keyword": "الكلمة المفتاحية الرئيسية",
@@ -254,14 +262,20 @@ def main():
         print(f"جاري فحص قسم: {category['name']} (ID: {category['id']})")
         for feed_url in category["feeds"]:
             feed = feedparser.parse(feed_url)
-            for entry in feed.entries[:10]:
+            for entry in feed.entries[:12]:
                 link = entry.get("link", "").strip()
                 if not link or link in posted_urls:
                     continue
-                print(f"تم العثور على مقال جديد: {entry.get('title')}")
+                print(f"فحص مقال مرشح: {entry.get('title')}")
                 try:
                     raw_text, orig_img = fetch_article_data(link, entry.get("summary", ""))
-                    ai_data = rewrite_with_gemini(entry.get("title", ""), raw_text, category["style"])
+                    ai_data = rewrite_with_gemini(entry.get("title", ""), raw_text, category["style"], category["name"])
+                    
+                    if ai_data.get("skip"):
+                        print("تم تخطي المقال لعدم ملاءمته للجمهور العربي.")
+                        save_posted_url(link)
+                        continue
+                        
                     print("جاري معالجة الصورة بمقاس Google Discover (1200x675)...")
                     media_id = upload_image_to_wp(orig_img, ai_data["new_title"])
                     if media_id == "AUTH_ERROR":
@@ -277,7 +291,7 @@ def main():
                     if "401" in str(e):
                         return
                     continue
-    print("لم يتم العثور على مقالات جديدة في هذه الدورة.")
+    print("لم يتم العثور على مقالات مناسبة في هذه الدورة.")
 
 if __name__ == "__main__":
     main()
