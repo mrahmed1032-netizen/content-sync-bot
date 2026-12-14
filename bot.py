@@ -1,7 +1,7 @@
 import os
 import json
 import time
-import urllib.parse
+import re
 from io import BytesIO
 import feedparser
 import requests
@@ -10,10 +10,10 @@ from PIL import Image
 from google import genai
 from google.genai import types
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-WP_URL = os.environ.get("WP_URL", "").rstrip("/")
-WP_USER = os.environ.get("WP_USER")
-WP_APP_PASS = os.environ.get("WP_APP_PASS")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+WP_URL = os.environ.get("WP_URL", "").strip().rstrip("/")
+WP_USER = os.environ.get("WP_USER", "").strip()
+WP_APP_PASS = os.environ.get("WP_APP_PASS", "").replace(" ", "").strip()
 
 POSTED_FILE = "posted.txt"
 STATE_FILE = "state.txt"
@@ -114,18 +114,27 @@ def save_next_category_index(idx):
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         f.write(str(idx))
 
-def fetch_article_text(url, summary):
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+def fetch_article_data(url, summary):
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+    image_url = None
+    full_text = ""
     try:
         res = requests.get(url, headers=headers, timeout=15)
         soup = BeautifulSoup(res.text, "html.parser")
+        
+        og_img = soup.find("meta", property="og:image")
+        if og_img and og_img.get("content"):
+            image_url = og_img["content"]
+            
         paragraphs = [p.get_text().strip() for p in soup.find_all("p") if len(p.get_text().strip()) > 40]
         full_text = "\n".join(paragraphs[:15])
-        if len(full_text) > 250:
-            return full_text
     except Exception as e:
-        print(f"تعذر سحب النص الكامل، سيتم الاعتماد على الملخص: {e}")
-    return BeautifulSoup(summary, "html.parser").get_text()
+        print(f"ملاحظة عند جلب الصفحة: {e}")
+        
+    if len(full_text) < 250:
+        full_text = BeautifulSoup(summary, "html.parser").get_text()
+        
+    return full_text, image_url
 
 def rewrite_with_gemini(title, content, style):
     client = genai.Client(api_key=GEMINI_API_KEY)
@@ -140,13 +149,11 @@ def rewrite_with_gemini(title, content, style):
     2. اجعل المقال غنياً ومفيداً بطول يتراوح بين 400 إلى 600 كلمة.
     3. قسّم المقال إلى فقرات قصيرة باستخدام وسوم HTML (<p>) وعناوين فرعية (<h2>).
     4. أضف في نهاية المقال فقرة قصيرة بعنوان <h2>أسئلة شائعة حول الموضوع</h2> تحتوي على سؤالين وإجابتيهما لزيادة قوة السيو.
-    5. اكتب وصفاً بصرياً دقيقاً باللغة الإنجليزية (بدون أي نصوص أو حروف داخل الصورة) يصلح لتوليد صورة معبرة عن المقال بالذكاء الاصطناعي.
 
     أرجع النتيجة بصيغة JSON فقط بهذا الهيكل الدقيق:
     {{
         "new_title": "العنوان العربي الجديد",
-        "html_content": "محتوى المقال المنسق بوسوم HTML",
-        "image_prompt": "Detailed English visual description for featured image, photorealistic, high quality, 16:9, no text"
+        "html_content": "محتوى المقال المنسق بوسوم HTML"
     }}
 
     الخبر الأصلي:
@@ -163,33 +170,39 @@ def rewrite_with_gemini(title, content, style):
     )
     return json.loads(response.text)
 
-def generate_and_upload_image(image_prompt, slug_title):
-    encoded_prompt = urllib.parse.quote(image_prompt)
-    base_img_api = make_url("image.pollinations.ai", "/prompt/")
-    img_url = f"{base_img_api}{encoded_prompt}?width=1200&height=675&nologo=true&seed={int(time.time())}"
-    
-    res = requests.get(img_url, timeout=45)
-    res.raise_for_status()
-    
-    img = Image.open(BytesIO(res.content)).convert("RGB")
-    webp_io = BytesIO()
-    img.save(webp_io, format="WEBP", quality=82)
-    webp_data = webp_io.getvalue()
-    
-    media_endpoint = f"{WP_URL}/wp-json/wp/v2/media"
-    headers = {
-        "Content-Disposition": 'attachment; filename="trendabuzz-featured.webp"',
-        "Content-Type": "image/webp"
-    }
-    wp_res = requests.post(
-        media_endpoint,
-        headers=headers,
-        data=webp_data,
-        auth=(WP_USER, WP_APP_PASS),
-        timeout=30
-    )
-    wp_res.raise_for_status()
-    return wp_res.json().get("id")
+def upload_image_to_wp(image_url):
+    if not image_url:
+        return None
+    try:
+        headers_dl = {"User-Agent": "Mozilla/5.0"}
+        res = requests.get(image_url, headers=headers_dl, timeout=20)
+        res.raise_for_status()
+        
+        img = Image.open(BytesIO(res.content)).convert("RGB")
+        webp_io = BytesIO()
+        img.save(webp_io, format="WEBP", quality=82)
+        webp_data = webp_io.getvalue()
+        
+        media_endpoint = f"{WP_URL}/wp-json/wp/v2/media"
+        headers_wp = {
+            "Content-Disposition": f'attachment; filename="trendabuzz-{int(time.time())}.webp"',
+            "Content-Type": "image/webp"
+        }
+        wp_res = requests.post(
+            media_endpoint,
+            headers=headers_wp,
+            data=webp_data,
+            auth=(WP_USER, WP_APP_PASS),
+            timeout=30
+        )
+        if wp_res.status_code == 401:
+            print("خطأ 401: تأكد من اسم المستخدم وكلمة مرور التطبيقات في ووردبريس!")
+            return "AUTH_ERROR"
+        wp_res.raise_for_status()
+        return wp_res.json().get("id")
+    except Exception as e:
+        print(f"تعذر رفع الصورة: {e}")
+        return None
 
 def publish_to_wordpress(title, content, category_id, media_id):
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
@@ -197,9 +210,11 @@ def publish_to_wordpress(title, content, category_id, media_id):
         "title": title,
         "content": content,
         "status": "publish",
-        "categories": [category_id],
-        "featured_media": media_id
+        "categories": [category_id]
     }
+    if media_id and media_id != "AUTH_ERROR":
+        payload["featured_media"] = media_id
+        
     res = requests.post(
         post_endpoint,
         json=payload,
@@ -227,11 +242,13 @@ def main():
                 
                 print(f"تم العثور على مقال جديد: {entry.get('title')}")
                 try:
-                    raw_text = fetch_article_text(link, entry.get("summary", ""))
+                    raw_text, orig_img = fetch_article_data(link, entry.get("summary", ""))
                     ai_data = rewrite_with_gemini(entry.get("title", ""), raw_text, category["style"])
                     
-                    print("جاري توليد ورفع الصورة البارزة...")
-                    media_id = generate_and_upload_image(ai_data["image_prompt"], ai_data["new_title"])
+                    print("جاري معالجة ورفع الصورة البارزة...")
+                    media_id = upload_image_to_wp(orig_img)
+                    if media_id == "AUTH_ERROR":
+                        return
                     
                     print("جاري نشر المقال في ووردبريس...")
                     post_link = publish_to_wordpress(
@@ -247,6 +264,8 @@ def main():
                     return
                 except Exception as e:
                     print(f"حدث خطأ أثناء معالجة المقال ({link}): {e}")
+                    if "401" in str(e):
+                        return
                     continue
 
     print("لم يتم العثور على مقالات جديدة في هذه الدورة.")
