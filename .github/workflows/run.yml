@@ -1,1 +1,41 @@
 
+name: TrendaBuzz Auto Publisher
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 0,3,7,10,14,17,21 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: سحب ملفات المستودع
+        uses: actions/checkout@v4
+
+      - name: تجهيز بيئة بايثون
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: تثبيت المكتبات
+        run: pip install -r requirements.txt
+
+      - name: تشغيل بوت النشر
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          WP_URL: ${{ secrets.WP_URL }}
+          WP_USER: ${{ secrets.WP_USER }}
+          WP_APP_PASS: ${{ secrets.WP_APP_PASS }}
+        run: python bot.py
+
+      - name: حفظ سجل الروابط والتصنيف التالي
+        run: |
+          git config --local user.email "bot@trendabuzz.com"
+          git config --local user.name "TrendaBuzz Bot"
+          git add posted.txt state.txt
+          git commit -m "تحديث سجل المقالات المنشورة" || exit 0
+          git push
