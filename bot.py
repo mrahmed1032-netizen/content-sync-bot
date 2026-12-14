@@ -1,12 +1,11 @@
 import os
 import json
 import time
-import re
 from io import BytesIO
 import feedparser
 import requests
 from bs4 import BeautifulSoup
-from PIL import Image
+from PIL import Image, ImageEnhance
 from google import genai
 from google.genai import types
 
@@ -121,19 +120,15 @@ def fetch_article_data(url, summary):
     try:
         res = requests.get(url, headers=headers, timeout=15)
         soup = BeautifulSoup(res.text, "html.parser")
-        
         og_img = soup.find("meta", property="og:image")
         if og_img and og_img.get("content"):
             image_url = og_img["content"]
-            
         paragraphs = [p.get_text().strip() for p in soup.find_all("p") if len(p.get_text().strip()) > 40]
         full_text = "\n".join(paragraphs[:15])
     except Exception as e:
         print(f"ملاحظة عند جلب الصفحة: {e}")
-        
     if len(full_text) < 250:
         full_text = BeautifulSoup(summary, "html.parser").get_text()
-        
     return full_text, image_url
 
 def rewrite_with_gemini(title, content, style):
@@ -177,12 +172,20 @@ def upload_image_to_wp(image_url):
         headers_dl = {"User-Agent": "Mozilla/5.0"}
         res = requests.get(image_url, headers=headers_dl, timeout=20)
         res.raise_for_status()
-        
         img = Image.open(BytesIO(res.content)).convert("RGB")
+        w, h = img.size
+        crop_x = int(w * 0.06)
+        crop_y = int(h * 0.06)
+        img = img.crop((crop_x, crop_y, w - crop_x, h - crop_y))
+        if img.width > 1200:
+            ratio = 1200 / float(img.width)
+            new_height = int(float(img.height) * ratio)
+            img = img.resize((1200, new_height), Image.Resampling.LANCZOS)
+        img = ImageEnhance.Contrast(img).enhance(1.04)
+        img = ImageEnhance.Sharpness(img).enhance(1.05)
         webp_io = BytesIO()
         img.save(webp_io, format="WEBP", quality=82)
         webp_data = webp_io.getvalue()
-        
         media_endpoint = f"{WP_URL}/wp-json/wp/v2/media"
         headers_wp = {
             "Content-Disposition": f'attachment; filename="trendabuzz-{int(time.time())}.webp"',
@@ -214,7 +217,6 @@ def publish_to_wordpress(title, content, category_id, media_id):
     }
     if media_id and media_id != "AUTH_ERROR":
         payload["featured_media"] = media_id
-        
     res = requests.post(
         post_endpoint,
         json=payload,
@@ -227,29 +229,24 @@ def publish_to_wordpress(title, content, category_id, media_id):
 def main():
     posted_urls = set(load_lines(POSTED_FILE))
     cat_idx = get_next_category_index()
-    
     for attempt in range(len(CATEGORIES_CONFIG)):
         current_idx = (cat_idx + attempt) % len(CATEGORIES_CONFIG)
         category = CATEGORIES_CONFIG[current_idx]
         print(f"جاري فحص قسم: {category['name']} (ID: {category['id']})")
-        
         for feed_url in category["feeds"]:
             feed = feedparser.parse(feed_url)
             for entry in feed.entries[:10]:
                 link = entry.get("link", "").strip()
                 if not link or link in posted_urls:
                     continue
-                
                 print(f"تم العثور على مقال جديد: {entry.get('title')}")
                 try:
                     raw_text, orig_img = fetch_article_data(link, entry.get("summary", ""))
                     ai_data = rewrite_with_gemini(entry.get("title", ""), raw_text, category["style"])
-                    
                     print("جاري معالجة ورفع الصورة البارزة...")
                     media_id = upload_image_to_wp(orig_img)
                     if media_id == "AUTH_ERROR":
                         return
-                    
                     print("جاري نشر المقال في ووردبريس...")
                     post_link = publish_to_wordpress(
                         ai_data["new_title"],
@@ -257,7 +254,6 @@ def main():
                         category["id"],
                         media_id
                     )
-                    
                     save_posted_url(link)
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                     print(f"تم النشر بنجاح! الرابط: {post_link}")
@@ -267,7 +263,6 @@ def main():
                     if "401" in str(e):
                         return
                     continue
-
     print("لم يتم العثور على مقالات جديدة في هذه الدورة.")
 
 if __name__ == "__main__":
