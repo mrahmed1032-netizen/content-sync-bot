@@ -33,7 +33,7 @@ CATEGORIES_CONFIG = [
             make_url("boredpanda.com", "/feed/"),
             make_url("upworthy.com", "/feeds/feed.rss")
         ],
-        "style": "أسلوب صحفي سريع ومباشر ومشوق يلائم الذوق العربي، يبدأ بجذب الانتباه ويلخص القصة الرائجة ولماذا يتحدث عنها الجمهور."
+        "style": "أسلوب صحفي سريع ومباشر ومشوق يلائم الذوق العربي، يبدأ بالحدث فوراً ويلخص القصة الرائجة ولماذا يتحدث عنها الجمهور."
     },
     {
         "name": "المشاهير والنجوم",
@@ -73,7 +73,7 @@ CATEGORIES_CONFIG = [
             make_url("makeuseof.com", "/feed/"),
             make_url("wikihow.com", "/feed.rss")
         ],
-        "style": "أسلوب عملي منظم يعتمد على خطوات مرقمة واضحة ونصائح سريعة قابلة للتطبيق فوراً."
+        "style": "أسلوب عملي منظم يعتمد على خطوات واضحة ونصائح سريعة قابلة للتطبيق فوراً."
     },
     {
         "name": "اختبارات وألغاز",
@@ -148,23 +148,24 @@ def fetch_article_data(url, summary):
 def rewrite_with_gemini(title, content, style, category_name):
     client = genai.Client(api_key=GEMINI_API_KEY)
     prompt = f"""
-    أنت صحفي عربي محترف تكتب بأسلوب بشري طبيعي وعفوي لموقع (ترندا Buzz).
+    أنت صحفي عربي محترف تكتب بأسلوب صحفي واقعي ومباشر لموقع (ترندا Buzz).
     القسم الحالي: {category_name}
     الأسلوب المطلوب: {style}
 
     خطوة الفلترة الذكية قبل الكتابة:
     - إذا كان الخبر يدور حول حياة شخصية أو أخبار فنية لفنان أجنبي ثانوي/مغمور لا يعرفه الجمهور العربي العادي، أرجع فوراً: {{"skip": true}} ولا تكتب المقال.
-    - اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة/ألغاز عامة لا تعتمد على شهرة شخص أجنبي مغمور، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين (مثل محمد صلاح، رونالدو، ميسي)، أو مشاهير هوليوود الصف الأول المعروفين عالمياً.
+    - اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة/ألغاز عامة لا تعتمد على شهرة شخص أجنبي مغمور، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول المعروفين عالمياً.
 
-    قواعد الكتابة البشرية الصارمة (لتجنب الأسلوب الآلي تماماً):
-    1. اكتب بأسلوب صحفي حيوي ومباشر يعتمد على الحقائق، الأسماء، والأرقام الدقيقة الموجودة في الخبر الأصلي بدلاً من الحشو الإنشائي العام.
-    2. ممنوع منعاً باتاً استخدام العبارات الآلية المحفوظة مثل: (لطالما، لا يقتصر الأمر على، الجديد في الأمر، في ظل الجهود، يظل واحداً من، مما يفتح الباب أمام، جدير بالذكر، في نهاية المطاف).
-    3. نوّع طول الجمل بشكل واضح (Burstiness): ادمج جملاً قصيرة جداً ومباشرة (من 4 إلى 7 كلمات) مع جمل أطول لشرح التفاصيل، ولا تجعل الفقرات متساوية الطول.
-    4. ممنوع استخدام قالب الأسئلة والأجوبة (س: و ج:)؛ بدلاً منه اجعل العناوين الفرعية (<h2>) طبيعية ومشوقة وتكشف زاوية جديدة من القصة.
-    5. اكتب عنواناً عربياً مشوقاً وجذاباً ومهيأ للظهور في Google Discover (بدون تضليل).
-    6. اجعل طول المقال بين 450 إلى 600 كلمة، مقسماً بوسوم HTML (<p> و <h2>).
-    7. استخرج كلمة مفتاحية رئيسية (Focus Keyword) من كلمتين إلى 4 كلمات، واكتب وصف ميتا (Meta Description) طبيعياً بطول 140 إلى 155 حرفاً.
-    8. راجع النص بدقة لمنع أي تكرار لفظي أو أخطاء إملائية.
+    قواعد الصياغة البشرية وكسر نمط الذكاء الاصطناعي:
+    1. ابدأ المقال فوراً بالحدث أو المعلومة أو الرقم الصادم في الجملة الأولى؛ ممنوع تماماً المقدمات التمهيدية العامة (مثل: "تزداد شعبية..." أو "يشهد العالم..." أو "لطالما...").
+    2. اكتب جملتين صحفيتين طويلتين وغنيتين بالتفاصيل (تتجاوز كل جملة منهما 42 كلمة) مدمجتين بسلاسة داخل الفقرات، مع بقاء بقية الجمل متفاوتة الطول بشكل طبيعي داخل السياق دون وضع جمل منفصلة مقحمة.
+    3. ممنوع منعاً باتاً استخدام الروابط الانتقالية المنظمة مثل: (والأهم من ذلك، علاوة على ذلك، بالإضافة إلى ذلك، من ناحية أخرى، جدير بالذكر، في نهاية المطاف).
+    4. اكسر التوازي اللغوي: لا تسرد الفوائد أو الأسباب في قوالب ثلاثية متشابهة (مثل: "يعمل على تنعيم كذا، واستعادة كذا، ومنح كذا").
+    5. ممنوع استخدام قالب الأسئلة والأجوبة (س: و ج:)؛ اجعل العناوين الفرعية (<h2>) خبرية ومشوقة.
+    6. اكتب عنواناً عربياً مشوقاً ومهيأ للظهور في Google Discover (بدون تضليل).
+    7. اجعل طول المقال بين 450 إلى 600 كلمة، مقسماً بوسوم HTML (<p> و <h2>).
+    8. استخرج كلمة مفتاحية رئيسية (Focus Keyword) من كلمتين إلى 4 كلمات، وادمجها طبيعياً في الفقرة الأولى وفي أحد العناوين الفرعية (<h2>).
+    9. اكتب وصف ميتا (Meta Description) طبيعياً بطول 140 إلى 155 حرفاً يتضمن الكلمة المفتاحية، واستخرج 4 إلى 5 وسوم (Tags) عربية دقيقة.
 
     أرجع النتيجة بصيغة JSON فقط:
     {{
@@ -172,7 +173,8 @@ def rewrite_with_gemini(title, content, style, category_name):
         "new_title": "العنوان العربي الجديد",
         "html_content": "محتوى المقال المنسق بوسوم HTML",
         "focus_keyword": "الكلمة المفتاحية الرئيسية",
-        "meta_description": "وصف الميتا الجذاب لمحركات البحث"
+        "meta_description": "وصف الميتا الجذاب لمحركات البحث",
+        "tags": ["وسم 1", "وسم 2", "وسم 3", "وسم 4"]
     }}
 
     الخبر الأصلي:
@@ -184,12 +186,35 @@ def rewrite_with_gemini(title, content, style, category_name):
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            temperature=0.85,
+            temperature=0.84,
             top_p=0.92
         )
     )
     return json.loads(response.text)
 
+def get_or_create_tags(tag_names):
+    tag_ids = []
+    tags_endpoint = f"{WP_URL}/wp-json/wp/v2/tags"
+    for name in tag_names[:5]:
+        clean_name = name.strip()
+        if not clean_name:
+            continue
+        try:
+            res = requests.post(
+                tags_endpoint,
+                json={"name": clean_name},
+                auth=(WP_USER, WP_APP_PASS),
+                timeout=15
+            )
+            if res.status_code == 201:
+                tag_ids.append(res.json().get("id"))
+            elif res.status_code == 400:
+                existing_id = res.json().get("data", {}).get("term_id")
+                if existing_id:
+                    tag_ids.append(existing_id)
+        except Exception as e:
+            print(f"ملاحظة عند إنشاء الوسم ({clean_name}): {e}")
+    return tag_ids
 
 def upload_image_to_wp(image_url, alt_text):
     if not image_url:
@@ -243,7 +268,7 @@ def upload_image_to_wp(image_url, alt_text):
         print(f"تعذر رفع الصورة: {e}")
         return None
 
-def publish_to_wordpress(ai_data, category_id, media_id):
+def publish_to_wordpress(ai_data, category_id, media_id, tag_ids):
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
     payload = {
         "title": ai_data["new_title"],
@@ -251,6 +276,7 @@ def publish_to_wordpress(ai_data, category_id, media_id):
         "excerpt": ai_data.get("meta_description", ""),
         "status": "publish",
         "categories": [category_id],
+        "tags": tag_ids,
         "meta": {
             "rank_math_focus_keyword": ai_data.get("focus_keyword", ""),
             "rank_math_description": ai_data.get("meta_description", "")
@@ -296,8 +322,12 @@ def main():
                     media_id = upload_image_to_wp(orig_img, ai_data["new_title"])
                     if media_id == "AUTH_ERROR":
                         return
+                        
+                    print("جاري إنشاء وربط الوسوم (Tags)...")
+                    tag_ids = get_or_create_tags(ai_data.get("tags", []))
+                    
                     print("جاري نشر المقال مع بيانات Rank Math...")
-                    post_link = publish_to_wordpress(ai_data, category["id"], media_id)
+                    post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids)
                     save_posted_url(link)
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                     print(f"تم النشر بنجاح! الرابط: {post_link}")
