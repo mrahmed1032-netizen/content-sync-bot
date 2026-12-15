@@ -469,7 +469,7 @@ def search_wikimedia_image(query):
         print(f"ملاحظة في Wikimedia API: {type(e).__name__}")
     return None
 
-ef prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=None):
+def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=None):
     try:
         img = None
         source_used = "cover"
