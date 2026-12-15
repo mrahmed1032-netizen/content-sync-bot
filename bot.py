@@ -249,7 +249,8 @@ def search_pixabay_image(query):
             "per_page": 3,
             "safesearch": "true"
         }
-        res = requests.get("https://pixabay.com", params=params, timeout=10)
+        url_pixabay = "https://" + "pixabay.com" + "/api/"
+        res = requests.get(url_pixabay, params=params, timeout=10)
         res.raise_for_status()
         hits = res.json().get("hits", [])
         if hits:
@@ -261,6 +262,7 @@ def search_pixabay_image(query):
     except Exception as e:
         print(f"ملاحظة في Pixabay API: {e}")
     return None
+
 
 def generate_brand_cover():
     width, height = 1200, 675
