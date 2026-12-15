@@ -29,6 +29,50 @@ def make_url(domain, path):
 
 CATEGORIES_CONFIG = [
     {
+        "name": "أخبار عالمية",
+        "id": 128,
+        "use_stock_photo": True,
+        "feeds": [
+            make_url("feeds.bbci.co.uk", "/news/world/rss.xml"),
+            make_url("aljazeera.com", "/xml/rss/all.xml"),
+            make_url("france24.com", "/en/rss")
+        ],
+        "style": "أسلوب صحفي إخباري رصين ومشوق يناسب القارئ العربي، يبدأ بأهم حدث في الخبر مباشرة ويشرح أبعاده وتأثيره بوضوح بعيداً عن الترجمة الحرفية."
+    },
+    {
+        "name": "أخبار عربية",
+        "id": 129,
+        "use_stock_photo": True,
+        "feeds": [
+            make_url("aljazeera.com", "/xml/rss/middleeast.xml"),
+            make_url("france24.com", "/en/middle-east/rss"),
+            make_url("middleeasteye.net", "/rss")
+        ],
+        "style": "أسلوب صحفي عربي رفيع وموضوعي يغطي تطورات المنطقة والشرق الأوسط بوضوح، مع صياغة جذابة تبرز التفاصيل المهمة للقارئ العربي."
+    },
+    {
+        "name": "أخبار الرياضة",
+        "id": 130,
+        "use_stock_photo": True,
+        "feeds": [
+            make_url("feeds.bbci.co.uk", "/sport/football/rss.xml"),
+            make_url("espn.com", "/espn/rss/soccer/news"),
+            make_url("skysports.com", "/rss/12040")
+        ],
+        "style": "أسلوب رياضي حماسي وسريع يناسب عشاق كرة القدم والرياضة في الوطن العربي، يركز على أبرز النتائج، الانتقالات، وتصريحات النجوم."
+    },
+    {
+        "name": "أخبار المشاهير",
+        "id": 5,
+        "use_stock_photo": False,
+        "feeds": [
+            make_url("sayidaty.net", "/rss.xml"),
+            make_url("people.com", "/feed/"),
+            make_url("variety.com", "/feed/")
+        ],
+        "style": "أسلوب مجلات الفن والمنوعات العربية الجذاب، مع التركيز على الكواليس والتفاصيل المثيرة للاهتمام بأسلوب راقٍ."
+    },
+    {
         "name": "ترند الآن",
         "id": 1,
         "use_stock_photo": True,
@@ -37,17 +81,6 @@ CATEGORIES_CONFIG = [
             make_url("upworthy.com", "/feeds/feed.rss")
         ],
         "style": "أسلوب صحفي سريع ومباشر ومشوق يلائم الذوق العربي، يبدأ بالحدث فوراً ويلخص القصة الرائجة ولماذا يتحدث عنها الجمهور."
-    },
-    {
-        "name": "المشاهير والنجوم",
-        "id": 5,
-        "use_stock_photo": False,
-        "feeds": [
-            make_url("youm7.com", "/rss/SectionRss?SectionID=48"),
-            make_url("people.com", "/feed/"),
-            make_url("variety.com", "/feed/")
-        ],
-        "style": "أسلوب مجلات الفن والمنوعات العربية الجذاب، مع التركيز على الكواليس والتفاصيل المثيرة للاهتمام بأسلوب راقٍ."
     },
     {
         "name": "عجائب وغرائب",
@@ -106,11 +139,13 @@ CATEGORIES_CONFIG = [
         "id": 123,
         "use_stock_photo": True,
         "feeds": [
-            make_url("youm7.com", "/rss/SectionRss?SectionID=89")
+            make_url("goodhousekeeping.com", "/rss/all.xml/"),
+            make_url("realsimple.com", "/feeds/all")
         ],
         "style": "أسلوب مجلات الأسرة والمجتمع واللايف ستايل العربي؛ يقدم نصائح عملية ومعلومات مفيدة بلغة واضحة وجذابة تهم القارئ اليومي."
     }
 ]
+
 
 def load_lines(filepath):
     if not os.path.exists(filepath):
