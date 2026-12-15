@@ -643,10 +643,6 @@ def main():
                 if not link or link in posted_urls:
                     continue
                 print(f"فحص مقال مرشح: {entry.get('title')}")
-                if looks_like_deal(link, entry.get("title", "")):
-                    print("تم تخطي صفحة عروض أو تخفيضات.")
-                    save_posted_url(link)
-                    continue
                 try:
                     raw_text, final_url, orig_image_url = fetch_article_data(link, entry.get("summary", ""))
                     print(f"عينة النص المستخرج ({len(raw_text.strip())} حرف): {raw_text.strip()[:250]}...")
