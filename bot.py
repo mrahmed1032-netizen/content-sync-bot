@@ -122,7 +122,7 @@ def save_next_category_index(idx):
 def parse_rss_safely(feed_url):
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     try:
-        res = requests.get(feed_url, headers=headers, timeout=15)
+        res = requests.get(feed_url, headers=headers, timeout=10)
         return feedparser.parse(res.content)
     except Exception as e:
         print(f"تعذر قراءة الخلاصة ({feed_url}): {e}")
@@ -135,7 +135,7 @@ def search_fallback_image(query):
         headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         }
-        res = requests.get(search_url, headers=headers, timeout=15)
+        res = requests.get(search_url, headers=headers, timeout=10)
         soup = BeautifulSoup(res.text, "html.parser")
         for a in soup.find_all("a", class_="iusc"):
             m = a.get("m")
@@ -153,7 +153,7 @@ def fetch_article_data(url, summary):
     image_url = None
     full_text = ""
     try:
-        res = requests.get(url, headers=headers, timeout=15, allow_redirects=True)
+        res = requests.get(url, headers=headers, timeout=10, allow_redirects=True)
         soup = BeautifulSoup(res.text, "html.parser")
         og_img = soup.find("meta", property="og:image")
         if og_img and og_img.get("content"):
@@ -179,9 +179,9 @@ def rewrite_with_gemini(title, content, style, category_name):
     - إذا كان الخبر يدور حول حياة شخصية أو أخبار فنية لفنان أجنبي ثانوي/مغمور لا يعرفه الجمهور العربي العادي، أرجع فوراً: {{"skip": true}} ولا تكتب المقال.
     - اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة/ألغاز عامة لا تعتمد على شهرة شخص أجنبي مغمور، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول المعروفين عالمياً.
 
-    قواعد الصياغة البشرية وكسر بصمة الذكاء الاصطناعي:
+    قواعد الصياغة البشرية وكسر نمط الذكاء الاصطناعي:
     1. ابدأ المقال فوراً بالحدث أو المعلومة أو الرقم الصادم في الجملة الأولى؛ ممنوع تماماً المقدمات التمهيدية العامة.
-    2. نوّع طول الجمل بإيقاع بشري طبيعي: اجمع بين جمل قصيرة (6 إلى 10 كلمات) وجمل متوسطة (14 إلى 22 كلمة). ممنوع كتابة جمل تتجاوز 28 كلمة دون نقطة (.) واضحة.
+    2. نوّع طول الجمل بإيقاع بشري طبيعي: اجمع بين جمل قصيرة (6 إلى 10 كلمات) وجمل متوسطة (14 إلى 22 كلمة). ممنوع كتابة جمل عملاقة تتجاوز 28 كلمة دون نقطة (.) واضحة.
     3. اجعل كل فقرة <p> قصيرة ومريحة للقراءة على الهاتف (من سطرين إلى 3 أسطر كحد أقصى، أي 35 إلى 50 كلمة).
     4. ممنوع استخدام الروابط الانتقالية المنظمة والكليشيهات الصحفية المكررة مثل: (والأهم من ذلك، علاوة على ذلك، بالإضافة إلى ذلك، من ناحية أخرى، جدير بالذكر، في نهاية المطاف، أكدت مصادر مقربة، في سياق متصل).
     5. ممنوع استخدام قالب الأسئلة والأجوبة (س: و ج:)؛ اجعل العناوين الفرعية (<h2>) خبرية ومشوقة ومنفصلة تماماً عن وسوم <p>.
@@ -206,16 +206,16 @@ def rewrite_with_gemini(title, content, style, category_name):
     النص: {content[:3500]}
     """
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-2.5-flash-lite",
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
             temperature=0.85,
-            top_p=0.92,
-            thinking_config=types.ThinkingConfig(thinking_budget=0)
+            top_p=0.92
         )
     )
     return json.loads(response.text)
+
 def get_or_create_tags(tag_names):
     tag_ids = []
     tags_endpoint = f"{WP_URL}/wp-json/wp/v2/tags"
@@ -228,7 +228,7 @@ def get_or_create_tags(tag_names):
                 tags_endpoint,
                 json={"name": clean_name},
                 auth=(WP_USER, WP_APP_PASS),
-                timeout=15
+                timeout=10
             )
             if res.status_code == 201:
                 tag_ids.append(res.json().get("id"))
@@ -245,7 +245,7 @@ def upload_image_to_wp(image_url, alt_text):
         return None
     try:
         headers_dl = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-        res = requests.get(image_url, headers=headers_dl, timeout=20)
+        res = requests.get(image_url, headers=headers_dl, timeout=15)
         res.raise_for_status()
         img = Image.open(BytesIO(res.content)).convert("RGB")
         
@@ -272,7 +272,7 @@ def upload_image_to_wp(image_url, alt_text):
             headers=headers_wp,
             data=webp_data,
             auth=(WP_USER, WP_APP_PASS),
-            timeout=30
+            timeout=20
         )
         if wp_res.status_code == 401:
             print("خطأ 401: تأكد من اسم المستخدم وكلمة مرور التطبيقات في ووردبريس!")
@@ -285,7 +285,7 @@ def upload_image_to_wp(image_url, alt_text):
                 f"{media_endpoint}/{media_id}",
                 json={"alt_text": alt_text, "title": alt_text},
                 auth=(WP_USER, WP_APP_PASS),
-                timeout=15
+                timeout=10
             )
         return media_id
     except Exception as e:
@@ -313,7 +313,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids):
         post_endpoint,
         json=payload,
         auth=(WP_USER, WP_APP_PASS),
-        timeout=30
+        timeout=20
     )
     res.raise_for_status()
     return res.json().get("link")
@@ -334,7 +334,7 @@ def main():
                 print(f"فحص مقال مرشح: {entry.get('title')}")
                 try:
                     raw_text, orig_img = fetch_article_data(link, entry.get("summary", ""))
-                    time.sleep(4)
+                    time.sleep(1)
                     ai_data = rewrite_with_gemini(entry.get("title", ""), raw_text, category["style"], category["name"])
                     
                     if ai_data.get("skip"):
@@ -364,7 +364,7 @@ def main():
                     print(f"حدث خطأ أثناء معالجة المقال ({link}): {e}")
                     if "401" in str(e):
                         return
-                    time.sleep(5)
+                    time.sleep(1)
                     continue
     print("لم يتم العثور على مقالات مناسبة في هذه الدورة.")
 
