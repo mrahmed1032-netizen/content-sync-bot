@@ -1,4 +1,3 @@
-
 name: TrendaBuzz Auto Publisher
 
 on:
@@ -25,7 +24,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: تشغيل بوت النشر
-                env:
+        env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           WP_URL: ${{ secrets.WP_URL }}
@@ -37,6 +36,6 @@ jobs:
         run: |
           git config --local user.email "bot@trendabuzz.com"
           git config --local user.name "TrendaBuzz Bot"
-          git add posted.txt state.txt
+          git add posted.txt state.txt pixabay_cache.json
           git commit -m "تحديث سجل المقالات المنشورة" || exit 0
           git push
