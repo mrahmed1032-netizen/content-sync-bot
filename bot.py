@@ -234,7 +234,7 @@ def looks_like_deal(url, title):
 def rewrite_with_gemini(title, content, style, category_name):
     client = genai.Client(api_key=GEMINI_API_KEY)
     prompt = (
-        f"أنت صحفي وكاتب محتوى بشري عربي محترف خبير تكتب بأسلوب واقعي ومباشر ودقيق لموقع (ترندا Buzz).\n"
+        f"أنت صحفي وكاتب عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب بشري واضح ودقيق ومباشر.\n"
         f"القسم الحالي: {category_name}\n"
         f"الأسلوب المطلوب: {style}\n\n"
         "خطوة الفلترة الذكية قبل الكتابة:\n"
