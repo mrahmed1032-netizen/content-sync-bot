@@ -6,7 +6,7 @@ from io import BytesIO
 import feedparser
 import requests
 from bs4 import BeautifulSoup
-from PIL import Image, ImageDraw, ImageEnhance, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageOps
 from google import genai
 from google.genai import types
 
@@ -132,11 +132,21 @@ def parse_rss_safely(feed_url):
         print(f"تعذر قراءة الخلاصة ({feed_url}): {e}")
         return feedparser.parse(feed_url)
 
+def extract_source_name(entry, final_url):
+    if hasattr(entry, "source") and isinstance(entry.source, dict) and entry.source.get("title"):
+        return entry.source["title"].strip()
+    domain = urllib.parse.urlparse(final_url).netloc.replace("www.", "")
+    if "youm7" in domain:
+        return "اليوم السابع"
+    return domain.split(".")[0].capitalize() if domain else "مصادر إعلامية"
+
 def fetch_article_data(url, summary):
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     full_text = ""
+    final_url = url
     try:
         res = requests.get(url, headers=headers, timeout=12, allow_redirects=True)
+        final_url = res.url
         soup = BeautifulSoup(res.text, "html.parser")
         for tag in soup(["script", "style", "nav", "footer", "header"]):
             tag.decompose()
@@ -148,7 +158,7 @@ def fetch_article_data(url, summary):
         clean_summary = BeautifulSoup(summary, "html.parser").get_text().strip()
         if len(clean_summary) > len(full_text):
             full_text = clean_summary
-    return full_text
+    return full_text, final_url
 
 def rewrite_with_gemini(title, content, style, category_name):
     client = genai.Client(api_key=GEMINI_API_KEY)
@@ -195,6 +205,24 @@ def rewrite_with_gemini(title, content, style, category_name):
         )
     )
     return json.loads(response.text)
+def load_transparent_logo(max_size):
+    if not os.path.exists(LOGO_FILE):
+        return None
+    try:
+        logo = Image.open(LOGO_FILE).convert("RGBA")
+        datas = logo.getdata()
+        new_data = []
+        for item in datas:
+            if item[0] > 235 and item[1] > 235 and item[2] > 235:
+                new_data.append((255, 255, 255, 0))
+            else:
+                new_data.append(item)
+        logo.putdata(new_data)
+        logo.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
+        return logo
+    except Exception:
+        return None
+
 def search_pixabay_image(query):
     if not PIXABAY_API_KEY or not query:
         return None
@@ -237,40 +265,43 @@ def search_pixabay_image(query):
 
 def generate_brand_cover():
     width, height = 1200, 675
-    img = Image.new("RGB", (width, height), "#141824")
+    img = Image.new("RGB", (width, height), "#1E293B")
     draw = ImageDraw.Draw(img)
     for y in range(height):
-        r = int(20 + (y / height) * 28)
-        g = int(24 + (y / height) * 32)
-        b = int(36 + (y / height) * 58)
+        r = int(30 + (y / height) * 45)
+        g = int(41 + (y / height) * 25)
+        b = int(59 + (y / height) * 85)
         draw.line([(0, y), (width, y)], fill=(r, g, b))
-    draw.rectangle([0, height - 16, width, height], fill="#FF5A1F")
-    draw.rectangle([80, 80, 1120, height - 80], outline="#2E364F", width=3)
 
-    if os.path.exists(LOGO_FILE):
-        try:
-            logo = Image.open(LOGO_FILE).convert("RGBA")
-            logo.thumbnail((220, 220), Image.Resampling.LANCZOS)
-            lx = (width - logo.width) // 2
-            ly = (height - logo.height) // 2 - 30
-            img.paste(logo, (lx, ly), logo)
-        except Exception as e:
-            print(f"ملاحظة عند دمج الشعار: {e}")
+    draw.rectangle([0, height - 18, width, height], fill="#FF5A1F")
+    draw.rectangle([60, 60, width - 60, height - 60], outline="#FF5A1F", width=4)
 
-    draw.rectangle([(width // 2) - 140, height - 170, (width // 2) + 140, height - 115], fill="#FF5A1F")
+    logo = load_transparent_logo(240)
+    if logo:
+        lx = (width - logo.width) // 2
+        ly = (height - logo.height) // 2
+        img.paste(logo, (lx, ly), logo)
+        return img
+
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 72)
+    except Exception:
+        font = ImageFont.load_default()
+
+    brand_text = "TRENDA BUZZ"
+    bbox = draw.textbbox((0, 0), brand_text, font=font)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    draw.text(((width - tw) // 2, (height - th) // 2), brand_text, fill="#FFFFFF", font=font)
     return img
 
 def apply_brand_watermark(img):
     width, height = img.size
     draw = ImageDraw.Draw(img)
     draw.rectangle([0, height - 10, width, height], fill="#FF5A1F")
-    if os.path.exists(LOGO_FILE):
-        try:
-            logo = Image.open(LOGO_FILE).convert("RGBA")
-            logo.thumbnail((72, 72), Image.Resampling.LANCZOS)
-            img.paste(logo, (width - logo.width - 28, 28), logo)
-        except Exception:
-            pass
+    logo = load_transparent_logo(72)
+    if logo:
+        img.paste(logo, (width - logo.width - 28, 28), logo)
     return img
 
 def prepare_and_upload_image(pixabay_url, alt_text, use_stock):
@@ -347,11 +378,15 @@ def get_or_create_tags(tag_names):
             print(f"ملاحظة عند إنشاء الوسم ({clean_name}): {e}")
     return tag_ids
 
-def publish_to_wordpress(ai_data, category_id, media_id, tag_ids):
+def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url):
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
+    content_html = ai_data["html_content"]
+    if source_name:
+        content_html += f'\n<p class="article-source"><small>المصدر: <a href="{final_url}" target="_blank" rel="nofollow noopener">{source_name}</a></small></p>'
+
     payload = {
         "title": ai_data["new_title"],
-        "content": ai_data["html_content"],
+        "content": content_html,
         "excerpt": ai_data.get("meta_description", ""),
         "status": "publish",
         "categories": [category_id],
@@ -388,7 +423,7 @@ def main():
                     continue
                 print(f"فحص مقال مرشح: {entry.get('title')}")
                 try:
-                    raw_text = fetch_article_data(link, entry.get("summary", ""))
+                    raw_text, final_url = fetch_article_data(link, entry.get("summary", ""))
                     print(f"عينة النص المستخرج ({len(raw_text.strip())} حرف): {raw_text.strip()[:250]}...")
                     if len(raw_text.strip()) < 400:
                         print("تم تخطي الخبر لقِصر المادة المستخرجة.")
@@ -414,9 +449,10 @@ def main():
 
                     print("جاري إنشاء وربط الوسوم (Tags)...")
                     tag_ids = get_or_create_tags(ai_data.get("tags", []))
+                    source_name = extract_source_name(entry, final_url)
 
-                    print("جاري نشر المقال مباشرة مع بيانات Rank Math...")
-                    post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids)
+                    print("جاري نشر المقال مباشرة مع بيانات Rank Math والمصدر...")
+                    post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, source_name, final_url)
                     save_posted_url(link)
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                     print(f"تم النشر بنجاح! الرابط: {post_link}")
@@ -429,5 +465,3 @@ def main():
                     continue
     print("لم يتم العثور على مقالات مناسبة في هذه الدورة.")
 
-if __name__ == "__main__":
-    main()
