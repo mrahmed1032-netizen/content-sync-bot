@@ -249,8 +249,7 @@ def search_pixabay_image(query):
             "per_page": 3,
             "safesearch": "true"
         }
-        api_endpoint = "https://" + "https://pixabay.com"
-        res = requests.get(api_endpoint, params=params, timeout=10)
+        res = requests.get("https://pixabay.com", params=params, timeout=10)
         res.raise_for_status()
         hits = res.json().get("hits", [])
         if hits:
@@ -465,3 +464,4 @@ def main():
                     continue
     print("لم يتم العثور على مقالات مناسبة في هذه الدورة.")
 
+if __name__ == "__main__":
