@@ -226,7 +226,7 @@ def fetch_article_data(url, summary):
 def rewrite_with_gemini(title, content, style, category_name):
     client = genai.Client(api_key=GEMINI_API_KEY)
     prompt = (
-        f"أنت صحفي عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب بشري واضح ودقيق ومباشر.\n"
+        f"أنت صحفي و كاتب عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب بشري واضح ودقيق ومباشر.\n"
         f"القسم الحالي: {category_name}\n"
         f"الأسلوب المطلوب: {style}\n\n"
         "أولاً: الفلترة قبل الكتابة (قاعدة التخطي لها الأولوية على قاعدة القبول):\n"
