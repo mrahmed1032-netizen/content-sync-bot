@@ -2,6 +2,11 @@ name: TrendaBuzz Auto Publisher
 
 on:
   workflow_dispatch:
+    inputs:
+      target_cat:
+        description: 'رقم القسم أو اسمه (مثال: 1 لترند الآن - اتركه فارغاً للتناوب التلقائي)'
+        required: false
+        default: ''
   schedule:
     - cron: '15 0,3,7,10,14,17,21 * * *'
 
@@ -30,6 +35,7 @@ jobs:
           WP_URL: ${{ secrets.WP_URL }}
           WP_USER: ${{ secrets.WP_USER }}
           WP_APP_PASS: ${{ secrets.WP_APP_PASS }}
+          TARGET_CAT: ${{ github.event.inputs.target_cat }}
         run: python bot.py
 
       - name: حفظ سجل الروابط والتصنيف التالي
@@ -40,4 +46,3 @@ jobs:
           git add pixabay_cache.json 2>/dev/null || true
           git commit -m "تحديث سجل المقالات المنشورة" || exit 0
           git push
-
