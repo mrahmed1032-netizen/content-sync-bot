@@ -196,13 +196,24 @@ def fetch_article_data(url, summary):
         res = requests.get(url, headers=headers, timeout=12, allow_redirects=True)
         final_url = res.url
         soup = BeautifulSoup(res.text, "html.parser")
+
         og_img = soup.find("meta", property="og:image")
         if og_img and og_img.get("content"):
             candidate = og_img["content"].strip()
-            if candidate.startswith("http") and not any(x in candidate.lower() for x in ["googleusercontent.com", "gstatic.com", "google.com"]):
+            if candidate.startswith("http") and not any(x in candidate.lower() for x in ["googleusercontent.com", "gstatic.com", "google.com"]) and not is_bad_logo_url(candidate):
                 orig_image_url = candidate
+
         for tag in soup(["script", "style", "nav", "footer", "header"]):
             tag.decompose()
+
+        if orig_image_url is None:
+            for img_tag in soup.find_all("img"):
+                src = (img_tag.get("src") or img_tag.get("data-src") or "").strip()
+                if src.startswith("http") and not is_bad_logo_url(src):
+                    if not any(ext in src.lower() for ext in [".svg", ".gif"]):
+                        orig_image_url = src
+                        break
+
         paragraphs = [p.get_text().strip() for p in soup.find_all("p") if len(p.get_text().strip()) > 45]
         full_text = "\n".join(paragraphs[:18])
     except Exception as e:
@@ -416,19 +427,69 @@ def download_and_process_image(url, crop_edges=False):
     img = ImageEnhance.Contrast(img).enhance(1.03)
     return apply_brand_watermark(img)
 
-def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text):
+def is_bad_logo_url(url):
+    if not url:
+        return True
+    u = url.lower()
+    bad_keywords = [
+        "logo", "brand", "default", "placeholder", "breaking-news",
+        "bbc_news", "bbc-news", "ichef.bbci.co.uk/news/1024/branded_news",
+        "site-icon", "favicon", "no-image", "fallback", "avatar", "banner"
+    ]
+    return any(k in u for k in bad_keywords)
+
+def search_wikimedia_image(query):
+    if not query:
+        return None
+    try:
+        api_url = "https://wikimedia.org"
+        params = {
+            "action": "query",
+            "generator": "search",
+            "gsrsearch": f"filetype:bitmap {query.strip()}",
+            "gsrnamespace": 6,
+            "gsrlimit": 5,
+            "prop": "imageinfo",
+            "iiprop": "url|size",
+            "iiurlwidth": 1200,
+            "format": "json"
+        }
+        headers = {"User-Agent": "TrendaBuzzBot/1.0 (https://trendabuzz.com)"}
+        res = requests.get(api_url, params=params, headers=headers, timeout=10)
+        res.raise_for_status()
+        pages = res.json().get("query", {}).get("pages", {})
+        for _, page in pages.items():
+            info = page.get("imageinfo", [{}])[0]
+            width = info.get("width", 0)
+            height = info.get("height", 0)
+            thumb_url = info.get("thumburl") or info.get("url")
+            if thumb_url and width >= 600 and width > height and not is_bad_logo_url(thumb_url):
+                return thumb_url
+    except Exception as e:
+        print(f"ملاحظة في Wikimedia API: {type(e).__name__}")
+    return None
+
+def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=None):
     try:
         img = None
         source_used = "cover"
 
-        if pixabay_url:
+        if wiki_url:
+            try:
+                print("جاري استخدام صورة نظيفة من Wikimedia Commons...")
+                img = download_and_process_image(wiki_url, crop_edges=False)
+                source_used = "wikimedia"
+            except Exception as e:
+                print(f"تعذر تحميل صورة Wikimedia: {type(e).__name__}")
+
+        if img is None and pixabay_url:
             try:
                 img = download_and_process_image(pixabay_url, crop_edges=False)
                 source_used = "pixabay"
             except Exception as e:
                 print(f"تعذر تحميل صورة Pixabay: {type(e).__name__}")
 
-        if img is None and orig_image_url:
+        if img is None and orig_image_url and not is_bad_logo_url(orig_image_url):
             try:
                 print("استخدام الصورة الاحتياطية من المصدر مع التعديل...")
                 img = download_and_process_image(orig_image_url, crop_edges=True)
@@ -467,6 +528,8 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text):
             meta_payload = {"alt_text": alt_text, "title": alt_text}
             if source_used == "pixabay":
                 meta_payload["caption"] = "الصورة: Pixabay"
+            elif source_used == "wikimedia":
+                meta_payload["caption"] = "الصورة: Wikimedia Commons"
             requests.post(
                 f"{media_endpoint}/{media_id}",
                 json=meta_payload,
@@ -531,6 +594,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
     res.raise_for_status()
     return res.json().get("link")
 
+python
 def main():
     posted_urls = set(load_lines(POSTED_FILE))
     
@@ -599,11 +663,14 @@ def main():
                     ai_data = proofread_with_gemini(ai_data)
 
                     pixabay_url = None
-                    if category.get("use_stock_photo") and ai_data.get("about_person", True) is False:
+                    wiki_url = None
+                    if ai_data.get("about_person", True) is True:
+                        wiki_url = search_wikimedia_image(ai_data.get("image_query"))
+                    elif category.get("use_stock_photo"):
                         pixabay_url = search_pixabay_image(ai_data.get("image_query"))
 
                     print("جاري تجهيز الصورة بمقاس 1200x675...")
-                    media_id = prepare_and_upload_image(pixabay_url, orig_image_url, ai_data["new_title"])
+                    media_id = prepare_and_upload_image(pixabay_url, orig_image_url, ai_data["new_title"], wiki_url=wiki_url)
                     if media_id == "AUTH_ERROR":
                         return
 
@@ -629,3 +696,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
