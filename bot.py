@@ -100,7 +100,7 @@ CATEGORIES_CONFIG = [
             make_url("whowhatwear.com", "/rss")
         ],
         "style": "أسلوب أنيق وعصري يقدم نصائح تنسيق الملابس والجمال واللايف ستايل بلغة راقية ومُلهمة."
-    }
+    },
     {
         "name": "منوعات",
         "id": 123,
@@ -109,7 +109,7 @@ CATEGORIES_CONFIG = [
             make_url("youm7.com", "/rss/SectionRss?SectionID=89")
         ],
         "style": "أسلوب مجلات الأسرة والمجتمع واللايف ستايل العربي؛ يقدم نصائح عملية ومعلومات مفيدة بلغة واضحة وجذابة تهم القارئ اليومي."
-    },
+    }
 ]
 
 def load_lines(filepath):
