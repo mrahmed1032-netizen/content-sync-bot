@@ -19,6 +19,7 @@ POSTED_FILE = "posted.txt"
 STATE_FILE = "state.txt"
 
 GOOGLE_NEWS_HOST = "news." + "google.com"
+BING_HOST = "www." + "bing.com"
 
 def make_url(domain, path):
     clean_domain = domain.replace("https://", "").replace("http://", "").strip("/")
@@ -130,14 +131,19 @@ def parse_rss_safely(feed_url):
 def search_fallback_image(query):
     try:
         q = urllib.parse.quote(query)
-        wiki_api = make_url("commons.wikimedia.org", f"/w/api.php?action=query&generator=search&gsrsearch=filetype:bitmap+{q}&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url&iiurlwidth=1200&format=json")
-        res = requests.get(wiki_api, headers={"User-Agent": "TrendaBuzzBot/1.0"}, timeout=15)
-        pages = res.json().get("query", {}).get("pages", {})
-        for page in pages.values():
-            info = page.get("imageinfo", [{}])[0]
-            thumb = info.get("thumburl") or info.get("url")
-            if thumb and not thumb.lower().endswith(".svg"):
-                return thumb
+        search_url = make_url(BING_HOST, f"/images/search?q={q}&qft=+filterui:imagesize-large&form=IRFLTR")
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        }
+        res = requests.get(search_url, headers=headers, timeout=15)
+        soup = BeautifulSoup(res.text, "html.parser")
+        for a in soup.find_all("a", class_="iusc"):
+            m = a.get("m")
+            if m:
+                data = json.loads(m)
+                img_url = data.get("murl")
+                if img_url and img_url.startswith("http") and not any(x in img_url.lower() for x in ["gstatic", "bing", "svg", "logo"]):
+                    return img_url
     except Exception as e:
         print(f"ملاحظة في البحث الاحتياطي للصور: {e}")
     return None
@@ -181,7 +187,7 @@ def rewrite_with_gemini(title, content, style, category_name):
     6. اكتب عنواناً عربياً مشوقاً ومهيأ للظهور في Google Discover (بدون تضليل).
     7. اجعل طول المقال بين 450 إلى 600 كلمة، مقسماً بوسوم HTML (<p> و <h2>).
     8. استخرج كلمة مفتاحية رئيسية (Focus Keyword) من كلمتين إلى 4 كلمات، وادمجها طبيعياً في الفقرة الأولى وفي أحد العناوين الفرعية (<h2>).
-    9. اكتب وصف ميتا (Meta Description) طبيعياً بطول 140 إلى 155 حرفاً يتضمن الكلمة المفتاحية، واستخرج 4 إلى 5 وسوم (Tags) عربية دقيقة، وكلمة بحث بالإنجليزية أو العربية (image_query) للبحث عن صورة احتياطية للموضوع.
+    9. اكتب وصف ميتا (Meta Description) طبيعياً بطول 140 إلى 155 حرفاً يتضمن الكلمة المفتاحية، واستخرج 4 إلى 5 وسوم (Tags) عربية دقيقة.
 
     أرجع النتيجة بصيغة JSON فقط:
     {{
@@ -190,8 +196,7 @@ def rewrite_with_gemini(title, content, style, category_name):
         "html_content": "محتوى المقال المنسق بوسوم HTML",
         "focus_keyword": "الكلمة المفتاحية الرئيسية",
         "meta_description": "وصف الميتا الجذاب لمحركات البحث",
-        "tags": ["وسم 1", "وسم 2", "وسم 3", "وسم 4"],
-        "image_query": "English search term for image"
+        "tags": ["وسم 1", "وسم 2", "وسم 3", "وسم 4"]
     }}
 
     الخبر الأصلي:
@@ -237,7 +242,7 @@ def upload_image_to_wp(image_url, alt_text):
     if not image_url:
         return None
     try:
-        headers_dl = {"User-Agent": "Mozilla/5.0"}
+        headers_dl = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
         res = requests.get(image_url, headers=headers_dl, timeout=20)
         res.raise_for_status()
         img = Image.open(BytesIO(res.content)).convert("RGB")
@@ -337,7 +342,7 @@ def main():
                         
                     if not orig_img:
                         print("البحث عن صورة احتياطية عالية الجودة...")
-                        orig_img = search_fallback_image(ai_data.get("image_query") or ai_data.get("focus_keyword"))
+                        orig_img = search_fallback_image(ai_data.get("focus_keyword") or ai_data.get("new_title"))
                         
                     print("جاري معالجة الصورة بمقاس Google Discover (1200x675)...")
                     media_id = upload_image_to_wp(orig_img, ai_data["new_title"])
