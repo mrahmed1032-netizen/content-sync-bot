@@ -432,8 +432,8 @@ def is_bad_logo_url(url):
         return True
     u = url.lower()
     bad_keywords = [
-        "logo", "brand", "default", "placeholder", "breaking-news",
-        "bbc_news", "bbc-news", "ichef.bbci.co.uk/news/1024/branded_news",
+        "logo", "brand", "branded_news", "/news/1024/", "default",
+        "placeholder", "breaking-news", "bbc_news", "bbc-news",
         "site-icon", "favicon", "no-image", "fallback", "avatar", "banner"
     ]
     return any(k in u for k in bad_keywords)
@@ -442,7 +442,7 @@ def search_wikimedia_image(query):
     if not query:
         return None
     try:
-        api_url = "https://wikimedia.org"
+        api_url = "https://" + "commons.wikimedia.org" + "/w/api.php"
         params = {
             "action": "query",
             "generator": "search",
@@ -469,7 +469,7 @@ def search_wikimedia_image(query):
         print(f"ملاحظة في Wikimedia API: {type(e).__name__}")
     return None
 
-def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=None):
+ef prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=None):
     try:
         img = None
         source_used = "cover"
@@ -661,12 +661,19 @@ def main():
                     print("جاري التدقيق اللغوي...")
                     ai_data = proofread_with_gemini(ai_data)
 
-                    pixabay_url = None
+                                        pixabay_url = None
                     wiki_url = None
+                    query_str = ai_data.get("image_query")
+
                     if ai_data.get("about_person", True) is True:
-                        wiki_url = search_wikimedia_image(ai_data.get("image_query"))
-                    elif category.get("use_stock_photo"):
-                        pixabay_url = search_pixabay_image(ai_data.get("image_query"))
+                        wiki_url = search_wikimedia_image(query_str)
+                        if not wiki_url and category.get("use_stock_photo"):
+                            pixabay_url = search_pixabay_image(query_str)
+                    else:
+                        if category.get("use_stock_photo"):
+                            pixabay_url = search_pixabay_image(query_str)
+                        if not pixabay_url:
+                            wiki_url = search_wikimedia_image(query_str)
 
                     print("جاري تجهيز الصورة بمقاس 1200x675...")
                     media_id = prepare_and_upload_image(pixabay_url, orig_image_url, ai_data["new_title"], wiki_url=wiki_url)
