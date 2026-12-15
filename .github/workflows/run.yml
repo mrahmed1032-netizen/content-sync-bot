@@ -36,6 +36,8 @@ jobs:
         run: |
           git config --local user.email "bot@trendabuzz.com"
           git config --local user.name "TrendaBuzz Bot"
-          git add posted.txt state.txt pixabay_cache.json
+          git add posted.txt state.txt
+          git add pixabay_cache.json 2>/dev/null || true
           git commit -m "تحديث سجل المقالات المنشورة" || exit 0
           git push
+
