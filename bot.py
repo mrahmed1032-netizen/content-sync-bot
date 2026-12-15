@@ -594,7 +594,6 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
     res.raise_for_status()
     return res.json().get("link")
 
-python
 def main():
     posted_urls = set(load_lines(POSTED_FILE))
     
