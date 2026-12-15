@@ -146,10 +146,16 @@ def fetch_article_data(url, summary):
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     full_text = ""
     final_url = url
+    orig_image_url = None
     try:
         res = requests.get(url, headers=headers, timeout=12, allow_redirects=True)
         final_url = res.url
         soup = BeautifulSoup(res.text, "html.parser")
+        og_img = soup.find("meta", property="og:image")
+        if og_img and og_img.get("content"):
+            candidate = og_img["content"].strip()
+            if candidate.startswith("http") and not any(x in candidate.lower() for x in ["googleusercontent.com", "gstatic.com", "google.com"]):
+                orig_image_url = candidate
         for tag in soup(["script", "style", "nav", "footer", "header"]):
             tag.decompose()
         paragraphs = [p.get_text().strip() for p in soup.find_all("p") if len(p.get_text().strip()) > 45]
@@ -160,8 +166,7 @@ def fetch_article_data(url, summary):
         clean_summary = BeautifulSoup(summary, "html.parser").get_text().strip()
         if len(clean_summary) > len(full_text):
             full_text = clean_summary
-    return full_text, final_url
-
+    return full_text, final_url, orig_image_url
 def rewrite_with_gemini(title, content, style, category_name):
     client = genai.Client(api_key=GEMINI_API_KEY)
     prompt = (
@@ -170,7 +175,7 @@ def rewrite_with_gemini(title, content, style, category_name):
         f"الأسلوب المطلوب: {style}\n\n"
         "خطوة الفلترة الذكية قبل الكتابة:\n"
         "- إذا كان الخبر يدور حول حياة شخصية أو أخبار فنية لفنان أجنبي ثانوي/مغمور لا يعرفه الجمهور العربي العادي، أرجع فوراً: {\"skip\": true} ولا تكتب المقال.\n"
-        "- اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة/ألغاز عامة، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول المعروفين عالمياً.\n\n"
+        "- اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة/ألغاز عامة، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول المعروفين عالمياً.\n"
         "- إذا كان النص عرضاً أو تخفيضاً أو إعلاناً أو مقالاً ترويجياً لمنتج، أرجع فوراً: {\"skip\": true}. قاعدة التخطي هذه لها الأولوية على قاعدة القبول.\n\n"
         "قواعد الدقة والأمانة الصحفية (إلزامية):\n"
         "- اذكر أهم تفصيل يغيّر فهم القارئ للخبر (مثل نوع المرض ومدى خطورته) إذا ورد في النص الأصلي، ولا تضفه من عندك.\n"
@@ -188,7 +193,7 @@ def rewrite_with_gemini(title, content, style, category_name):
         "- focus_keyword: كلمة مفتاحية عربية من كلمتين إلى 4 كلمات مدمجة في الفقرة الأولى وأحد العناوين الفرعية.\n"
         "- meta_description: وصف ميتا عربي طبيعي من 140 إلى 155 حرفاً.\n"
         "- tags: قائمة من 4 وسوم عربية دقيقة.\n"
-        "- image_query: كلمتان أو 3 كلمات بالإنجليزية تصف موضوع المقال للبحث عن صورة تعبيرية مناسبة (مثل: fashion red carpet أو smartphone technology).\n\n"
+        "- image_query: كلمتان أو 3 كلمات بالإنجليزية تصف موضوع المقال للبحث عن صورة تعبيرية مناسبة (مثل: fashion red carpet أو smartphone technology).\n"
         "- about_person: true إذا كان المقال يتحدث عن شخص حقيقي محدد بالاسم، وإلا false.\n"
         "- image_query يصف أشياء أو أماكن فقط، دون أشخاص أو وجوه.\n\n"
         "أرجع النتيجة بصيغة JSON فقط:\n"
@@ -214,15 +219,14 @@ def rewrite_with_gemini(title, content, style, category_name):
         )
     )
     return json.loads(response.text)
+
 def has_foreign_letters(ai_data):
-    """True if any reader-facing text holds a non-Arabic letter (Korean, Latin...)."""
     parts = [ai_data.get(k, "") for k in ("new_title", "html_content", "focus_keyword", "meta_description")]
     parts += ai_data.get("tags", [])
     text = re.sub(r"<[^>]+>|&\w+;", " ", " ".join(str(x) for x in parts))
     return any(c.isalpha() and "ARABIC" not in unicodedata.name(c, "") for c in text)
 
 def proofread_with_gemini(ai_data):
-    """Second pass: fix language errors only. Returns the original on any problem."""
     keys = ("new_title", "html_content", "meta_description")
     try:
         original = {k: ai_data.get(k, "") for k in keys}
@@ -253,7 +257,6 @@ def proofread_with_gemini(ai_data):
     except Exception as e:
         print(f"تعذر التدقيق اللغوي، سيُنشر النص الأصلي: {type(e).__name__}")
         return ai_data
-
 def load_transparent_logo(max_size):
     if not os.path.exists(LOGO_FILE):
         return None
@@ -312,7 +315,6 @@ def search_pixabay_image(query):
         print(f"ملاحظة في Pixabay API: {type(e).__name__}")
     return None
 
-
 def generate_brand_cover():
     width, height = 1200, 675
     img = Image.new("RGB", (width, height), "#1E293B")
@@ -354,18 +356,44 @@ def apply_brand_watermark(img):
         img.paste(logo, (width - logo.width - 28, 28), logo)
     return img
 
-def prepare_and_upload_image(pixabay_url, alt_text, use_stock):
+def download_and_process_image(url, crop_edges=False):
+    headers_dl = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+    res = requests.get(url, headers=headers_dl, timeout=15)
+    res.raise_for_status()
+    raw_img = Image.open(BytesIO(res.content)).convert("RGB")
+    if crop_edges:
+        w, h = raw_img.size
+        cx = int(w * 0.05)
+        cy = int(h * 0.05)
+        raw_img = raw_img.crop((cx, cy, w - cx, h - cy))
+    img = ImageOps.fit(raw_img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.4))
+    img = ImageEnhance.Contrast(img).enhance(1.03)
+    return apply_brand_watermark(img)
+
+def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text):
     try:
         img = None
-        if use_stock and pixabay_url:
-            res = requests.get(pixabay_url, timeout=15)
-            res.raise_for_status()
-            raw_img = Image.open(BytesIO(res.content)).convert("RGB")
-            img = ImageOps.fit(raw_img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.4))
-            img = ImageEnhance.Contrast(img).enhance(1.03)
-            img = apply_brand_watermark(img)
-        else:
+        source_used = "cover"
+
+        if pixabay_url:
+            try:
+                img = download_and_process_image(pixabay_url, crop_edges=False)
+                source_used = "pixabay"
+            except Exception as e:
+                print(f"تعذر تحميل صورة Pixabay: {type(e).__name__}")
+
+        if img is None and orig_image_url:
+            try:
+                print("استخدام الصورة الاحتياطية من المصدر مع التعديل...")
+                img = download_and_process_image(orig_image_url, crop_edges=True)
+                source_used = "original"
+            except Exception as e:
+                print(f"تعذر تحميل الصورة الاحتياطية: {type(e).__name__}")
+
+        if img is None:
+            print("توليد الغلاف الرسمي كخيار أخير...")
             img = generate_brand_cover()
+            source_used = "cover"
 
         webp_io = BytesIO()
         img.save(webp_io, format="WEBP", quality=85)
@@ -391,7 +419,7 @@ def prepare_and_upload_image(pixabay_url, alt_text, use_stock):
 
         if media_id and alt_text:
             meta_payload = {"alt_text": alt_text, "title": alt_text}
-            if use_stock and pixabay_url:
+            if source_used == "pixabay":
                 meta_payload["caption"] = "الصورة: Pixabay"
             requests.post(
                 f"{media_endpoint}/{media_id}",
@@ -401,63 +429,8 @@ def prepare_and_upload_image(pixabay_url, alt_text, use_stock):
             )
         return media_id
     except Exception as e:
-        print(f"تعذر رفع الصورة: {e}")
+        print(f"تعذر رفع الصورة: {type(e).__name__}")
         return None
-
-def get_or_create_tags(tag_names):
-    tag_ids = []
-    tags_endpoint = f"{WP_URL}/wp-json/wp/v2/tags"
-    for name in tag_names[:5]:
-        clean_name = name.strip()
-        if not clean_name:
-            continue
-        try:
-            res = requests.post(
-                tags_endpoint,
-                json={"name": clean_name},
-                auth=(WP_USER, WP_APP_PASS),
-                timeout=10
-            )
-            if res.status_code == 201:
-                tag_ids.append(res.json().get("id"))
-            elif res.status_code == 400:
-                existing_id = res.json().get("data", {}).get("term_id")
-                if existing_id:
-                    tag_ids.append(existing_id)
-        except Exception as e:
-            print(f"ملاحظة عند إنشاء الوسم ({clean_name}): {e}")
-    return tag_ids
-
-def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url):
-    post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
-    content_html = ai_data["html_content"]
-    if source_name:
-        content_html += f'\n<p class="article-source"><small>المصدر: {source_name}</small></p>'
-
-    payload = {
-        "title": ai_data["new_title"],
-        "content": content_html,
-        "excerpt": ai_data.get("meta_description", ""),
-        "status": "publish",
-        "categories": [category_id],
-        "tags": tag_ids,
-        "meta": {
-            "rank_math_focus_keyword": ai_data.get("focus_keyword", ""),
-            "rank_math_description": ai_data.get("meta_description", "")
-        }
-    }
-    if media_id and media_id != "AUTH_ERROR":
-        payload["featured_media"] = media_id
-
-    res = requests.post(
-        post_endpoint,
-        json=payload,
-        auth=(WP_USER, WP_APP_PASS),
-        timeout=20
-    )
-    res.raise_for_status()
-    return res.json().get("link")
-
 def main():
     posted_urls = set(load_lines(POSTED_FILE))
     cat_idx = get_next_category_index()
@@ -473,7 +446,7 @@ def main():
                     continue
                 print(f"فحص مقال مرشح: {entry.get('title')}")
                 try:
-                    raw_text, final_url = fetch_article_data(link, entry.get("summary", ""))
+                    raw_text, final_url, orig_image_url = fetch_article_data(link, entry.get("summary", ""))
                     print(f"عينة النص المستخرج ({len(raw_text.strip())} حرف): {raw_text.strip()[:250]}...")
                     if len(raw_text.strip()) < 400:
                         print("تم تخطي الخبر لقِصر المادة المستخرجة.")
@@ -505,8 +478,8 @@ def main():
                     if category.get("use_stock_photo") and ai_data.get("about_person", True) is False:
                         pixabay_url = search_pixabay_image(ai_data.get("image_query"))
 
-                    print("جاري تجهيز الصورة المرخصة أو الغلاف الرسمي بمقاس 1200x675...")
-                    media_id = prepare_and_upload_image(pixabay_url, ai_data["new_title"], category.get("use_stock_photo"))
+                    print("جاري تجهيز الصورة بمقاس 1200x675...")
+                    media_id = prepare_and_upload_image(pixabay_url, orig_image_url, ai_data["new_title"])
                     if media_id == "AUTH_ERROR":
                         return
 
@@ -515,7 +488,7 @@ def main():
                     source_name = extract_source_name(entry, final_url)
 
                     print("جاري نشر المقال مباشرة مع بيانات Rank Math والمصدر...")
-                    post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, source_name, final_url)
+                    post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, source_name)
                     save_posted_url(link)
                     print(f"رابط المصدر للمراجعة: {final_url}")
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
