@@ -6,20 +6,20 @@ from io import BytesIO
 import feedparser
 import requests
 from bs4 import BeautifulSoup
-from PIL import Image, ImageEnhance, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageOps
 from google import genai
 from google.genai import types
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "").strip()
 WP_URL = os.environ.get("WP_URL", "").strip().rstrip("/")
 WP_USER = os.environ.get("WP_USER", "").strip()
 WP_APP_PASS = os.environ.get("WP_APP_PASS", "").replace(" ", "").strip()
 
 POSTED_FILE = "posted.txt"
 STATE_FILE = "state.txt"
-
-GOOGLE_NEWS_HOST = "news." + "google.com"
-BING_HOST = "www." + "bing.com"
+LOGO_FILE = "favicon_512_blanc.png"
+PIXABAY_CACHE_FILE = "pixabay_cache.json"
 
 def make_url(domain, path):
     clean_domain = domain.replace("https://", "").replace("http://", "").strip("/")
@@ -29,9 +29,9 @@ CATEGORIES_CONFIG = [
     {
         "name": "ترند الآن",
         "id": 1,
+        "use_stock_photo": True,
         "feeds": [
-            make_url(GOOGLE_NEWS_HOST, "/rss/search?q=ترند+السوشيال+ميديا+OR+تصدر+الترند&hl=ar&gl=EG&ceid=EG:ar"),
-            make_url(GOOGLE_NEWS_HOST, "/rss/search?q=تونس+OR+المغرب+OR+السعودية+ترند&hl=ar&gl=TN&ceid=TN:ar"),
+            make_url("youm7.com", "/rss/SectionRss?SectionID=89"),
             make_url("boredpanda.com", "/feed/"),
             make_url("upworthy.com", "/feeds/feed.rss")
         ],
@@ -40,9 +40,9 @@ CATEGORIES_CONFIG = [
     {
         "name": "المشاهير والنجوم",
         "id": 5,
+        "use_stock_photo": False,
         "feeds": [
-            make_url(GOOGLE_NEWS_HOST, "/rss/search?q=أخبار+الفن+والمشاهير+العرب&hl=ar&gl=EG&ceid=EG:ar"),
-            make_url(GOOGLE_NEWS_HOST, "/rss/search?q=نجوم+الفن+العرب+OR+دراما+عربية&hl=ar&gl=LB&ceid=LB:ar"),
+            make_url("youm7.com", "/rss/SectionRss?SectionID=48"),
             make_url("people.com", "/feed/"),
             make_url("variety.com", "/feed/")
         ],
@@ -51,6 +51,7 @@ CATEGORIES_CONFIG = [
     {
         "name": "عجائب وغرائب",
         "id": 4,
+        "use_stock_photo": True,
         "feeds": [
             make_url("odditycentral.com", "/feed"),
             make_url("livescience.com", "/feeds/all"),
@@ -61,6 +62,7 @@ CATEGORIES_CONFIG = [
     {
         "name": "قصص وحكايات",
         "id": 6,
+        "use_stock_photo": True,
         "feeds": [
             make_url("rd.com", "/feed/"),
             make_url("reddit.com", "/r/HumansBeingBros/top/.rss?t=day")
@@ -70,16 +72,17 @@ CATEGORIES_CONFIG = [
     {
         "name": "حيل ذكية",
         "id": 2,
+        "use_stock_photo": True,
         "feeds": [
             make_url("lifehacker.com", "/feed/rss"),
-            make_url("makeuseof.com", "/feed/"),
-            make_url("wikihow.com", "/feed.rss")
+            make_url("makeuseof.com", "/feed/")
         ],
         "style": "أسلوب عملي منظم يعتمد على خطوات واضحة ونصائح سريعة قابلة للتطبيق فوراً."
     },
     {
         "name": "اختبارات وألغاز",
         "id": 11,
+        "use_stock_photo": True,
         "feeds": [
             make_url("reddit.com", "/r/riddles/top/.rss?t=day"),
             make_url("mentalfloss.com", "/feed")
@@ -89,6 +92,7 @@ CATEGORIES_CONFIG = [
     {
         "name": "أزياء وموضة",
         "id": 9,
+        "use_stock_photo": True,
         "feeds": [
             make_url("vogue.com", "/feed/rss"),
             make_url("elle.com", "/rss/all.xml/"),
@@ -128,82 +132,56 @@ def parse_rss_safely(feed_url):
         print(f"تعذر قراءة الخلاصة ({feed_url}): {e}")
         return feedparser.parse(feed_url)
 
-def search_fallback_image(query):
-    try:
-        q = urllib.parse.quote(query)
-        search_url = make_url(BING_HOST, f"/images/search?q={q}&qft=+filterui:imagesize-large&form=IRFLTR")
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        }
-        res = requests.get(search_url, headers=headers, timeout=10)
-        soup = BeautifulSoup(res.text, "html.parser")
-        for a in soup.find_all("a", class_="iusc"):
-            m = a.get("m")
-            if m:
-                data = json.loads(m)
-                img_url = data.get("murl")
-                if img_url and img_url.startswith("http") and not any(x in img_url.lower() for x in ["gstatic", "bing", "svg", "logo"]):
-                    return img_url
-    except Exception as e:
-        print(f"ملاحظة في البحث الاحتياطي للصور: {e}")
-    return None
-
 def fetch_article_data(url, summary):
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-    image_url = None
     full_text = ""
     try:
-        res = requests.get(url, headers=headers, timeout=10, allow_redirects=True)
+        res = requests.get(url, headers=headers, timeout=12, allow_redirects=True)
         soup = BeautifulSoup(res.text, "html.parser")
-        og_img = soup.find("meta", property="og:image")
-        if og_img and og_img.get("content"):
-            candidate = og_img["content"]
-            if "googleusercontent.com" not in candidate and "gstatic.com" not in candidate and "google.com" not in candidate:
-                image_url = candidate
-        paragraphs = [p.get_text().strip() for p in soup.find_all("p") if len(p.get_text().strip()) > 40]
-        full_text = "\n".join(paragraphs[:15])
+        for tag in soup(["script", "style", "nav", "footer", "header"]):
+            tag.decompose()
+        paragraphs = [p.get_text().strip() for p in soup.find_all("p") if len(p.get_text().strip()) > 45]
+        full_text = "\n".join(paragraphs[:18])
     except Exception as e:
         print(f"ملاحظة عند جلب الصفحة: {e}")
-    if len(full_text) < 200:
-        full_text = BeautifulSoup(summary, "html.parser").get_text()
-    return full_text, image_url
+    if len(full_text) < 250:
+        clean_summary = BeautifulSoup(summary, "html.parser").get_text().strip()
+        if len(clean_summary) > len(full_text):
+            full_text = clean_summary
+    return full_text
 
 def rewrite_with_gemini(title, content, style, category_name):
     client = genai.Client(api_key=GEMINI_API_KEY)
     prompt = (
-        f"أنت صحفي عربي محترف تكتب بأسلوب واقعي ومباشر لموقع (ترندا Buzz).\n"
+        f"أنت صحفي عربي محترف تكتب بأسلوب واقعي ومباشر ودقيق لموقع (ترندا Buzz).\n"
         f"القسم الحالي: {category_name}\n"
         f"الأسلوب المطلوب: {style}\n\n"
         "خطوة الفلترة الذكية قبل الكتابة:\n"
         "- إذا كان الخبر يدور حول حياة شخصية أو أخبار فنية لفنان أجنبي ثانوي/مغمور لا يعرفه الجمهور العربي العادي، أرجع فوراً: {\"skip\": true} ولا تكتب المقال.\n"
-        "- اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة/ألغاز عامة لا تعتمد على شهرة شخص أجنبي مغمور، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول المعروفين عالمياً.\n\n"
-        "قواعد اللغة والأسماء (إلزامية):\n"
-        "- يُمنع منعاً باتاً كتابة أي كلمات أو أسماء بالحروف الإنجليزية أو اللاتينية داخل نص المقال أو العنوان.\n"
-        "- يجب تعريب جميع أسماء المشاهير والمدن والماركات بدقة ووضوح بالحروف العربية (مثال: زندايا، مارغو روبي، آن هاثاواي، ألكسندر سكارسجارد، بول ميسكال، غرايسي أبرامز).\n\n"
-        "قواعد الطول والبنية الصحفية (إلزامية):\n"
-        "- يجب أن يتراوح طول المقال الفعلي بين 380 إلى 480 كلمة عربية كاملة (لا يقل بأي حال عن 360 كلمة).\n"
-        "- إذا كان النص المصدر قصيراً أو مقتضباً، لا تختصر المقال؛ بل قم بتوسيع السياق الصحفي، وشرح خلفية الموضوع، وتفصيل أبعاد القصة أو الصيحة بأسلوب غني ومفيد للقارئ مع الالتزام التام بحقائق الخبر الأصلي.\n"
-        "- نظّم المقال في: فقرة افتتاحية، يليها 4 عناوين فرعية (<h2>)، وتحت كل عنوان فرعي اكتب فقرتين (<p>) غنيتين بالتفاصيل (كل فقرة من 3 إلى 4 أسطر)، ثم خاتمة بسؤال تفاعلي.\n\n"
-        "قواعد هندسة الجمل والمفردات لكسر كواشف الذكاء الاصطناعي:\n"
-        "1. ابدأ الخبر فوراً بالحدث أو الرقم في الجملة الأولى؛ ممنوع المقدمات العامة.\n"
-        "2. التفاوت الشديد في أطوال الجمل (Burstiness) — قاعدة إلزامية:\n"
-        "   - اكتب 3 جمل قصيرة جداً ومباشرة (من 3 إلى 5 كلمات فقط تنتهي بنقطة، مثل: \"النتيجة كانت صادمة للجميع.\" أو \"الفكرة بسيطة جداً.\").\n"
-        "   - اكتب جملة صحفية واحدة طويلة ومفصلة (من 30 إلى 38 كلمة) تربط بين الحدث وتفاصيله بسلاسة.\n"
-        "   - اجعل بقية الجمل متفاوتة بين 8 و18 كلمة. ممنوع تساوي أطوال الجمل!\n"
-        "3. بساطة الكلمات (قِصر المفردات): استخدم أفعالاً وكلمات عربية قصيرة وشائعة (3 إلى 6 أحرف). تجنب تماماً الكلمات الطويلة ذات 8 أحرف فأكثر مثل (التكنولوجيا، التفاعلية، الاستثنائية، الاستكشاف، المتطورة) واستبدلها بـ (التقنية، الذكية، النادرة، البحث، الحديثة).\n"
-        "4. افصل العناوين الفرعية (<h2>) تماماً عن الفقرات (<p>).\n"
-        "5. ممنوع الروابط المكررة مثل: (علاوة على ذلك، بالإضافة إلى ذلك، من ناحية أخرى، جدير بالذكر، في سياق متصل، أكدت مصادر مقربة).\n"
-        "6. اكتب عنواناً عربياً مشوقاً ومهيأ للظهور في Google Discover (بدون تضليل).\n"
-        "7. استخرج كلمة مفتاحية رئيسية (Focus Keyword) من كلمتين إلى 4 كلمات بالعربية، وادمجها طبيعياً في الفقرة الأولى وفي أحد العناوين الفرعية (<h2>).\n"
-        "8. اكتب وصف ميتا (Meta Description) طبيعياً بطول 140 إلى 155 حرفاً يتضمن الكلمة المفتاحية، واستخرج 4 إلى 5 وسوم (Tags) عربية دقيقة.\n\n"
+        "- اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة/ألغاز عامة، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول المعروفين عالمياً.\n\n"
+        "قواعد الدقة والأمانة الصحفية (إلزامية):\n"
+        "- التزم بحقائق الخبر الأصلي المرفق فقط؛ يُمنع اختلاق أي أرقام أو تصريحات أو أحداث غير موجودة في النص الأصلي.\n"
+        "- يُمنع كتابة أي كلمات أو أسماء بالحروف الإنجليزية أو اللاتينية داخل نص المقال أو العنوان؛ عرّب جميع أسماء المشاهير والماركات بالحروف العربية السليمة.\n\n"
+        "قواعد الطول والبنية:\n"
+        "- اكتب مقالاً غنياً ومفيداً يتراوح بين 250 إلى 420 كلمة بما يتناسب مع حجم المادة الأصلية دون حشو.\n"
+        "- نظّم المقال في فقرة افتتاحية مباشرة، يليها 3 إلى 4 عناوين فرعية (<h2>) مفصولة تماماً عن الفقرات (<p>)، واختم بسؤال تفاعلي قصير للجمهور.\n"
+        "- اجعل الجمل متنوعة الطول وواضحة، وتجنب العبارات المكررة مثل (علاوة على ذلك، بالإضافة إلى ذلك، جدير بالذكر، في سياق متصل).\n\n"
+        "بيانات السيو والصور (JSON فقط):\n"
+        "- new_title: عنوان عربي مشوق ومهيأ لـ Google Discover بدون تضليل.\n"
+        "- html_content: محتوى المقال بوسوم <h2> و <p> فقط.\n"
+        "- focus_keyword: كلمة مفتاحية عربية من كلمتين إلى 4 كلمات مدمجة في الفقرة الأولى وأحد العناوين الفرعية.\n"
+        "- meta_description: وصف ميتا عربي طبيعي من 140 إلى 155 حرفاً.\n"
+        "- tags: قائمة من 4 وسوم عربية دقيقة.\n"
+        "- image_query: كلمتان أو 3 كلمات بالإنجليزية تصف موضوع المقال للبحث عن صورة تعبيرية مناسبة (مثل: fashion red carpet أو smartphone technology).\n\n"
         "أرجع النتيجة بصيغة JSON فقط:\n"
         "{\n"
         "    \"skip\": false,\n"
         "    \"new_title\": \"العنوان العربي الجديد\",\n"
         "    \"html_content\": \"محتوى المقال المنسق بوسوم HTML\",\n"
         "    \"focus_keyword\": \"الكلمة المفتاحية الرئيسية\",\n"
-        "    \"meta_description\": \"وصف الميتا الجذاب لمحركات البحث\",\n"
-        "    \"tags\": [\"وسم 1\", \"وسم 2\", \"وسم 3\", \"وسم 4\"]\n"
+        "    \"meta_description\": \"وصف الميتا\",\n"
+        "    \"tags\": [\"وسم 1\", \"وسم 2\", \"وسم 3\", \"وسم 4\"],\n"
+        "    \"image_query\": \"english search keywords\"\n"
         "}\n\n"
         f"الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:3500]}"
     )
@@ -212,12 +190,138 @@ def rewrite_with_gemini(title, content, style, category_name):
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            temperature=0.88,
-            top_p=0.92
+            temperature=0.45,
+            top_p=0.90
         )
     )
     return json.loads(response.text)
+def search_pixabay_image(query):
+    if not PIXABAY_API_KEY or not query:
+        return None
+    clean_query = query.strip().lower()
+    cache = {}
+    now = time.time()
 
+    if os.path.exists(PIXABAY_CACHE_FILE):
+        try:
+            with open(PIXABAY_CACHE_FILE, "r", encoding="utf-8") as f:
+                cache = json.load(f)
+        except Exception:
+            cache = {}
+
+    if clean_query in cache and (now - cache[clean_query].get("time", 0)) < 86400:
+        return cache[clean_query].get("url")
+
+    try:
+        params = {
+            "key": PIXABAY_API_KEY,
+            "q": clean_query,
+            "image_type": "photo",
+            "orientation": "horizontal",
+            "per_page": 3,
+            "safesearch": "true"
+        }
+        api_endpoint = "https://" + "https://pixabay.com"
+        res = requests.get(api_endpoint, params=params, timeout=10)
+        res.raise_for_status()
+        hits = res.json().get("hits", [])
+        if hits:
+            img_url = hits[0].get("largeImageURL") or hits[0].get("webformatURL")
+            cache[clean_query] = {"url": img_url, "time": now}
+            with open(PIXABAY_CACHE_FILE, "w", encoding="utf-8") as f:
+                json.dump(cache, f, ensure_ascii=False)
+            return img_url
+    except Exception as e:
+        print(f"ملاحظة في Pixabay API: {e}")
+    return None
+
+def generate_brand_cover():
+    width, height = 1200, 675
+    img = Image.new("RGB", (width, height), "#141824")
+    draw = ImageDraw.Draw(img)
+    for y in range(height):
+        r = int(20 + (y / height) * 28)
+        g = int(24 + (y / height) * 32)
+        b = int(36 + (y / height) * 58)
+        draw.line([(0, y), (width, y)], fill=(r, g, b))
+    draw.rectangle([0, height - 16, width, height], fill="#FF5A1F")
+    draw.rectangle([80, 80, 1120, height - 80], outline="#2E364F", width=3)
+
+    if os.path.exists(LOGO_FILE):
+        try:
+            logo = Image.open(LOGO_FILE).convert("RGBA")
+            logo.thumbnail((220, 220), Image.Resampling.LANCZOS)
+            lx = (width - logo.width) // 2
+            ly = (height - logo.height) // 2 - 30
+            img.paste(logo, (lx, ly), logo)
+        except Exception as e:
+            print(f"ملاحظة عند دمج الشعار: {e}")
+
+    draw.rectangle([(width // 2) - 140, height - 170, (width // 2) + 140, height - 115], fill="#FF5A1F")
+    return img
+
+def apply_brand_watermark(img):
+    width, height = img.size
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([0, height - 10, width, height], fill="#FF5A1F")
+    if os.path.exists(LOGO_FILE):
+        try:
+            logo = Image.open(LOGO_FILE).convert("RGBA")
+            logo.thumbnail((72, 72), Image.Resampling.LANCZOS)
+            img.paste(logo, (width - logo.width - 28, 28), logo)
+        except Exception:
+            pass
+    return img
+
+def prepare_and_upload_image(pixabay_url, alt_text, use_stock):
+    try:
+        img = None
+        if use_stock and pixabay_url:
+            res = requests.get(pixabay_url, timeout=15)
+            res.raise_for_status()
+            raw_img = Image.open(BytesIO(res.content)).convert("RGB")
+            img = ImageOps.fit(raw_img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.4))
+            img = ImageEnhance.Contrast(img).enhance(1.03)
+            img = apply_brand_watermark(img)
+        else:
+            img = generate_brand_cover()
+
+        webp_io = BytesIO()
+        img.save(webp_io, format="WEBP", quality=85)
+        webp_data = webp_io.getvalue()
+
+        media_endpoint = f"{WP_URL}/wp-json/wp/v2/media"
+        headers_wp = {
+            "Content-Disposition": f'attachment; filename="trendabuzz-{int(time.time())}.webp"',
+            "Content-Type": "image/webp"
+        }
+        wp_res = requests.post(
+            media_endpoint,
+            headers=headers_wp,
+            data=webp_data,
+            auth=(WP_USER, WP_APP_PASS),
+            timeout=20
+        )
+        if wp_res.status_code == 401:
+            print("خطأ 401: تأكد من اسم المستخدم وكلمة مرور التطبيقات في ووردبريس!")
+            return "AUTH_ERROR"
+        wp_res.raise_for_status()
+        media_id = wp_res.json().get("id")
+
+        if media_id and alt_text:
+            meta_payload = {"alt_text": alt_text, "title": alt_text}
+            if use_stock and pixabay_url:
+                meta_payload["caption"] = "الصورة: Pixabay"
+            requests.post(
+                f"{media_endpoint}/{media_id}",
+                json=meta_payload,
+                auth=(WP_USER, WP_APP_PASS),
+                timeout=10
+            )
+        return media_id
+    except Exception as e:
+        print(f"تعذر رفع الصورة: {e}")
+        return None
 
 def get_or_create_tags(tag_names):
     tag_ids = []
@@ -243,58 +347,6 @@ def get_or_create_tags(tag_names):
             print(f"ملاحظة عند إنشاء الوسم ({clean_name}): {e}")
     return tag_ids
 
-def upload_image_to_wp(image_url, alt_text):
-    if not image_url:
-        return None
-    try:
-        headers_dl = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-        res = requests.get(image_url, headers=headers_dl, timeout=15)
-        res.raise_for_status()
-        img = Image.open(BytesIO(res.content)).convert("RGB")
-        
-        w, h = img.size
-        crop_x = int(w * 0.05)
-        crop_y = int(h * 0.05)
-        img = img.crop((crop_x, crop_y, w - crop_x, h - crop_y))
-        
-        img = ImageOps.fit(img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.35))
-        img = ImageEnhance.Contrast(img).enhance(1.04)
-        img = ImageEnhance.Sharpness(img).enhance(1.05)
-        
-        webp_io = BytesIO()
-        img.save(webp_io, format="WEBP", quality=84)
-        webp_data = webp_io.getvalue()
-        
-        media_endpoint = f"{WP_URL}/wp-json/wp/v2/media"
-        headers_wp = {
-            "Content-Disposition": f'attachment; filename="trendabuzz-{int(time.time())}.webp"',
-            "Content-Type": "image/webp"
-        }
-        wp_res = requests.post(
-            media_endpoint,
-            headers=headers_wp,
-            data=webp_data,
-            auth=(WP_USER, WP_APP_PASS),
-            timeout=20
-        )
-        if wp_res.status_code == 401:
-            print("خطأ 401: تأكد من اسم المستخدم وكلمة مرور التطبيقات في ووردبريس!")
-            return "AUTH_ERROR"
-        wp_res.raise_for_status()
-        media_id = wp_res.json().get("id")
-        
-        if media_id and alt_text:
-            requests.post(
-                f"{media_endpoint}/{media_id}",
-                json={"alt_text": alt_text, "title": alt_text},
-                auth=(WP_USER, WP_APP_PASS),
-                timeout=10
-            )
-        return media_id
-    except Exception as e:
-        print(f"تعذر رفع الصورة: {e}")
-        return None
-
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids):
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
     payload = {
@@ -311,7 +363,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids):
     }
     if media_id and media_id != "AUTH_ERROR":
         payload["featured_media"] = media_id
-        
+
     res = requests.post(
         post_endpoint,
         json=payload,
@@ -336,28 +388,34 @@ def main():
                     continue
                 print(f"فحص مقال مرشح: {entry.get('title')}")
                 try:
-                    raw_text, orig_img = fetch_article_data(link, entry.get("summary", ""))
+                    raw_text = fetch_article_data(link, entry.get("summary", ""))
+                    print(f"عينة النص المستخرج ({len(raw_text.strip())} حرف): {raw_text.strip()[:250]}...")
+                    if len(raw_text.strip()) < 400:
+                        print("تم تخطي الخبر لقِصر المادة المستخرجة.")
+                        save_posted_url(link)
+                        continue
+
                     time.sleep(1)
                     ai_data = rewrite_with_gemini(entry.get("title", ""), raw_text, category["style"], category["name"])
-                    
+
                     if ai_data.get("skip"):
                         print("تم تخطي المقال لعدم ملاءمته للجمهور العربي.")
                         save_posted_url(link)
                         continue
-                        
-                    if not orig_img:
-                        print("البحث عن صورة احتياطية عالية الجودة...")
-                        orig_img = search_fallback_image(ai_data.get("focus_keyword") or ai_data.get("new_title"))
-                        
-                    print("جاري معالجة الصورة بمقاس Google Discover (1200x675)...")
-                    media_id = upload_image_to_wp(orig_img, ai_data["new_title"])
+
+                    pixabay_url = None
+                    if category.get("use_stock_photo"):
+                        pixabay_url = search_pixabay_image(ai_data.get("image_query"))
+
+                    print("جاري تجهيز الصورة المرخصة أو الغلاف الرسمي بمقاس 1200x675...")
+                    media_id = prepare_and_upload_image(pixabay_url, ai_data["new_title"], category.get("use_stock_photo"))
                     if media_id == "AUTH_ERROR":
                         return
-                        
+
                     print("جاري إنشاء وربط الوسوم (Tags)...")
                     tag_ids = get_or_create_tags(ai_data.get("tags", []))
-                    
-                    print("جاري نشر المقال مع بيانات Rank Math...")
+
+                    print("جاري نشر المقال مباشرة مع بيانات Rank Math...")
                     post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids)
                     save_posted_url(link)
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
