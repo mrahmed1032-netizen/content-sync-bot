@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import time
 import re
@@ -607,19 +608,16 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
 
 def main():
     posted_urls = set(load_lines(POSTED_FILE))
-
     target_cat = os.environ.get("TARGET_CAT", "").strip()
-    if not target_cat and len(sys.argv) > 1:
-        target_cat = sys.argv[1].strip()
 
     if target_cat:
         matched = [
-            c for c in CATEGORIES_CONFIG
+            (idx, c) for idx, c in enumerate(CATEGORIES_CONFIG)
             if str(c["id"]) == target_cat or target_cat in c["name"]
         ]
         if matched:
-            categories_to_check = [(CATEGORIES_CONFIG.index(matched[0]), matched[0])]
-            print(f"وضع الاستهداف اليدوي مفعّل للقسم: {matched[0]['name']} (ID: {matched[0]['id']})")
+            categories_to_check = matched
+            print(f"وضع الاستهداف اليدوي مفعّل للقسم: {matched[0][1]['name']} (ID: {matched[0][1]['id']})")
         else:
             print(f"لم يتم العثور على قسم مطابق لـ '{target_cat}'، سيتم استخدام الترتيب التلقائي.")
             cat_idx = get_next_category_index()
