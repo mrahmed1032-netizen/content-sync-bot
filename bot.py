@@ -1,6 +1,8 @@
 import os
 import json
 import time
+import re
+import unicodedata
 import urllib.parse
 from io import BytesIO
 import feedparser
@@ -55,7 +57,8 @@ CATEGORIES_CONFIG = [
         "feeds": [
             make_url("odditycentral.com", "/feed"),
             make_url("livescience.com", "/feeds/all"),
-            make_url("atlasobscura.com", "/feeds/latest")
+            make_url("atlasobscura.com", "/feeds/latest"),
+            make_url("mentalfloss.com", "/feed")
         ],
         "style": "أسلوب مشوق يثير الفضول، يبدأ بحقيقة مدهشة ويقسم المعلومات إلى فقرات وعناوين فرعية شيقة."
     },
@@ -84,8 +87,7 @@ CATEGORIES_CONFIG = [
         "id": 11,
         "use_stock_photo": True,
         "feeds": [
-            make_url("reddit.com", "/r/riddles/top/.rss?t=day"),
-            make_url("mentalfloss.com", "/feed")
+            make_url("reddit.com", "/r/riddles/top/.rss?t=day")
         ],
         "style": "أسلوب تفاعلي يخاطب القارئ مباشرة ويتحداه للتفكير، مع وضع الحل أو التفسير في نهاية المقال."
     },
@@ -209,6 +211,13 @@ def rewrite_with_gemini(title, content, style, category_name):
         )
     )
     return json.loads(response.text)
+def has_foreign_letters(ai_data):
+    """True if any reader-facing text holds a non-Arabic letter (Korean, Latin...)."""
+    parts = [ai_data.get(k, "") for k in ("new_title", "html_content", "focus_keyword", "meta_description")]
+    parts += ai_data.get("tags", [])
+    text = re.sub(r"<[^>]+>|&\w+;", " ", " ".join(str(x) for x in parts))
+    return any(c.isalpha() and "ARABIC" not in unicodedata.name(c, "") for c in text)
+
 def load_transparent_logo(max_size):
     if not os.path.exists(LOGO_FILE):
         return None
@@ -387,7 +396,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
     content_html = ai_data["html_content"]
     if source_name:
-        content_html += f'\n<p class="article-source"><small>المصدر: <a href="{final_url}" target="_blank" rel="nofollow noopener">{source_name}</a></small></p>'
+        content_html += f'\n<p class="article-source"><small>المصدر: {source_name}</small></p>'
 
     payload = {
         "title": ai_data["new_title"],
@@ -438,6 +447,16 @@ def main():
                     time.sleep(1)
                     ai_data = rewrite_with_gemini(entry.get("title", ""), raw_text, category["style"], category["name"])
 
+                    for _ in range(2):
+                        if ai_data.get("skip") or not has_foreign_letters(ai_data):
+                            break
+                        print("ظهرت حروف غير عربية، إعادة الكتابة...")
+                        ai_data = rewrite_with_gemini(entry.get("title", ""), raw_text, category["style"], category["name"])
+
+                    if not ai_data.get("skip") and has_foreign_letters(ai_data):
+                        print("بقيت حروف غير عربية، تم تخطي المقال.")
+                        continue
+
                     if ai_data.get("skip"):
                         print("تم تخطي المقال لعدم ملاءمته للجمهور العربي.")
                         save_posted_url(link)
@@ -459,6 +478,7 @@ def main():
                     print("جاري نشر المقال مباشرة مع بيانات Rank Math والمصدر...")
                     post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, source_name, final_url)
                     save_posted_url(link)
+                    print(f"رابط المصدر للمراجعة: {final_url}")
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                     print(f"تم النشر بنجاح! الرابط: {post_link}")
                     return
