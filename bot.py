@@ -189,9 +189,12 @@ def rewrite_with_gemini(title, content, style, category_name):
         "- meta_description: وصف ميتا عربي طبيعي من 140 إلى 155 حرفاً.\n"
         "- tags: قائمة من 4 وسوم عربية دقيقة.\n"
         "- image_query: كلمتان أو 3 كلمات بالإنجليزية تصف موضوع المقال للبحث عن صورة تعبيرية مناسبة (مثل: fashion red carpet أو smartphone technology).\n\n"
+        "- about_person: true إذا كان المقال يتحدث عن شخص حقيقي محدد بالاسم، وإلا false.\n"
+        "- image_query يصف أشياء أو أماكن فقط، دون أشخاص أو وجوه.\n\n"
         "أرجع النتيجة بصيغة JSON فقط:\n"
         "{\n"
         "    \"skip\": false,\n"
+        "    \"about_person\": false,\n"
         "    \"new_title\": \"العنوان العربي الجديد\",\n"
         "    \"html_content\": \"محتوى المقال المنسق بوسوم HTML\",\n"
         "    \"focus_keyword\": \"الكلمة المفتاحية الرئيسية\",\n"
@@ -217,6 +220,39 @@ def has_foreign_letters(ai_data):
     parts += ai_data.get("tags", [])
     text = re.sub(r"<[^>]+>|&\w+;", " ", " ".join(str(x) for x in parts))
     return any(c.isalpha() and "ARABIC" not in unicodedata.name(c, "") for c in text)
+
+def proofread_with_gemini(ai_data):
+    """Second pass: fix language errors only. Returns the original on any problem."""
+    keys = ("new_title", "html_content", "meta_description")
+    try:
+        original = {k: ai_data.get(k, "") for k in keys}
+        client = genai.Client(api_key=GEMINI_API_KEY)
+        prompt = (
+            "أنت مدقق لغوي عربي. صحّح فقط الأخطاء الإملائية والنحوية، وتذكير وتأنيث الضمائر، "
+            "والكلمات المختلّة أو الدخيلة على السياق.\n"
+            "لا تغيّر المعنى ولا الأسماء ولا الأرقام ولا وسوم HTML، ولا تضف أي معلومة.\n"
+            "أرجع JSON بالمفاتيح نفسها: new_title و html_content و meta_description.\n\n"
+            + json.dumps(original, ensure_ascii=False)
+        )
+        response = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=prompt,
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1)
+        )
+        fixed = json.loads(response.text)
+        for k in keys:
+            old, new = original[k], fixed[k]
+            if not isinstance(new, str) or not 0.85 * len(old) <= len(new) <= 1.15 * len(old):
+                raise ValueError(k)
+            if re.findall(r"\d+", old) != re.findall(r"\d+", new) or re.findall(r"<[^>]+>", old) != re.findall(r"<[^>]+>", new):
+                raise ValueError(k)
+        result = {**ai_data, **{k: fixed[k] for k in keys}}
+        if has_foreign_letters(result):
+            raise ValueError("foreign letters")
+        return result
+    except Exception as e:
+        print(f"تعذر التدقيق اللغوي، سيُنشر النص الأصلي: {type(e).__name__}")
+        return ai_data
 
 def load_transparent_logo(max_size):
     if not os.path.exists(LOGO_FILE):
@@ -462,8 +498,11 @@ def main():
                         save_posted_url(link)
                         continue
 
+                    print("جاري التدقيق اللغوي...")
+                    ai_data = proofread_with_gemini(ai_data)
+
                     pixabay_url = None
-                    if category.get("use_stock_photo"):
+                    if category.get("use_stock_photo") and ai_data.get("about_person", True) is False:
                         pixabay_url = search_pixabay_image(ai_data.get("image_query"))
 
                     print("جاري تجهيز الصورة المرخصة أو الغلاف الرسمي بمقاس 1200x675...")
