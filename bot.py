@@ -1,6 +1,7 @@
 import os
 import json
 import time
+import urllib.parse
 from io import BytesIO
 import feedparser
 import requests
@@ -126,6 +127,21 @@ def parse_rss_safely(feed_url):
         print(f"تعذر قراءة الخلاصة ({feed_url}): {e}")
         return feedparser.parse(feed_url)
 
+def search_fallback_image(query):
+    try:
+        q = urllib.parse.quote(query)
+        wiki_api = make_url("commons.wikimedia.org", f"/w/api.php?action=query&generator=search&gsrsearch=filetype:bitmap+{q}&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url&iiurlwidth=1200&format=json")
+        res = requests.get(wiki_api, headers={"User-Agent": "TrendaBuzzBot/1.0"}, timeout=15)
+        pages = res.json().get("query", {}).get("pages", {})
+        for page in pages.values():
+            info = page.get("imageinfo", [{}])[0]
+            thumb = info.get("thumburl") or info.get("url")
+            if thumb and not thumb.lower().endswith(".svg"):
+                return thumb
+    except Exception as e:
+        print(f"ملاحظة في البحث الاحتياطي للصور: {e}")
+    return None
+
 def fetch_article_data(url, summary):
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     image_url = None
@@ -136,7 +152,7 @@ def fetch_article_data(url, summary):
         og_img = soup.find("meta", property="og:image")
         if og_img and og_img.get("content"):
             candidate = og_img["content"]
-            if "googleusercontent.com" not in candidate and "gstatic.com" not in candidate:
+            if "googleusercontent.com" not in candidate and "gstatic.com" not in candidate and "google.com" not in candidate:
                 image_url = candidate
         paragraphs = [p.get_text().strip() for p in soup.find_all("p") if len(p.get_text().strip()) > 40]
         full_text = "\n".join(paragraphs[:15])
@@ -160,12 +176,12 @@ def rewrite_with_gemini(title, content, style, category_name):
     1. ابدأ المقال فوراً بالحدث أو المعلومة أو الرقم الصادم في الجملة الأولى؛ ممنوع تماماً المقدمات التمهيدية العامة (مثل: "تزداد شعبية..." أو "يشهد العالم..." أو "لطالما...").
     2. اكتب جملتين صحفيتين طويلتين وغنيتين بالتفاصيل (تتجاوز كل جملة منهما 42 كلمة) مدمجتين بسلاسة داخل الفقرات، مع بقاء بقية الجمل متفاوتة الطول بشكل طبيعي داخل السياق دون وضع جمل منفصلة مقحمة.
     3. ممنوع منعاً باتاً استخدام الروابط الانتقالية المنظمة مثل: (والأهم من ذلك، علاوة على ذلك، بالإضافة إلى ذلك، من ناحية أخرى، جدير بالذكر، في نهاية المطاف).
-    4. اكسر التوازي اللغوي: لا تسرد الفوائد أو الأسباب في قوالب ثلاثية متشابهة (مثل: "يعمل على تنعيم كذا، واستعادة كذا، ومنح كذا").
+    4. اكسر التوازي اللغوي: لا تسرد الفوائد أو الأسباب في قوالب ثلاثية متشابهة.
     5. ممنوع استخدام قالب الأسئلة والأجوبة (س: و ج:)؛ اجعل العناوين الفرعية (<h2>) خبرية ومشوقة.
     6. اكتب عنواناً عربياً مشوقاً ومهيأ للظهور في Google Discover (بدون تضليل).
     7. اجعل طول المقال بين 450 إلى 600 كلمة، مقسماً بوسوم HTML (<p> و <h2>).
     8. استخرج كلمة مفتاحية رئيسية (Focus Keyword) من كلمتين إلى 4 كلمات، وادمجها طبيعياً في الفقرة الأولى وفي أحد العناوين الفرعية (<h2>).
-    9. اكتب وصف ميتا (Meta Description) طبيعياً بطول 140 إلى 155 حرفاً يتضمن الكلمة المفتاحية، واستخرج 4 إلى 5 وسوم (Tags) عربية دقيقة.
+    9. اكتب وصف ميتا (Meta Description) طبيعياً بطول 140 إلى 155 حرفاً يتضمن الكلمة المفتاحية، واستخرج 4 إلى 5 وسوم (Tags) عربية دقيقة، وكلمة بحث بالإنجليزية أو العربية (image_query) للبحث عن صورة احتياطية للموضوع.
 
     أرجع النتيجة بصيغة JSON فقط:
     {{
@@ -174,7 +190,8 @@ def rewrite_with_gemini(title, content, style, category_name):
         "html_content": "محتوى المقال المنسق بوسوم HTML",
         "focus_keyword": "الكلمة المفتاحية الرئيسية",
         "meta_description": "وصف الميتا الجذاب لمحركات البحث",
-        "tags": ["وسم 1", "وسم 2", "وسم 3", "وسم 4"]
+        "tags": ["وسم 1", "وسم 2", "وسم 3", "وسم 4"],
+        "image_query": "English search term for image"
     }}
 
     الخبر الأصلي:
@@ -317,6 +334,10 @@ def main():
                         print("تم تخطي المقال لعدم ملاءمته للجمهور العربي.")
                         save_posted_url(link)
                         continue
+                        
+                    if not orig_img:
+                        print("البحث عن صورة احتياطية عالية الجودة...")
+                        orig_img = search_fallback_image(ai_data.get("image_query") or ai_data.get("focus_keyword"))
                         
                     print("جاري معالجة الصورة بمقاس Google Discover (1200x675)...")
                     media_id = upload_image_to_wp(orig_img, ai_data["new_title"])
