@@ -223,6 +223,14 @@ def fetch_article_data(url, summary):
         if len(clean_summary) > len(full_text):
             full_text = clean_summary
     return full_text, final_url, orig_image_url
+def looks_like_deal(url, title):
+    """Cheap pre-filter: obvious deals / coupons / sales pages, skipped before calling Gemini."""
+    path = urllib.parse.urlparse(url).path.lower()
+    t = (title or "").lower()
+    url_hits = ("/deals", "/deal-", "/coupon", "/promo-code", "/promo-codes", "/gift-guide", "/black-friday", "/cyber-monday", "/sale")
+    title_hits = ("% off", "on sale", "sale:", "discount", "deal:", "deals:", "coupon", "promo code", "price drop", "black friday", "cyber monday")
+    return any(h in path for h in url_hits) or any(h in t for h in title_hits)
+
 def rewrite_with_gemini(title, content, style, category_name):
     client = genai.Client(api_key=GEMINI_API_KEY)
     prompt = (
@@ -642,6 +650,10 @@ def main():
                 if not link or link in posted_urls:
                     continue
                 print(f"فحص مقال مرشح: {entry.get('title')}")
+                if looks_like_deal(link, entry.get("title", "")):
+                    print("تم تخطي صفحة عروض أو تخفيضات.")
+                    save_posted_url(link)
+                    continue
                 try:
                     raw_text, final_url, orig_image_url = fetch_article_data(link, entry.get("summary", ""))
                     print(f"عينة النص المستخرج ({len(raw_text.strip())} حرف): {raw_text.strip()[:250]}...")
