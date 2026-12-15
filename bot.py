@@ -206,7 +206,7 @@ def rewrite_with_gemini(title, content, style, category_name):
     النص: {content[:3500]}
     """
     response = client.models.generate_content(
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
@@ -215,7 +215,6 @@ def rewrite_with_gemini(title, content, style, category_name):
         )
     )
     return json.loads(response.text)
-
 def get_or_create_tags(tag_names):
     tag_ids = []
     tags_endpoint = f"{WP_URL}/wp-json/wp/v2/tags"
