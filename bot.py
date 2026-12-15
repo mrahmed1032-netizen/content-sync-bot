@@ -33,7 +33,6 @@ CATEGORIES_CONFIG = [
         "id": 1,
         "use_stock_photo": True,
         "feeds": [
-            make_url("youm7.com", "/rss/SectionRss?SectionID=89"),
             make_url("boredpanda.com", "/feed/"),
             make_url("upworthy.com", "/feeds/feed.rss")
         ],
