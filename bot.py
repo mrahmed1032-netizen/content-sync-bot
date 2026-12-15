@@ -432,6 +432,60 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text):
     except Exception as e:
         print(f"تعذر رفع الصورة: {type(e).__name__}")
         return None
+def get_or_create_tags(tag_names):
+    tag_ids = []
+    tags_endpoint = f"{WP_URL}/wp-json/wp/v2/tags"
+    for name in tag_names[:5]:
+        clean_name = name.strip()
+        if not clean_name:
+            continue
+        try:
+            res = requests.post(
+                tags_endpoint,
+                json={"name": clean_name},
+                auth=(WP_USER, WP_APP_PASS),
+                timeout=10
+            )
+            if res.status_code == 201:
+                tag_ids.append(res.json().get("id"))
+            elif res.status_code == 400:
+                existing_id = res.json().get("data", {}).get("term_id")
+                if existing_id:
+                    tag_ids.append(existing_id)
+        except Exception as e:
+            print(f"ملاحظة عند إنشاء الوسم ({clean_name}): {e}")
+    return tag_ids
+
+def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
+    post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
+    content_html = ai_data["html_content"]
+    if source_name:
+        content_html += f'\n<p class="article-source"><small>المصدر: {source_name}</small></p>'
+
+    payload = {
+        "title": ai_data["new_title"],
+        "content": content_html,
+        "excerpt": ai_data.get("meta_description", ""),
+        "status": "publish",
+        "categories": [category_id],
+        "tags": tag_ids,
+        "meta": {
+            "rank_math_focus_keyword": ai_data.get("focus_keyword", ""),
+            "rank_math_description": ai_data.get("meta_description", "")
+        }
+    }
+    if media_id and media_id != "AUTH_ERROR":
+        payload["featured_media"] = media_id
+
+    res = requests.post(
+        post_endpoint,
+        json=payload,
+        auth=(WP_USER, WP_APP_PASS),
+        timeout=20
+    )
+    res.raise_for_status()
+    return res.json().get("link")
+
 def main():
     posted_urls = set(load_lines(POSTED_FILE))
     cat_idx = get_next_category_index()
