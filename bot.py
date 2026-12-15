@@ -596,7 +596,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
 
 def main():
     posted_urls = set(load_lines(POSTED_FILE))
-    
+
     target_cat = os.environ.get("TARGET_CAT", "").strip()
     if not target_cat and len(sys.argv) > 1:
         target_cat = sys.argv[1].strip()
@@ -661,7 +661,7 @@ def main():
                     print("جاري التدقيق اللغوي...")
                     ai_data = proofread_with_gemini(ai_data)
 
-                                        pixabay_url = None
+                    pixabay_url = None
                     wiki_url = None
                     query_str = ai_data.get("image_query")
 
@@ -702,4 +702,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
