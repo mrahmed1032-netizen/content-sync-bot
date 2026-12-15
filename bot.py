@@ -533,10 +533,34 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
 
 def main():
     posted_urls = set(load_lines(POSTED_FILE))
-    cat_idx = get_next_category_index()
-    for attempt in range(len(CATEGORIES_CONFIG)):
-        current_idx = (cat_idx + attempt) % len(CATEGORIES_CONFIG)
-        category = CATEGORIES_CONFIG[current_idx]
+    
+    target_cat = os.environ.get("TARGET_CAT", "").strip()
+    if not target_cat and len(sys.argv) > 1:
+        target_cat = sys.argv[1].strip()
+
+    if target_cat:
+        matched = [
+            c for c in CATEGORIES_CONFIG
+            if str(c["id"]) == target_cat or target_cat in c["name"]
+        ]
+        if matched:
+            categories_to_check = [(CATEGORIES_CONFIG.index(matched[0]), matched[0])]
+            print(f"وضع الاستهداف اليدوي مفعّل للقسم: {matched[0]['name']} (ID: {matched[0]['id']})")
+        else:
+            print(f"لم يتم العثور على قسم مطابق لـ '{target_cat}'، سيتم استخدام الترتيب التلقائي.")
+            cat_idx = get_next_category_index()
+            categories_to_check = [
+                ((cat_idx + i) % len(CATEGORIES_CONFIG), CATEGORIES_CONFIG[(cat_idx + i) % len(CATEGORIES_CONFIG)])
+                for i in range(len(CATEGORIES_CONFIG))
+            ]
+    else:
+        cat_idx = get_next_category_index()
+        categories_to_check = [
+            ((cat_idx + i) % len(CATEGORIES_CONFIG), CATEGORIES_CONFIG[(cat_idx + i) % len(CATEGORIES_CONFIG)])
+            for i in range(len(CATEGORIES_CONFIG))
+        ]
+
+    for current_idx, category in categories_to_check:
         print(f"جاري فحص قسم: {category['name']} (ID: {category['id']})")
         for feed_url in category["feeds"]:
             feed = parse_rss_safely(feed_url)
@@ -591,7 +615,8 @@ def main():
                     post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, source_name)
                     save_posted_url(link)
                     print(f"رابط المصدر للمراجعة: {final_url}")
-                    save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
+                    if not target_cat:
+                        save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                     print(f"تم النشر بنجاح! الرابط: {post_link}")
                     return
                 except Exception as e:
