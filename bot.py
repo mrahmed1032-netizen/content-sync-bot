@@ -397,8 +397,9 @@ def generate_brand_cover():
     draw.rectangle([0, height - 18, width, height], fill="#e62e2d")
     draw.rectangle([60, 60, width - 60, height - 60], outline="#e62e2d", width=4)
 
-    logo = load_transparent_logo(240)
-    if logo:
+    if os.path.exists(LOGO_FILE):
+        logo = Image.open(LOGO_FILE).convert("RGBA")
+        logo.thumbnail((640, 640), Image.Resampling.LANCZOS)
         lx = (width - logo.width) // 2
         ly = (height - logo.height) // 2
         img.paste(logo, (lx, ly), logo)
@@ -420,9 +421,10 @@ def apply_brand_watermark(img):
     width, height = img.size
     draw = ImageDraw.Draw(img)
     draw.rectangle([0, height - 10, width, height], fill="#e62e2d")
-    logo = load_transparent_logo(72)
-    if logo:
-        img.paste(logo, (width - logo.width - 28, 28), logo)
+    if os.path.exists(LOGO_FILE):
+        logo = Image.open(LOGO_FILE).convert("RGBA")
+        logo.thumbnail((264, 264), Image.Resampling.LANCZOS)
+        img.paste(logo, (12, height - 10 - logo.height - 8), logo)
     return img
 
 def download_and_process_image(url, crop_edges=False):
