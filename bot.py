@@ -419,7 +419,7 @@ def generate_brand_cover():
 def apply_brand_watermark(img):
     width, height = img.size
     draw = ImageDraw.Draw(img)
-    draw.rectangle([0, height - 10, width, height], fill="#FF5A1F")
+    draw.rectangle([0, height - 10, width, height], fill="#e62e2d")
     logo = load_transparent_logo(72)
     if logo:
         img.paste(logo, (width - logo.width - 28, 28), logo)
