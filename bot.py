@@ -21,7 +21,7 @@ WP_APP_PASS = os.environ.get("WP_APP_PASS", "").replace(" ", "").strip()
 
 POSTED_FILE = "posted.txt"
 STATE_FILE = "state.txt"
-LOGO_FILE = "favicon_512_blanc.png"
+LOGO_FILE = "watermark.png"
 PIXABAY_CACHE_FILE = "pixabay_cache.json"
 
 def make_url(domain, path):
