@@ -423,10 +423,10 @@ def apply_brand_watermark(img):
     draw.rectangle([0, height - 10, width, height], fill="#e62e2d")
     if os.path.exists(LOGO_FILE):
         logo = Image.open(LOGO_FILE).convert("RGBA")
-        logo.thumbnail((264, 264), Image.Resampling.LANCZOS)
+        logo.thumbnail((360, 360), Image.Resampling.LANCZOS)
         img.paste(logo, (12, height - 10 - logo.height - 8), logo)
     return img
-
+    
 def download_and_process_image(url, crop_edges=False):
     headers_dl = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     res = requests.get(url, headers=headers_dl, timeout=15)
