@@ -394,8 +394,8 @@ def generate_brand_cover():
         b = int(59 + (y / height) * 85)
         draw.line([(0, y), (width, y)], fill=(r, g, b))
 
-    draw.rectangle([0, height - 18, width, height], fill="#FF5A1F")
-    draw.rectangle([60, 60, width - 60, height - 60], outline="#FF5A1F", width=4)
+    draw.rectangle([0, height - 18, width, height], fill="#e62e2d")
+    draw.rectangle([60, 60, width - 60, height - 60], outline="#e62e2d", width=4)
 
     logo = load_transparent_logo(240)
     if logo:
