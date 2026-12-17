@@ -24,7 +24,7 @@ STATE_FILE = "state.txt"
 LOGO_FILE = "watermark.png"
 PIXABAY_CACHE_FILE = "pixabay_cache.json"
 POLL_STATE_FILE = "poll_state.txt"
-
+USED_IMAGES_FILE = "used_images.txt"
 
 def make_url(domain, path):
     clean_domain = domain.replace("https://", "").replace("http://", "").strip("/")
@@ -75,7 +75,7 @@ CATEGORIES_CONFIG = [
         ],
         "style": "أسلوب مجلات الفن والمنوعات العربية الجذاب، مع التركيز على الكواليس والتفاصيل المثيرة للاهتمام بأسلوب راقٍ."
     },
-        {
+    {
         "name": "ترند الآن",
         "id": 1,
         "use_stock_photo": True,
@@ -150,8 +150,6 @@ CATEGORIES_CONFIG = [
         "style": "أسلوب مجلات الأسرة والمجتمع واللايف ستايل العربي؛ يقدم نصائح عملية ومعلومات مفيدة بلغة واضحة وجذابة تهم القارئ اليومي."
     }
 ]
-
-
 def load_lines(filepath):
     if not os.path.exists(filepath):
         return []
@@ -226,14 +224,13 @@ def fetch_article_data(url, summary):
         if len(clean_summary) > len(full_text):
             full_text = clean_summary
     return full_text, final_url, orig_image_url
+
 def looks_like_deal(url, title):
-    """Cheap pre-filter: obvious deals / coupons / sales pages, skipped before calling Gemini."""
     path = urllib.parse.urlparse(url).path.lower()
     t = (title or "").lower()
     url_hits = ("/deals", "/deal-", "/coupon", "/promo-code", "/promo-codes", "/gift-guide", "/black-friday", "/cyber-monday", "/sale")
     title_hits = ("% off", "on sale", "sale:", "discount", "deal:", "deals:", "coupon", "promo code", "price drop", "black friday", "cyber monday")
     return any(h in path for h in url_hits) or any(h in t for h in title_hits)
-
 def rewrite_with_gemini(title, content, style, category_name):
     client = genai.Client(api_key=GEMINI_API_KEY)
     prompt = (
@@ -328,60 +325,39 @@ def proofread_with_gemini(ai_data):
     except Exception as e:
         print(f"تعذر التدقيق اللغوي، سيُنشر النص الأصلي: {type(e).__name__}")
         return ai_data
-def load_transparent_logo(max_size):
-    if not os.path.exists(LOGO_FILE):
-        return None
-    try:
-        logo = Image.open(LOGO_FILE).convert("RGBA")
-        datas = logo.getdata()
-        new_data = []
-        for item in datas:
-            if item[0] > 235 and item[1] > 235 and item[2] > 235:
-                new_data.append((255, 255, 255, 0))
-            else:
-                new_data.append(item)
-        logo.putdata(new_data)
-        logo.thumbnail((max_size, max_size), Image.Resampling.LANCZOS)
-        return logo
-    except Exception:
-        return None
+def is_image_used(url):
+    if not url:
+        return True
+    used = set(load_lines(USED_IMAGES_FILE))
+    base_url = url.split("?")[0].strip()
+    return any(base_url == u.split("?")[0].strip() for u in used)
+
+def save_used_image(url):
+    if url:
+        with open(USED_IMAGES_FILE, "a", encoding="utf-8") as f:
+            f.write(url.split("?")[0].strip() + "\n")
 
 def search_pixabay_image(query):
     if not PIXABAY_API_KEY or not query:
         return None
     clean_query = query.strip().lower()
-    cache = {}
-    now = time.time()
-
-    if os.path.exists(PIXABAY_CACHE_FILE):
-        try:
-            with open(PIXABAY_CACHE_FILE, "r", encoding="utf-8") as f:
-                cache = json.load(f)
-        except Exception:
-            cache = {}
-
-    if clean_query in cache and (now - cache[clean_query].get("time", 0)) < 86400:
-        return cache[clean_query].get("url")
-
     try:
         params = {
             "key": PIXABAY_API_KEY,
             "q": clean_query,
             "image_type": "photo",
             "orientation": "horizontal",
-            "per_page": 3,
+            "per_page": 10,
             "safesearch": "true"
         }
         url_pixabay = "https://" + "pixabay.com" + "/api/"
         res = requests.get(url_pixabay, params=params, timeout=10)
         res.raise_for_status()
         hits = res.json().get("hits", [])
-        if hits:
-            img_url = hits[0].get("largeImageURL") or hits[0].get("webformatURL")
-            cache[clean_query] = {"url": img_url, "time": now}
-            with open(PIXABAY_CACHE_FILE, "w", encoding="utf-8") as f:
-                json.dump(cache, f, ensure_ascii=False)
-            return img_url
+        for hit in hits:
+            img_url = hit.get("largeImageURL") or hit.get("webformatURL")
+            if img_url and not is_image_used(img_url):
+                return img_url
     except Exception as e:
         print(f"ملاحظة في Pixabay API: {type(e).__name__}")
     return None
@@ -428,7 +404,7 @@ def apply_brand_watermark(img):
         logo.thumbnail((360, 360), Image.Resampling.LANCZOS)
         img.paste(logo, (12, height - 10 - logo.height - 8), logo)
     return img
-    
+
 def download_and_process_image(url, crop_edges=False):
     headers_dl = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     res = requests.get(url, headers=headers_dl, timeout=15)
@@ -464,7 +440,7 @@ def search_wikimedia_image(query):
             "generator": "search",
             "gsrsearch": f"filetype:bitmap {query.strip()}",
             "gsrnamespace": 6,
-            "gsrlimit": 5,
+            "gsrlimit": 10,
             "prop": "imageinfo",
             "iiprop": "url|size",
             "iiurlwidth": 1200,
@@ -479,7 +455,7 @@ def search_wikimedia_image(query):
             width = info.get("width", 0)
             height = info.get("height", 0)
             thumb_url = info.get("thumburl") or info.get("url")
-            if thumb_url and width >= 600 and width > height and not is_bad_logo_url(thumb_url):
+            if thumb_url and width >= 600 and width > height and not is_bad_logo_url(thumb_url) and not is_image_used(thumb_url):
                 return thumb_url
     except Exception as e:
         print(f"ملاحظة في Wikimedia API: {type(e).__name__}")
@@ -495,6 +471,7 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=Non
                 print("جاري استخدام صورة نظيفة من Wikimedia Commons...")
                 img = download_and_process_image(wiki_url, crop_edges=False)
                 source_used = "wikimedia"
+                save_used_image(wiki_url)
             except Exception as e:
                 print(f"تعذر تحميل صورة Wikimedia: {type(e).__name__}")
 
@@ -502,14 +479,16 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=Non
             try:
                 img = download_and_process_image(pixabay_url, crop_edges=False)
                 source_used = "pixabay"
+                save_used_image(pixabay_url)
             except Exception as e:
                 print(f"تعذر تحميل صورة Pixabay: {type(e).__name__}")
 
-        if img is None and orig_image_url and not is_bad_logo_url(orig_image_url):
+        if img is None and orig_image_url and not is_bad_logo_url(orig_image_url) and not is_image_used(orig_image_url):
             try:
                 print("استخدام الصورة الاحتياطية من المصدر مع التعديل...")
                 img = download_and_process_image(orig_image_url, crop_edges=True)
                 source_used = "original"
+                save_used_image(orig_image_url)
             except Exception as e:
                 print(f"تعذر تحميل الصورة الاحتياطية: {type(e).__name__}")
 
@@ -609,8 +588,8 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
     )
     res.raise_for_status()
     return res.json().get("link")
+
 def maybe_update_daily_poll(ai_data, category_name):
-    """يحدث استطلاع الرأي في السايدبار مرة كل 24 ساعة بأسلوب تفاعلي مرتبط بالترند."""
     now = time.time()
     last_update = 0
     if os.path.exists(POLL_STATE_FILE):
@@ -621,11 +600,9 @@ def maybe_update_daily_poll(ai_data, category_name):
         except Exception:
             last_update = 0
 
-    # تخطي التحديث إذا لم يمر 24 ساعة (86400 ثانية)
     if (now - last_update) < 86400:
         return
 
-    # إعطاء الأولوية لأقسام الترند والمشاهير والعجائب، إلا إذا مر أكثر من 30 ساعة فيُحدّث بأي مقال
     priority_cats = ("ترند الآن", "أخبار المشاهير", "عجائب وغرائب", "أخبار الرياضة")
     if category_name not in priority_cats and (now - last_update) < 108000:
         return
@@ -701,6 +678,9 @@ def main():
             for entry in feed.entries[:6]:
                 link = entry.get("link", "").strip()
                 if not link or link in posted_urls:
+                    continue
+                if looks_like_deal(link, entry.get("title", "")):
+                    save_posted_url(link)
                     continue
                 print(f"فحص مقال مرشح: {entry.get('title')}")
                 try:
