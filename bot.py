@@ -398,7 +398,7 @@ def generate_brand_cover():
 def apply_brand_watermark(img):
     width, height = img.size
     draw = ImageDraw.Draw(img)
-    draw.rectangle([0, height - , width, height], fill="#e62e2d")
+    # draw.rectangle([0, height - 1 , width, height], fill="#e62e2d")
     if os.path.exists(LOGO_FILE):
         logo = Image.open(LOGO_FILE).convert("RGBA")
         logo.thumbnail((360, 360), Image.Resampling.LANCZOS)
