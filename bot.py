@@ -23,6 +23,8 @@ POSTED_FILE = "posted.txt"
 STATE_FILE = "state.txt"
 LOGO_FILE = "watermark.png"
 PIXABAY_CACHE_FILE = "pixabay_cache.json"
+POLL_STATE_FILE = "poll_state.txt"
+
 
 def make_url(domain, path):
     clean_domain = domain.replace("https://", "").replace("http://", "").strip("/")
@@ -607,6 +609,64 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
     )
     res.raise_for_status()
     return res.json().get("link")
+def maybe_update_daily_poll(ai_data, category_name):
+    """يحدث استطلاع الرأي في السايدبار مرة كل 24 ساعة بأسلوب تفاعلي مرتبط بالترند."""
+    now = time.time()
+    last_update = 0
+    if os.path.exists(POLL_STATE_FILE):
+        try:
+            with open(POLL_STATE_FILE, "r", encoding="utf-8") as f:
+                val = f.read().strip()
+                last_update = float(val) if val else 0
+        except Exception:
+            last_update = 0
+
+    # تخطي التحديث إذا لم يمر 24 ساعة (86400 ثانية)
+    if (now - last_update) < 86400:
+        return
+
+    # إعطاء الأولوية لأقسام الترند والمشاهير والعجائب، إلا إذا مر أكثر من 30 ساعة فيُحدّث بأي مقال
+    priority_cats = ("ترند الآن", "أخبار المشاهير", "عجائب وغرائب", "أخبار الرياضة")
+    if category_name not in priority_cats and (now - last_update) < 108000:
+        return
+
+    try:
+        print("جاري توليد وتحديث استطلاع الرأي اليومي في السايدبار...")
+        client = genai.Client(api_key=GEMINI_API_KEY)
+        prompt = (
+            "بناءً على هذا الخبر المنشور في موقع ترندا Buzz، اكتب سؤال استطلاع رأي قصير ومثير للنقاش (لا يتجاوز 12 كلمة) "
+            "مع 3 خيارات إجابة قصيرة ومختلفة (لا يتجاوز كل خيار 4 كلمات) باللغة العربية الفصحى البسيطة.\n"
+            "أرجع النتيجة بصيغة JSON فقط:\n"
+            "{\"question\": \"السؤال هنا؟\", \"options\": [\"الخيار الأول\", \"الخيار الثاني\", \"الخيار الثالث\"]}\n\n"
+            f"عنوان الخبر: {ai_data.get('new_title', '')}\n"
+            f"ملخص الخبر: {ai_data.get('meta_description', '')}"
+        )
+        response = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.6
+            )
+        )
+        poll_json = json.loads(response.text)
+        if poll_json.get("question") and isinstance(poll_json.get("options"), list) and len(poll_json["options"]) >= 2:
+            poll_endpoint = f"{WP_URL}/wp-json/trendabuzz/v1/poll"
+            res = requests.post(
+                poll_endpoint,
+                json={
+                    "question": poll_json["question"],
+                    "options": poll_json["options"][:3]
+                },
+                auth=(WP_USER, WP_APP_PASS),
+                timeout=12
+            )
+            if res.status_code == 200:
+                with open(POLL_STATE_FILE, "w", encoding="utf-8") as f:
+                    f.write(str(now))
+                print(f"تم تحديث استطلاع الرأي بنجاح: {poll_json['question']}")
+    except Exception as e:
+        print(f"ملاحظة عند تحديث الاستطلاع اليومي: {type(e).__name__}")
 
 def main():
     posted_urls = set(load_lines(POSTED_FILE))
@@ -698,6 +758,7 @@ def main():
                     print("جاري نشر المقال مباشرة مع بيانات Rank Math والمصدر...")
                     post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, source_name)
                     save_posted_url(link)
+                    maybe_update_daily_poll(ai_data, category["name"])
                     print(f"رابط المصدر للمراجعة: {final_url}")
                     if not target_cat:
                         save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
