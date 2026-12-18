@@ -568,7 +568,6 @@ def validate_and_fix_seo(ai_data):
         ai_data["focus_keyword"] = kw
 
     if kw:
-    if kw:
         if kw not in title:
             title = f"{kw}: {title}"
         if len(title) > 62:
