@@ -1210,7 +1210,7 @@ def main():
                         return
                     update_pipeline_state("image_ready", media_id=media_id)
 
-                                       update_pipeline_state("publishing")
+                    update_pipeline_state("publishing")
                     print("جاري إنشاء وربط الوسوم (Tags)...")
                     tag_ids = get_or_create_tags(ai_data.get("tags", []))
 
