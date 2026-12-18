@@ -385,7 +385,7 @@ def looks_like_deal(url, title):
 NARRATIVE_MODES = [
     "اعتمد أسلوب التحقيق الصحفي المتعمق: ابدأ بفقرة افتتاحية خاطفة من سطرين، ثم وزّع التفاصيل بين فقرات تحليلية طويلة (4 إلى 6 أسطر) وفقرات قصيرة حاسمة من سطر واحد، واستخدم 4 إلى 5 عناوين فرعية خبرية.",
     "اعتمد أسلوب الشرح المنظم والعملي: ابدأ بمقدمة مباشرة توضح جوهر الموضوع، ثم قسّم الشرح إلى 3 عناوين فرعية رئيسية مع إدراج قائمة نقطية (<ul><li>...</li></ul>) تضم أبرز النقاط أو الخطوات بوضوح، وانهِ المقال بسؤال تفاعلي قصير للقارئ.",
-    "اعتمد أسلوب السرد المتدرج المشوق: ابدأ بسؤال أو مشهد يجذب الانتباه في فقرة قصيرة، ثم انتقل لتفصيل الخلفية والأرقام في فقرة موسعة، ثم النتائج وردود الفعل في فقرات متفاوتة الطول وعناوين فرعية مبتكرة."
+    "اعتمد أسلوب السرد المتدرج المشوق: ابدأ بسؤال أو مشهد يجذب الانتباه في فقرة قصيرة، ثم انتقل لتفصيل الخلفية والأرقام في فقرة موسعة، وقسّم بقية المقال إلى 3 أو 4 عناوين فرعية (<h2>) خبرية مبتكرة تتخللها فقرات متفاوتة الطول."
 ]
 
 GEMINI_MODELS_CHAIN = [
@@ -502,7 +502,7 @@ def has_foreign_letters(ai_data):
     return any(c.isalpha() and "ARABIC" not in unicodedata.name(c, "") for c in text)
 
 def proofread_with_gemini(ai_data):
-    keys = ("new_title", "html_content", "meta_description")
+    keys = ("new_title", "html_content", "meta_description", "poll_question")
     try:
         original = {k: ai_data.get(k, "") for k in keys}
         client = genai.Client(api_key=GEMINI_API_KEY)
@@ -510,7 +510,7 @@ def proofread_with_gemini(ai_data):
             "أنت مدقق لغوي عربي. صحّح فقط الأخطاء الإملائية والنحوية، وتذكير وتأنيث الضمائر، "
             "والكلمات المختلّة أو الدخيلة على السياق.\n"
             "لا تغيّر المعنى ولا الأسماء ولا الأرقام ولا وسوم HTML، ولا تضف أي معلومة.\n"
-            "أرجع JSON بالمفاتيح نفسها: new_title و html_content و meta_description.\n\n"
+            "أرجع JSON بالمفاتيح نفسها: new_title و html_content و meta_description و poll_question.\n\n"
             + json.dumps(original, ensure_ascii=False)
         )
         raw_fixed = generate_json_with_fallback(prompt, temperature=0.1, top_p=0.95)
@@ -534,7 +534,9 @@ def verify_facts_against_source(source_text, ai_html):
     src_nums = set(re.findall(r"\b\d{2,}\b", source_text or ""))
     gen_plain = re.sub(r"<[^>]+>", " ", ai_html or "")
     gen_nums = set(re.findall(r"\b\d{2,}\b", gen_plain))
-    hallucinated = [n for n in gen_nums if n not in src_nums and n not in ("2025", "2026")]
+    cur_y = int(time.strftime("%Y"))
+    allowed_years = {str(cur_y - 1), str(cur_y), str(cur_y + 1)}
+    hallucinated = [n for n in gen_nums if n not in src_nums and n not in allowed_years]
     if len(hallucinated) >= 3:
         print(f"تحذير تدقيق الحقائق: ظهور أرقام غير موجودة في المصدر ({', '.join(hallucinated[:5])})")
         return False
@@ -568,8 +570,9 @@ def validate_and_fix_seo(ai_data):
     if kw:
         if kw not in title:
             title = f"{kw}: {title}"
-        if not re.search(r"\d", title) and len(title) <= 53:
-            title = f"{title} 2026"
+        current_year = time.strftime("%Y")
+        if not re.search(r"\d", title) and len(title) <= 57:
+            title = f"{title} {current_year}"
         if len(title) > 62:
             title = title[:60].rsplit(" ", 1)[0]
         ai_data["new_title"] = title.strip()
@@ -593,8 +596,6 @@ def validate_and_fix_seo(ai_data):
             mid_idx = len(p_tags) // 2
             if kw not in p_tags[mid_idx].get_text():
                 p_tags[mid_idx].string = f"وفي سياق متصل بملف {kw}، {p_tags[mid_idx].get_text().strip()}"
-            if str(soup).count(kw) < 6 and kw not in p_tags[-1].get_text():
-                p_tags[-1].string = f"{p_tags[-1].get_text().strip()} حول {kw}."
 
         ai_data["html_content"] = str(soup)
 
