@@ -99,7 +99,6 @@ CATEGORIES_CONFIG = [
             make_url("odditycentral.com", "/feed"),
             make_url("livescience.com", "/feeds/all"),
             make_url("atlasobscura.com", "/feeds/latest"),
-            make_url("mentalfloss.com", "/feed"),
             make_url("mentalfloss.com", "/feed")
         ],
         "style": "أسلوب مشوق يثير الفضول، يبدأ بحقيقة مدهشة ويقسم المعلومات إلى فقرات وعناوين فرعية شيقة."
