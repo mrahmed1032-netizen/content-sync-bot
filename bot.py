@@ -1029,6 +1029,8 @@ def resume_pending_article():
 
         update_pipeline_state("publishing")
         tag_ids = get_or_create_tags(ai_data.get("tags", []))
+        final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
+        post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url)
         post_link = publish_to_wordpress(ai_data, cat_id, media_id, tag_ids, source_name, final_url)
         if source_url:
             save_posted_url(source_url)
@@ -1213,4 +1215,22 @@ def main():
     print("لم يتم العثور على مقالات مناسبة في هذه الدورة.")
 
 if __name__ == "__main__":
+
+def resolve_final_category(category_id, title, text):
+    if category_id != 129:
+        return category_id
+    combined = f"{title} {text[:1200]}".lower()
+    arab_countries = [
+        "egypt", "saudi", "uae", "emirates", "qatar", "kuwait", "bahrain", "oman",
+        "jordan", "lebanon", "syria", "iraq", "palestine", "gaza", "yemen",
+        "morocco", "algeria", "tunisia", "libya", "sudan", "arab",
+        "مصر", "السعودية", "الإمارات", "قطر", "الكويت", "البحرين", "عمان",
+        "الأردن", "لبنان", "سوريا", "العراق", "فلسطين", "غزة", "اليمن",
+        "المغرب", "الجزائر", "تونس", "ليبيا", "السودان", "عربي", "العرب"
+    ]
+    if not any(c in combined for c in arab_countries):
+        print("توجيه ذكي: الخبر دولي عام، سيتم نشره في قسم (أخبار عالمية) بدلاً من (أخبار عربية).")
+        return 128
+    return category_id
+    
     main()
