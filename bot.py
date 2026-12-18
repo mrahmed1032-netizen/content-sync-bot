@@ -384,7 +384,7 @@ def looks_like_deal(url, title):
     return any(h in path for h in url_hits) or any(h in t for h in title_hits)
 NARRATIVE_MODES = [
     "اعتمد أسلوب التحقيق الصحفي المتعمق: ابدأ بفقرة افتتاحية خاطفة من سطرين، ثم وزّع التفاصيل بين فقرات تحليلية طويلة (4 إلى 6 أسطر) وفقرات قصيرة حاسمة من سطر واحد، واستخدم 4 إلى 5 عناوين فرعية خبرية.",
-    "اعتمد أسلوب الشرح المنظم والعملي: ابدأ بمقدمة مباشرة توضح جوهر الموضوع، ثم قسّم الشرح إلى 3 عناوين فرعية رئيسية مع إدراج قائمة نقطية (<ul><li>...</li></ul>) تضم أبرز النقاط أو الخطوات بوضوح، واختم بتحليل موجز.",
+    "اعتمد أسلوب الشرح المنظم والعملي: ابدأ بمقدمة مباشرة توضح جوهر الموضوع، ثم قسّم الشرح إلى 3 عناوين فرعية رئيسية مع إدراج قائمة نقطية (<ul><li>...</li></ul>) تضم أبرز النقاط أو الخطوات بوضوح، وانهِ المقال بسؤال تفاعلي قصير للقارئ.",
     "اعتمد أسلوب السرد المتدرج المشوق: ابدأ بسؤال أو مشهد يجذب الانتباه في فقرة قصيرة، ثم انتقل لتفصيل الخلفية والأرقام في فقرة موسعة، ثم النتائج وردود الفعل في فقرات متفاوتة الطول وعناوين فرعية مبتكرة."
 ]
 GEMINI_MODELS_CHAIN = [
@@ -397,28 +397,31 @@ def generate_json_with_fallback(prompt, temperature=0.65, top_p=0.92):
     client = genai.Client(api_key=GEMINI_API_KEY)
     last_err = None
     for model_name in GEMINI_MODELS_CHAIN:
-        try:
-            cfg = types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=temperature,
-                top_p=top_p
-            )
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=cfg
-            )
-            return response.text
-        except Exception as e:
-            last_err = e
-            err_str = str(e)
-            if "503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str or "NOT_FOUND" in err_str:
-                print(f"النموذج ({model_name}) غير متاح حالياً، الانتقال للنموذج البديل...")
-                time.sleep(1)
-                continue
-            raise
+        for attempt in range(2):
+            try:
+                cfg = types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=temperature,
+                    top_p=top_p,
+                    max_output_tokens=4096
+                )
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=cfg
+                )
+                return response.text
+            except Exception as e:
+                last_err = e
+                err_str = str(e)
+                if "503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str:
+                    print(f"النموذج ({model_name}) مزدحم مؤقتاً (محاولة {attempt + 1})...")
+                    time.sleep(3)
+                    continue
+                if "NOT_FOUND" in err_str:
+                    break
+                raise
     raise last_err
-
 def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
     client = genai.Client(api_key=GEMINI_API_KEY)
     chosen_structure = random.choice(NARRATIVE_MODES)
@@ -569,13 +572,16 @@ def validate_and_fix_seo(ai_data):
         ai_data["meta_description"] = meta.strip()
 
         soup = BeautifulSoup(html, "html.parser")
-        first_p = soup.find("p")
-        if first_p and kw not in first_p.get_text():
-            first_p.string = f"في تفاصيل {kw}، {first_p.get_text().strip()}"
+        p_tags = soup.find_all("p")
+        if p_tags and kw not in p_tags[0].get_text():
+            p_tags[0].string = f"{p_tags[0].get_text().strip()} ويأتي الحديث حول {kw} في صدارة الاهتمامات حالياً."
 
         h2_tags = soup.find_all("h2")
         if h2_tags and not any(kw in h.get_text() for h in h2_tags):
-            h2_tags[0].string = f"أهم تفاصيل {kw}"
+            h2_tags[0].string = f"أبرز تفاصيل {kw}"
+
+        if len(p_tags) >= 3 and str(soup).count(kw) < 3:
+            p_tags[-1].string = f"{p_tags[-1].get_text().strip()} وتبقى تطورات {kw} محط أنظار المتابعين."
 
         ai_data["html_content"] = str(soup)
 
@@ -636,7 +642,7 @@ def save_image_hash(dhash_str, source_url=""):
 
 def compute_dhash(image, hash_size=8):
     gray = image.convert("L").resize((hash_size + 1, hash_size), Image.Resampling.LANCZOS)
-    pixels = list(gray.getdata())
+    pixels = list(gray.get_flattened_data()) if hasattr(gray, "get_flattened_data") else list(gray.getdata())
     diff = []
     for row in range(hash_size):
         for col in range(hash_size):
