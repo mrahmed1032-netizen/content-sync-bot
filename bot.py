@@ -585,11 +585,11 @@ def validate_and_fix_seo(ai_data):
         if p_tags and kw not in p_tags[0].get_text():
             p_tags[0].string = f"حول {kw}، {p_tags[0].get_text().strip()}"
 
-        h2_tags = soup.find_all("h2")
+                h2_tags = soup.find_all("h2")
         if h2_tags and not any(kw in h.get_text() for h in h2_tags):
             h2_tags[0].string = f"{kw}: تفاصيل وتطورات مهمة"
 
-                if len(p_tags) >= 4 and str(soup).count(kw) < 6:
+        if len(p_tags) >= 4 and str(soup).count(kw) < 6:
             mid_idx = len(p_tags) // 2
             if kw not in p_tags[mid_idx].get_text():
                 p_tags[mid_idx].string = f"وفي سياق متصل بملف {kw}، {p_tags[mid_idx].get_text().strip()}"
@@ -956,7 +956,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         cat_slug_url = f"{WP_URL}/?cat={category_id}"
         cat_link_html = f' | قسم: <a href="{cat_slug_url}">{cat_obj["name"]}</a>'
 
-        if source_name:
+            if source_name:
         content_html += f'\n<p class="article-source"><small>المصدر: {source_name}{cat_link_html}</small></p>'
 
     poll_payload = ""
@@ -1028,9 +1028,9 @@ def resume_pending_article():
             pixabay_url, wiki_url = find_candidate_images(ai_data, use_stock)
             img_alt = ai_data.get("image_alt") or ai_data["new_title"]
             media_id = prepare_and_upload_image(pixabay_url, orig_image_url, img_alt, wiki_url=wiki_url)
-            if media_id == "AUTH_ERROR":
+                        if media_id == "AUTH_ERROR":
                 return True
-        pdate_pipeline_state("image_ready", media_id=media_id)
+            update_pipeline_state("image_ready", media_id=media_id)
 
         update_pipeline_state("publishing")
         tag_ids = get_or_create_tags(ai_data.get("tags", []))
