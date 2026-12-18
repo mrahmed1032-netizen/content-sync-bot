@@ -1039,7 +1039,8 @@ def resume_pending_article():
     except Exception as e:
         print(f"تعذر استكمال المقال المعلّق: {e}")
         return False
-        def resolve_final_category(category_id, title, text):
+
+def resolve_final_category(category_id, title, text):
     if category_id != 129:
         return category_id
     combined = f"{title} {text[:1200]}".lower()
@@ -1055,6 +1056,7 @@ def resume_pending_article():
         print("توجيه ذكي: الخبر دولي عام، سيتم نشره في قسم (أخبار عالمية) بدلاً من (أخبار عربية).")
         return 128
     return category_id
+
 def main():
     if resume_pending_article():
         return
