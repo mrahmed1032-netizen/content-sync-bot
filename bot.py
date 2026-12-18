@@ -572,7 +572,7 @@ def validate_and_fix_seo(ai_data):
             meta = meta[:154].rsplit(" ", 1)[0] + "."
         ai_data["meta_description"] = meta.strip()
 
-      soup = BeautifulSoup(html, "html.parser")
+        soup = BeautifulSoup(html, "html.parser")
         p_tags = [p for p in soup.find_all("p") if not p.find_parent("details")]
         if p_tags and kw not in p_tags[0].get_text():
             p_tags[0].string = f"{p_tags[0].get_text().strip()} ويأتي الحديث حول {kw} في صدارة الاهتمامات حالياً."
