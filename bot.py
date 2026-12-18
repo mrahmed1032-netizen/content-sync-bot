@@ -123,15 +123,11 @@ CATEGORIES_CONFIG = [
         ],
         "style": "أسلوب عملي منظم يعتمد على خطوات واضحة ونصائح سريعة قابلة للتطبيق فوراً."
     },
-    {
+ {
         "name": "اختبارات وألغاز",
         "id": 11,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("jagranjosh.com", "/rss/josh-article-rss.xml"),
-            make_url("https://indiatimes.com", "/rssfeeds/2886704.cms"),
-            make_url("mirror.co.uk", "/lifestyle/rss.xml")
-        ],
+        "feeds": [],
         "style": "أسلوب تفاعلي يخاطب القارئ مباشرة ويتحداه للتفكير، مع وضع الحل أو التفسير في نهاية المقال."
     },
     {
@@ -691,6 +687,45 @@ def main():
 
     for current_idx, category in categories_to_check:
         print(f"جاري فحص قسم: {category['name']} (ID: {category['id']})")
+        if category["id"] == 11:
+            try:
+                print("جاري ابتكار لغز أو اختبار تفاعلي جديد عبر الذكاء الاصطناعي...")
+                recent_titles = []
+                try:
+                    r_posts = requests.get(
+                        f"{WP_URL}/wp-json/wp/v2/posts?categories=11&per_page=5&_fields=title",
+                        headers=WP_HEADERS,
+                        timeout=8
+                    )
+                    if r_posts.status_code == 200:
+                        recent_titles = [p.get("title", {}).get("rendered", "") for p in r_posts.json()]
+                except Exception:
+                    pass
+
+                avoid_txt = f" تجنب تكرار هذه المواضيع السابقة: {', '.join(recent_titles)}." if recent_titles else ""
+                ai_data = rewrite_with_gemini(
+                    f"ابتكر لغزاً ذكياً أو اختبار قوة ملاحظة ومنطق جديداً وممتعاً للقراء.{avoid_txt}",
+                    "اكتب لغزاً منطقياً أو اختبار ذكاء وتفكير إبداعي من 3 مراحل أو أسئلة مشوقة للقارئ العربي مع التحدي ثم شرح الحل في النهاية.",
+                    category["style"],
+                    category["name"]
+                )
+                ai_data = proofread_with_gemini(ai_data)
+                pixabay_url = search_pixabay_image(ai_data.get("image_query") or "brain puzzle thinking")
+                wiki_url = None if pixabay_url else search_wikimedia_image("puzzle chess brain")
+                img_alt = ai_data.get("image_alt") or ai_data["new_title"]
+                media_id = prepare_and_upload_image(pixabay_url, None, img_alt, wiki_url=wiki_url)
+                if media_id == "AUTH_ERROR":
+                    return
+                tag_ids = get_or_create_tags(ai_data.get("tags", []))
+                post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, "فريق تحرير ترندا Buzz")
+                maybe_update_daily_poll(ai_data, category["id"], category["name"])
+                if not target_cat:
+                    save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
+                print(f"تم نشر اللغز/الاختبار بنجاح! الرابط: {post_link}")
+                return
+            except Exception as e:
+                print(f"تعذر توليد اللغز: {e}")
+                continue
         for feed_url in category["feeds"]:
             feed = parse_rss_safely(feed_url)
             for entry in feed.entries[:6]:
