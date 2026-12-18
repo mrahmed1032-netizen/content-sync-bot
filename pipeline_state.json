@@ -1,10 +1,12 @@
 {
-  "timestamp": "2026-12-18 17:08:59",
-  "stage": "found",
-  "url": "https://www.sayidaty.net/%D8%B5%D8%AD%D8%A9-%D9%88%D8%B1%D8%B4%D8%A7%D9%82%D8%A9/%D8%B5%D8%AD%D8%A9/1843621-%D8%B5%D8%AD%D8%A9-%D8%A7%D9%84%D8%A3%D9%85%D8%B9%D8%A7%D8%A1-%D9%88%D8%A7%D9%84%D9%85%D9%86%D8%A7%D8%B9%D8%A9",
-  "title": "صحة الأمعاء والمناعة وأسرار الميكروبيوم المعوي في جسمك",
-  "category": "اختبارات وألغاز",
+  "timestamp": "2026-12-18 17:11:11",
+  "stage": "filtered",
+  "url": "https://www.france24.com/en/video/20261218-us-congress-overrides-trump-s-epstein-veto-in-humiliating-rebuke",
+  "title": "US Congress overrides Trump's Epstein veto in humiliating rebuke",
+  "category": "أخبار عالمية",
   "link": "https://www.trendabuzz.com/%d8%b5%d8%ad%d8%a9-%d8%a7%d9%84%d8%a3%d9%85%d8%b9%d8%a7%d8%a1-%d9%88%d8%a7%d9%84%d9%85%d9%86%d8%a7%d8%b9%d8%a9-%d9%88%d8%a3%d8%b3%d8%b1%d8%a7%d8%b1-%d8%a7%d9%84%d9%85%d9%8a%d9%83%d8%b1%d9%88%d8%a8/",
-  "updated_at_ts": 1797613739,
-  "category_id": 11
+  "updated_at_ts": 1797613871,
+  "category_id": 128,
+  "final_url": "https://www.france24.com/en/video/20261218-us-congress-overrides-trump-s-epstein-veto-in-humiliating-rebuke",
+  "orig_image_url": "https://www.aljazeera.com/wp-content/uploads/2026/12/2026-10-05T084509Z_636054018_RC2DWNAQDIJO_RTRMADP_3_EUROPE-MIGRATION-NGO-1797600232.jpg?resize=1200%2C675"
 }
