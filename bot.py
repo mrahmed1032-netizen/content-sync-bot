@@ -503,12 +503,9 @@ def proofread_with_gemini(ai_data):
             "أرجع JSON بالمفاتيح نفسها: new_title و html_content و meta_description.\n\n"
             + json.dumps(original, ensure_ascii=False)
         )
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1)
-        )
-        fixed = json.loads(response.text)
+        raw_fixed = generate_json_with_fallback(prompt, temperature=0.1, top_p=0.95)
+        fixed = json.loads(raw_fixed)
+
         for k in keys:
             old, new = original[k], fixed[k]
             if not isinstance(new, str) or not 0.85 * len(old) <= len(new) <= 1.15 * len(old):
