@@ -30,10 +30,9 @@ IMAGE_HASHES_FILE = "image_hashes.json"
 PIPELINE_STATE_FILE = "pipeline_state.json"
 
 WP_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "User-Agent": "TrendaBuzzAutoPublisher/2.0",
     "Accept": "application/json"
 }
-
 def make_url(domain, path):
     clean_domain = domain.replace("https://", "").replace("http://", "").strip("/")
     return f"https://{clean_domain}{path}"
@@ -379,17 +378,19 @@ def is_topic_relevant(category_id, title, text):
 def looks_like_deal(url, title):
     path = urllib.parse.urlparse(url).path.lower()
     t = (title or "").lower()
-    url_hits = ("/deals", "/deal-", "/coupon", "/promo-code", "/promo-codes", "/gift-guide", "/black-friday", "/cyber-monday", "/sale", "/affiliate")
+    url_hits = ("/ad/", "/deals", "/deal-", "/coupon", "/promo-code", "/promo-codes", "/gift-guide", "/black-friday", "/cyber-monday", "/sale", "/affiliate")
     title_hits = ("% off", "on sale", "sale:", "discount", "deal:", "deals:", "coupon", "promo code", "price drop", "black friday", "cyber monday", "best deals")
     return any(h in path for h in url_hits) or any(h in t for h in title_hits)
+
 NARRATIVE_MODES = [
     "اعتمد أسلوب التحقيق الصحفي المتعمق: ابدأ بفقرة افتتاحية خاطفة من سطرين، ثم وزّع التفاصيل بين فقرات تحليلية طويلة (4 إلى 6 أسطر) وفقرات قصيرة حاسمة من سطر واحد، واستخدم 4 إلى 5 عناوين فرعية خبرية.",
     "اعتمد أسلوب الشرح المنظم والعملي: ابدأ بمقدمة مباشرة توضح جوهر الموضوع، ثم قسّم الشرح إلى 3 عناوين فرعية رئيسية مع إدراج قائمة نقطية (<ul><li>...</li></ul>) تضم أبرز النقاط أو الخطوات بوضوح، وانهِ المقال بسؤال تفاعلي قصير للقارئ.",
     "اعتمد أسلوب السرد المتدرج المشوق: ابدأ بسؤال أو مشهد يجذب الانتباه في فقرة قصيرة، ثم انتقل لتفصيل الخلفية والأرقام في فقرة موسعة، ثم النتائج وردود الفعل في فقرات متفاوتة الطول وعناوين فرعية مبتكرة."
 ]
+
 GEMINI_MODELS_CHAIN = [
+    "gemini-3-flash-preview",
     "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
     "gemini-3.5-flash-lite"
 ]
 
