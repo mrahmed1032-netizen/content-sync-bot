@@ -465,7 +465,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         "- poll_question: سؤال استطلاع رأي قصير ومثير للنقاش مرتبط بموضوع هذا المقال تحديداً (لا يتجاوز 12 كلمة).\n"
         "- poll_options: قائمة من 3 خيارات إجابة قصيرة ومختلفة للسؤال (لا يتجاوز كل خيار 4 كلمات).\n"
         "- image_alt: وصف عربي دقيق ومختصر للصورة (6 إلى 12 كلمة) يتضمن focus_keyword بشكل طبيعي (يختلف عن العنوان).\n"
-        "- image_query_primary: 2 إلى 4 كلمات بالإنجليزية تصف عنصراً بصرياً ملموساً ومحدداً في الخبر (مثل: US flag capitol أو stadium football أو brain puzzle) وتجنب الكلمات المجردة مثل thinking أو concept.\n"
+        "- image_query_primary: 2 إلى 4 كلمات بالإنجليزية تصف المشهد البصري العام للخبر بوضوح للبحث في مكتبات الصور المجانية (مثل: women football stadium أو luxury perfume bottle) وتجنب أسماء الأندية أو العلامات التجارية الملتبسة.\n"
         "- image_query_fallback: كلمتان أو 3 كلمات بالإنجليزية أوسع نطاقاً مرتبطة بفكرة المقال كخيار بديل للبحث.\n"
         "- about_person: true إذا كان المقال يتحدث عن شخص حقيقي محدد بالاسم، وإلا false.\n\n"
         "أرجع النتيجة بصيغة JSON فقط:\n"
@@ -760,7 +760,7 @@ def find_candidate_images(ai_data, use_stock_photo):
     q_primary = (ai_data.get("image_query_primary") or ai_data.get("image_query") or "").strip()
     q_fallback = (ai_data.get("image_query_fallback") or "").strip()
     queries = [q for q in (q_primary, q_fallback) if q]
-    about_person = True
+    about_person = ai_data.get("about_person", False) is True
 
     wiki_url = None
     pixabay_url = None
