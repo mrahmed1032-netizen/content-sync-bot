@@ -25,6 +25,10 @@ LOGO_FILE = "watermark.png"
 PIXABAY_CACHE_FILE = "pixabay_cache.json"
 POLL_STATE_FILE = "poll_state.txt"
 USED_IMAGES_FILE = "used_images.txt"
+WP_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/json"
+}
 
 def make_url(domain, path):
     clean_domain = domain.replace("https://", "").replace("http://", "").strip("/")
@@ -508,6 +512,7 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=Non
 
         media_endpoint = f"{WP_URL}/wp-json/wp/v2/media"
         headers_wp = {
+            **WP_HEADERS,
             "Content-Disposition": f'attachment; filename="trendabuzz-{int(time.time())}.webp"',
             "Content-Type": "image/webp"
         }
@@ -532,6 +537,7 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=Non
             }
             requests.post(
                 f"{media_endpoint}/{media_id}",
+                headers=WP_HEADERS,
                 json=meta_payload,
                 auth=(WP_USER, WP_APP_PASS),
                 timeout=10
@@ -540,6 +546,7 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=Non
     except Exception as e:
         print(f"تعذر رفع الصورة: {type(e).__name__}")
         return None
+
 def get_or_create_tags(tag_names):
     tag_ids = []
     tags_endpoint = f"{WP_URL}/wp-json/wp/v2/tags"
@@ -550,6 +557,7 @@ def get_or_create_tags(tag_names):
         try:
             res = requests.post(
                 tags_endpoint,
+                headers=WP_HEADERS,
                 json={"name": clean_name},
                 auth=(WP_USER, WP_APP_PASS),
                 timeout=10
@@ -587,6 +595,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
 
     res = requests.post(
         post_endpoint,
+        headers=WP_HEADERS,
         json=payload,
         auth=(WP_USER, WP_APP_PASS),
         timeout=20
@@ -637,6 +646,7 @@ def maybe_update_daily_poll(ai_data, category_id, category_name):
             poll_endpoint = f"{WP_URL}/wp-json/trendabuzz/v1/poll"
             res = requests.post(
                 poll_endpoint,
+                headers=WP_HEADERS,
                 json={
                     "category_id": category_id,
                     "question": poll_json["question"],
