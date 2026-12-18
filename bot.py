@@ -466,7 +466,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         "- poll_question: سؤال استطلاع رأي قصير ومثير للنقاش مرتبط بموضوع هذا المقال تحديداً (لا يتجاوز 12 كلمة).\n"
         "- poll_options: قائمة من 3 خيارات إجابة قصيرة ومختلفة للسؤال (لا يتجاوز كل خيار 4 كلمات).\n"
         "- image_alt: وصف عربي دقيق ومختصر للصورة (6 إلى 12 كلمة) يتضمن focus_keyword بشكل طبيعي (يختلف عن العنوان).\n"
-        "- image_query_primary: 3 إلى 5 كلمات بالإنجليزية تصف المشهد أو الموضوع الرئيسي للمقال بدقة للبحث عن صورة مطابقة (دون وجوه).\n"
+        "- image_query_primary: 2 إلى 4 كلمات بالإنجليزية تصف عنصراً بصرياً ملموساً ومحدداً في الخبر (مثل: US flag capitol أو stadium football أو brain puzzle) وتجنب الكلمات المجردة مثل thinking أو concept.\n"
         "- image_query_fallback: كلمتان أو 3 كلمات بالإنجليزية أوسع نطاقاً مرتبطة بفكرة المقال كخيار بديل للبحث.\n"
         "- about_person: true إذا كان المقال يتحدث عن شخص حقيقي محدد بالاسم، وإلا false.\n\n"
         "أرجع النتيجة بصيغة JSON فقط:\n"
@@ -572,8 +572,7 @@ def validate_and_fix_seo(ai_data):
             meta = meta[:154].rsplit(" ", 1)[0] + "."
         ai_data["meta_description"] = meta.strip()
 
-        soup = BeautifulSoup(html, "html.parser")
-        p_tags = soup.find_all("p")
+      soup = BeautifulSoup(html, "html.parser"
         if p_tags and kw not in p_tags[0].get_text():
             p_tags[0].string = f"{p_tags[0].get_text().strip()} ويأتي الحديث حول {kw} في صدارة الاهتمامات حالياً."
 
@@ -752,7 +751,7 @@ def find_candidate_images(ai_data, use_stock_photo):
     q_primary = (ai_data.get("image_query_primary") or ai_data.get("image_query") or "").strip()
     q_fallback = (ai_data.get("image_query_fallback") or "").strip()
     queries = [q for q in (q_primary, q_fallback) if q]
-    about_person = ai_data.get("about_person", True) is True
+    about_person = True
 
     wiki_url = None
     pixabay_url = None
