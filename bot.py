@@ -99,6 +99,7 @@ CATEGORIES_CONFIG = [
             make_url("odditycentral.com", "/feed"),
             make_url("livescience.com", "/feeds/all"),
             make_url("atlasobscura.com", "/feeds/latest"),
+            make_url("mentalfloss.com", "/feed"),
             make_url("mentalfloss.com", "/feed")
         ],
         "style": "أسلوب مشوق يثير الفضول، يبدأ بحقيقة مدهشة ويقسم المعلومات إلى فقرات وعناوين فرعية شيقة."
@@ -123,17 +124,18 @@ CATEGORIES_CONFIG = [
         ],
         "style": "أسلوب عملي منظم يعتمد على خطوات واضحة ونصائح سريعة قابلة للتطبيق فوراً."
     },
-    {
+        {
         "name": "اختبارات وألغاز",
         "id": 11,
         "use_stock_photo": True,
         "feeds": [
-            make_url("https://google.com", "/rss/search?q=optical+illusion+brain+teaser+when:2d&hl=en-US&gl=US&ceid=US:en"),
-            make_url("https://google.com", "/rss/search?q=spot+the+difference+puzzle+iq+when:2d&hl=en-US&gl=US&ceid=US:en"),
-            make_url("mentalfloss.com", "/feed")
+            make_url("https://google.com", "/rss/search?q=optical+illusion+brain+teaser+when:3d&hl=en-US&gl=US&ceid=US:en"),
+            make_url("https://google.com", "/rss/search?q=spot+the+difference+puzzle+iq+when:3d&hl=en-US&gl=US&ceid=US:en"),
+            make_url("https://google.com", "/rss/search?q=riddle+quiz+test+your+brain+when:3d&hl=en-US&gl=US&ceid=US:en")
         ],
         "style": "أسلوب تفاعلي يخاطب القارئ مباشرة ويتحداه للتفكير، مع وضع الحل أو التفسير في نهاية المقال."
     },
+
     {
         "name": "أزياء وموضة",
         "id": 9,
@@ -245,6 +247,7 @@ def rewrite_with_gemini(title, content, style, category_name):
         f"الأسلوب المطلوب: {style}\n\n"
         "خطوة الفلترة الذكية قبل الكتابة:\n"
         "- إذا كان القسم الحالي هو (ترند الآن)، اقبل فقط الأخبار والترندات الرائجة على السوشيال ميديا والأحداث العامة؛ وتخطَّ فوراً أي وصفات طبخ أو نصائح أسرية بـ {\"skip\": true}.\n"
+        "- إذا كان القسم الحالي هو (اختبارات وألغاز)، اقبل فقط الألغاز، الخدع البصرية، اختبارات الذكاء والملاحظة، أو الأسئلة التفاعلية؛ وتخطَّ فوراً أي أخبار فنية أو علمية عادية بـ {\"skip\": true}.\n"
         "- إذا كان الخبر يدور حول حياة شخصية أو أخبار فنية لفنان أجنبي ثانوي/مغمور لا يعرفه الجمهور العربي العادي، أرجع فوراً: {\"skip\": true} ولا تكتب المقال.\n"
         "- اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة/ألغاز عامة، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول المعروفين عالمياً.\n"
         "- إذا كان النص عرضاً أو تخفيضاً أو إعلاناً أو مقالاً ترويجياً لمنتج، أرجع فوراً: {\"skip\": true}. قاعدة التخطي هذه لها الأولوية على قاعدة القبول.\n\n"
