@@ -261,6 +261,7 @@ def rewrite_with_gemini(title, content, style, category_name):
         "- focus_keyword: كلمة مفتاحية عربية من كلمتين إلى 4 كلمات مدمجة في الفقرة الأولى وأحد العناوين الفرعية.\n"
         "- meta_description: وصف ميتا عربي طبيعي من 140 إلى 155 حرفاً.\n"
         "- tags: قائمة من 4 وسوم عربية دقيقة.\n"
+        "- image_alt: وصف عربي دقيق ومختصر للصورة (6 إلى 12 كلمة) يصف المشهد البصري للصورة ويتضمن الكلمة المفتاحية بشكل طبيعي لسيو الصور (يختلف عن العنوان).\n"
         "- image_query: كلمتان أو 3 كلمات بالإنجليزية تصف موضوع المقال للبحث عن صورة تعبيرية مناسبة (مثل: fashion red carpet أو smartphone technology).\n"
         "- about_person: true إذا كان المقال يتحدث عن شخص حقيقي محدد بالاسم، وإلا false.\n"
         "- image_query يصف أشياء أو أماكن فقط، دون أشخاص أو وجوه.\n\n"
@@ -273,6 +274,7 @@ def rewrite_with_gemini(title, content, style, category_name):
         "    \"focus_keyword\": \"الكلمة المفتاحية الرئيسية\",\n"
         "    \"meta_description\": \"وصف الميتا\",\n"
         "    \"tags\": [\"وسم 1\", \"وسم 2\", \"وسم 3\", \"وسم 4\"],\n"
+        "    \"image_alt\": \"وصف بصري عربي للصورة متوافق مع السيو\",\n"
         "    \"image_query\": \"english search keywords\"\n"
         "}\n\n"
         f"الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:3500]}"
@@ -520,11 +522,11 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=Non
         media_id = wp_res.json().get("id")
 
         if media_id and alt_text:
-            meta_payload = {"alt_text": alt_text, "title": alt_text}
-            if source_used == "pixabay":
-                meta_payload["caption"] = "الصورة: Pixabay"
-            elif source_used == "wikimedia":
-                meta_payload["caption"] = "الصورة: Wikimedia Commons"
+            meta_payload = {
+                "alt_text": alt_text,
+                "title": alt_text,
+                "caption": alt_text
+            }
             requests.post(
                 f"{media_endpoint}/{media_id}",
                 json=meta_payload,
@@ -589,29 +591,30 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
     res.raise_for_status()
     return res.json().get("link")
 
-def maybe_update_daily_poll(ai_data, category_name):
+def maybe_update_daily_poll(ai_data, category_id, category_name):
     now = time.time()
-    last_update = 0
+    poll_states = {}
     if os.path.exists(POLL_STATE_FILE):
         try:
             with open(POLL_STATE_FILE, "r", encoding="utf-8") as f:
-                val = f.read().strip()
-                last_update = float(val) if val else 0
+                raw = f.read().strip()
+                if raw.startswith("{"):
+                    poll_states = json.loads(raw)
         except Exception:
-            last_update = 0
+            poll_states = {}
 
-    if (now - last_update) < 86400:
-        return
+    cat_key = str(category_id)
+    last_update = float(poll_states.get(cat_key, 0))
 
-    priority_cats = ("ترند الآن", "أخبار المشاهير", "عجائب وغرائب", "أخبار الرياضة")
-    if category_name not in priority_cats and (now - last_update) < 108000:
+    # تحديث الاستطلاع كل 6 ساعات (21600 ثانية) لكل قسم
+    if (now - last_update) < 21600:
         return
 
     try:
-        print("جاري توليد وتحديث استطلاع الرأي اليومي في السايدبار...")
+        print(f"جاري توليد وتحديث استطلاع الرأي لقسم ({category_name})...")
         client = genai.Client(api_key=GEMINI_API_KEY)
         prompt = (
-            "بناءً على هذا الخبر المنشور في موقع ترندا Buzz، اكتب سؤال استطلاع رأي قصير ومثير للنقاش (لا يتجاوز 12 كلمة) "
+            f"بناءً على هذا الخبر المنشور في قسم ({category_name}) بموقع ترندا Buzz، اكتب سؤال استطلاع رأي قصير ومثير للنقاش (لا يتجاوز 12 كلمة) "
             "مع 3 خيارات إجابة قصيرة ومختلفة (لا يتجاوز كل خيار 4 كلمات) باللغة العربية الفصحى البسيطة.\n"
             "أرجع النتيجة بصيغة JSON فقط:\n"
             "{\"question\": \"السؤال هنا؟\", \"options\": [\"الخيار الأول\", \"الخيار الثاني\", \"الخيار الثالث\"]}\n\n"
@@ -632,6 +635,7 @@ def maybe_update_daily_poll(ai_data, category_name):
             res = requests.post(
                 poll_endpoint,
                 json={
+                    "category_id": category_id,
                     "question": poll_json["question"],
                     "options": poll_json["options"][:3]
                 },
@@ -639,11 +643,12 @@ def maybe_update_daily_poll(ai_data, category_name):
                 timeout=12
             )
             if res.status_code == 200:
+                poll_states[cat_key] = now
                 with open(POLL_STATE_FILE, "w", encoding="utf-8") as f:
-                    f.write(str(now))
-                print(f"تم تحديث استطلاع الرأي بنجاح: {poll_json['question']}")
+                    json.dump(poll_states, f)
+                print(f"تم تحديث استطلاع قسم ({category_name}) بنجاح: {poll_json['question']}")
     except Exception as e:
-        print(f"ملاحظة عند تحديث الاستطلاع اليومي: {type(e).__name__}")
+        print(f"ملاحظة عند تحديث الاستطلاع: {type(e).__name__}")
 
 def main():
     posted_urls = set(load_lines(POSTED_FILE))
