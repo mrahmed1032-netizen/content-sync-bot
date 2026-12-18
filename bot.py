@@ -437,7 +437,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         )
 
     prompt = (
-        f"أنت صحفي و كاتب عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب بشري واضح ودقيق ومباشر.\n"
+        f"أنت صحفي وكاتب عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب بشري واضح ودقيق ومباشر.\n"
         f"القسم الحالي: {category_name}\n"
         f"الأسلوب التحريري: {style}\n"
         f"بنية السرد المطلوبة لهذا المقال تحديداً: {chosen_structure}\n\n"
