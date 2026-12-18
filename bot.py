@@ -568,11 +568,9 @@ def validate_and_fix_seo(ai_data):
         ai_data["focus_keyword"] = kw
 
     if kw:
+    if kw:
         if kw not in title:
             title = f"{kw}: {title}"
-        current_year = time.strftime("%Y")
-        if not re.search(r"\d", title) and len(title) <= 57:
-            title = f"{title} {current_year}"
         if len(title) > 62:
             title = title[:60].rsplit(" ", 1)[0]
         ai_data["new_title"] = title.strip()
