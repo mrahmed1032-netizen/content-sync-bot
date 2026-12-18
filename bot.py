@@ -732,7 +732,8 @@ def main():
                             wiki_url = search_wikimedia_image(query_str)
 
                     print("جاري تجهيز الصورة بمقاس 1200x675...")
-                    media_id = prepare_and_upload_image(pixabay_url, orig_image_url, ai_data["new_title"], wiki_url=wiki_url)
+                    img_alt = ai_data.get("image_alt") or ai_data["new_title"]
+                    media_id = prepare_and_upload_image(pixabay_url, orig_image_url, img_alt, wiki_url=wiki_url)
                     if media_id == "AUTH_ERROR":
                         return
 
@@ -743,7 +744,7 @@ def main():
                     print("جاري نشر المقال مباشرة مع بيانات Rank Math والمصدر...")
                     post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, source_name)
                     save_posted_url(link)
-                    maybe_update_daily_poll(ai_data, category["name"])
+                    maybe_update_daily_poll(ai_data, category["id"], category["name"])
                     print(f"رابط المصدر للمراجعة: {final_url}")
                     if not target_cat:
                         save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
