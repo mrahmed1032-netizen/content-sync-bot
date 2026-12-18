@@ -326,7 +326,7 @@ def fetch_article_data(url, summary):
                 seen_p.add(txt)
                 clean_paragraphs.append(txt)
 
-        full_text = "\n".join(clean_paragraphs[:18])
+        full_text = "\n".join(clean_paragraphs[:30])
     except Exception as e:
         print(f"ملاحظة عند جلب الصفحة: {e}")
 
@@ -416,7 +416,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         "    \"image_alt\": \"وصف بصري عربي للصورة متوافق مع السيو\",\n"
         "    \"image_query\": \"english search keywords\"\n"
         "}\n\n"
-        f"الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:3500]}"
+        f"الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:6000]}"
     )
     response = client.models.generate_content(
         model="gemini-3.5-flash-lite",
