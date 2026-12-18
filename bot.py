@@ -438,7 +438,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         )
 
     prompt = (
-        f"أنت محرر صحفي عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب بشري طبيعي، حيوي، ومباشر.\n"
+        f"أنت صحفي عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب واقعي ومباشر.\n"
         f"القسم الحالي: {category_name}\n"
         f"الأسلوب التحريري: {style}\n"
         f"بنية السرد المطلوبة: {chosen_structure}\n\n"
@@ -448,20 +448,19 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         "- إذا كان الخبر يدور حول حياة شخصية أو أخبار فنية لفنان أجنبي ثانوي/مغمور لا يعرفه الجمهور العربي العادي، أرجع فوراً: {\"skip\": true} ولا تكتب المقال.\n"
         "- اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة/ألغاز نصية، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول المعروفين عالمياً.\n"
         "- إذا كان النص عرضاً أو تخفيضاً أو إعلاناً أو مقالاً ترويجياً لمنتج، أرجع فوراً: {\"skip\": true}.\n\n"
-        "قواعد الأسلوب البشري وكسر بصمة الذكاء الاصطناعي:\n"
-        "- ادخل في صلب الحدث أو المعلومة من الجملة الأولى مباشرة؛ يُمنع البدء بمقدمات عامة أو فلسفية.\n"
-        "- لا تكتب فقرة ختامية تلخص المقال؛ أنهِ المقال بآخر معلومة واقعية أو سؤال تفاعلي قصير للقارئ.\n"
-        "- التزم بجميع الأسماء والأرقام والتواريخ والخطوات الواردة في النص الأصلي؛ وإذا احتوى النص على رموز تقنية مثل (# أو @ أو !) اذكرها أو صفها بوضوح (مثل علامة المربع #).\n"
-        "- التفاوت الحاد في الإيقاع (Burstiness): امزج بين جمل خبرية قصيرة وحاسمة (3 إلى 5 كلمات) وجمل تفسيرية غنية بالتفاصيل تربط الأسباب بالنتائج بأسلوب طبيعي غير متكلف.\n"
-        "- يُمنع منعاً باتاً استخدام القوالب المحفوظة مثل: (متكاملة، جبارة، في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه، محط أنظار).\n"
-        "- يُمنع التهويل (صدمة، صادم، لن تصدق، حصري) وعلامات التعجب، وعرّب الأسماء الأجنبية بالحروف العربية.\n\n"
-        "قواعد الطول والسيو لـ Rank Math:\n"
-        + ("- اكتب اللغز والتحدي بأسلوب ممتع يتراوح بين 260 و 380 كلمة فقط مع وضع الحل في النهاية داخل وسم details.\n" if is_riddle else "- يجب ألا يقل طول المقال عن 620 كلمة أبداً (اكتب بين 650 و 880 كلمة تغطي جميع تفاصيل وأمثلة المصدر بعمق).\n") +
+        "قواعد كسر بصمة الذكاء الاصطناعي (إلزامية بدقة):\n"
+        "1. التوزيع الإيقاعي للجمل (Burstiness): اجعل 20% من جمل المقال قصيرة جداً (من 2 إلى 5 كلمات فقط، مثل: القصة لم تنته هنا. السبب تاريخي بحت. الأرقام تكشف الحقيقة.)، واجعل 12% من جمل المقال طويلة ومترابطة (من 38 إلى 55 كلمة تشرح السياق والتفاصيل)، والباقي جمل متوسطة.\n"
+        "2. يُمنع منعاً باتاً البدء بمقدمة عامة أو فلسفية عن الفضول الإنساني أو اهتمام القراء؛ ادخل في أول واقعة أو تفصيل محدد من الجملة الأولى مباشرة.\n"
+        "3. يُمنع منعاً باتاً إنهاء المقال بسؤال موجه للقارئ أو فقرة ختامية تلخص ما سبق؛ أنهِ المقال بآخر معلومة واقعية أو تفصيل تقني من المصدر.\n"
+        "4. يُمنع استخدام هذه الكلمات وبدايات الجمل نهائياً: (ولم تتوقف، وفي جانب آخر، أما ... فقد، لتشمل، ندرك، عابرة، تنوعت، امتدت، تصدرت، متكاملة، جبارة، في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه، محط أنظار).\n"
+        "5. التزم بجميع الأسماء والأرقام والتواريخ والخطوات الواردة في النص الأصلي؛ وإذا احتوى النص على رموز تقنية مثل (# أو @ أو !) اذكرها أو صفها بوضوح (مثل علامة المربع #)، وعرّب الأسماء الأجنبية.\n\n"
+        "قواعد العناوين الفرعية والطول لـ Rank Math:\n"
+        + ("- اكتب اللغز والتحدي بأسلوب ممتع يتراوح بين 260 و 380 كلمة فقط مع وضع الحل في النهاية داخل وسم details.\n" if is_riddle else "- الطول الإلزامي: اكتب مقالاً غنياً بالتفاصيل يتراوح بين 720 و 950 كلمة (ممنوع أن يقل عن 650 كلمة). وإذا كان المصدر يضم عدة قصص أو نقاط، افصل كل قصة أو محور بعنوان فرعي مستقل <h2> بحيث يحتوي المقال على 4 إلى 6 عناوين فرعية <h2> ولا تزيد أي فقرة تحت العنوان الفرعي عن فقرتين قصيرتين.\n") +
         f"{riddle_instructions}\n"
         "بيانات السيو والصور (JSON فقط):\n"
         "- focus_keyword: كلمة مفتاحية عربية دقيقة من كلمتين إلى 3 كلمات.\n"
-        "- new_title: عنوان عربي جذاب يتضمن focus_keyword حرفياً وطوله بين 45 و 60 حرفاً.\n"
-        "- html_content: محتوى المقال بوسوم <h2> و <p> (و <ul><li> أو <details><summary> عند الحاجة)، تُدمج فيه focus_keyword بسلاسة وطبيعية 3 إلى 4 مرات فقط (منها الفقرة الأولى وأحد العناوين الفرعية <h2>) دون تكرار آلي مفتعل.\n"
+        "- new_title: عنوان عربي جذاب يتضمن focus_keyword حرفياً في بدايته وطوله بين 48 و 60 حرفاً.\n"
+        "- html_content: محتوى المقال بوسوم <h2> و <p> (مع 4 إلى 6 عناوين <h2> في المقالات العادية)، تتكرر فيه focus_keyword بسلاسة وطبيعية 5 إلى 6 مرات موزعة على المقدمة وأحد عناوين <h2> والفقرات الوسطى والختامية.\n"
         "- meta_description: وصف ميتا عربي طبيعي يتضمن focus_keyword حرفياً ويتراوح طوله بدقة بين 135 و 155 حرفاً.\n"
         "- tags: قائمة من 4 وسوم عربية دقيقة.\n"
         "- poll_question: سؤال استطلاع رأي قصير ومثير للنقاش مرتبط بموضوع هذا المقال تحديداً (لا يتجاوز 12 كلمة).\n"
@@ -487,13 +486,19 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         "}\n\n"
         f"الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:6000]}"
     )
-    raw_json = generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95)
+    raw_json = generate_json_with_fallback(prompt, temperature=0.88, top_p=0.95)
     data = json.loads(raw_json)
     if not is_riddle and not data.get("skip"):
-        word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
-        if word_cnt < 620:
-            print(f"المقال قصير ({word_cnt} كلمة)، طلب توسيع التفاصيل لتجاوز 600 كلمة...")
-            expand_prompt = prompt + "\n\nتنبيه هام: مسودتك السابقة كانت قصيرة. اكتب الآن مقالاً مفصلاً وغنياً لا يقل عن 650 كلمة مع التعمق في وقائع المصدر وأمثلة واقعية دون حشو أو مقدمات."
+        for attempt in range(2):
+            word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
+            if word_cnt >= 630:
+                break
+            print(f"المقال قصير ({word_cnt} كلمة)، طلب توسيع التفاصيل لتجاوز 630 كلمة (محاولة {attempt + 1})...")
+            expand_prompt = (
+                prompt
+                + f"\n\nتنبيه إلزامي: مسودتك السابقة كانت {word_cnt} كلمة فقط وهذا مرفوض. "
+                "وسّع كل محور بعنوان فرعي <h2> مستقل وأضف التفاصيل الكاملة والأمثلة والأرقام من النص الأصلي ليصبح طول المقال بين 750 و 900 كلمة، مع الحفاظ على 20% جمل قصيرة جداً (2-5 كلمات) و12% جمل طويلة جداً (40+ كلمة)."
+            )
             data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.88, top_p=0.95))
     return data
 def has_foreign_letters(ai_data):
@@ -581,14 +586,25 @@ def validate_and_fix_seo(ai_data):
         ai_data["meta_description"] = meta.strip()
 
         soup = BeautifulSoup(html, "html.parser")
-        p_tags = [p for p in soup.find_all("p") if not p.find_parent("details")]
+        p_tags = [p for p in soup.find_all("p") if not p.find_parent("details") and len(p.get_text().strip()) > 30]
         if p_tags and kw not in p_tags[0].get_text():
-            first_txt = p_tags[0].get_text().strip()
+            first_txt = p_tags[0].get_text().strip().rstrip(".")
             p_tags[0].string = f"{first_txt} ({kw})."
 
         h2_tags = soup.find_all("h2")
         if h2_tags and not any(kw in h.get_text() for h in h2_tags):
-            h2_tags[0].string = f"{h2_tags[0].get_text().strip()} - {kw}"
+            h2_tags[0].string = f"{h2_tags[0].get_text().strip()}: {kw}"
+
+        # ضمان كثافة الكلمة المفتاحية (5 مرات) بتوزيعها على فقرات متباعدة دون قوالب ثابتة
+        cur_count = str(soup).count(kw)
+        if cur_count < 5 and len(p_tags) >= 4:
+            step = max(1, len(p_tags) // (5 - cur_count + 1))
+            for idx in range(step, len(p_tags), step):
+                if str(soup).count(kw) >= 5:
+                    break
+                if kw not in p_tags[idx].get_text():
+                    txt = p_tags[idx].get_text().strip().rstrip(".")
+                    p_tags[idx].string = f"{txt}، وهو ما يرتبط بملف {kw}."
 
         ai_data["html_content"] = str(soup)
 
@@ -973,7 +989,11 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         cat_link_html = f' | قسم: <a href="{cat_slug_url}">{cat_obj["name"]}</a>'
 
     if source_name:
-        content_html += f'\n<p class="article-source"><small>المصدر: {source_name}{cat_link_html}</small></p>'
+        if final_url and final_url.startswith("http"):
+            source_html = f'<a href="{final_url}" target="_blank" rel="nofollow noopener">{source_name}</a>'
+        else:
+            source_html = source_name
+        content_html += f'\n<p class="article-source"><small>المصدر: {source_html}{cat_link_html}</small></p>'
 
     poll_payload = ""
     if ai_data.get("poll_question") and isinstance(ai_data.get("poll_options"), list) and len(ai_data["poll_options"]) >= 2:
