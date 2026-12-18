@@ -489,7 +489,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
     data = json.loads(raw_json)
     if not is_riddle and not data.get("skip"):
         word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
-        if word_cnt < 500:
+        if word_cnt < 620:
             print(f"المقال قصير ({word_cnt} كلمة)، طلب توسيع التفاصيل لتجاوز 600 كلمة...")
             expand_prompt = prompt + "\n\nتنبيه هام: مسودتك السابقة كانت قصيرة جداً. اكتب الآن مقالاً مفصلاً وغنياً لا يقل عن 650 كلمة مع ربط الجمل السردية الطويلة (45+ كلمة) دون عبارات تقريرية."
             data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.72, top_p=0.92))
@@ -568,6 +568,8 @@ def validate_and_fix_seo(ai_data):
     if kw:
         if kw not in title:
             title = f"{kw}: {title}"
+        if not re.search(r"\d", title) and len(title) <= 53:
+            title = f"{title} 2026"
         if len(title) > 62:
             title = title[:60].rsplit(" ", 1)[0]
         ai_data["new_title"] = title.strip()
@@ -587,9 +589,12 @@ def validate_and_fix_seo(ai_data):
         if h2_tags and not any(kw in h.get_text() for h in h2_tags):
             h2_tags[0].string = f"{kw}: تفاصيل وتطورات مهمة"
 
-        if len(p_tags) >= 4 and str(soup).count(kw) < 4:
+                if len(p_tags) >= 4 and str(soup).count(kw) < 6:
             mid_idx = len(p_tags) // 2
-            p_tags[mid_idx].string = f"وفي سياق متصل بملف {kw}، {p_tags[mid_idx].get_text().strip()}"
+            if kw not in p_tags[mid_idx].get_text():
+                p_tags[mid_idx].string = f"وفي سياق متصل بملف {kw}، {p_tags[mid_idx].get_text().strip()}"
+            if str(soup).count(kw) < 6 and kw not in p_tags[-1].get_text():
+                p_tags[-1].string = f"{p_tags[-1].get_text().strip()} حول {kw}."
 
         ai_data["html_content"] = str(soup)
 
@@ -600,6 +605,7 @@ def validate_and_fix_seo(ai_data):
     plain_words = plain_text.split()
     word_count = len(plain_words)
     kw_count = plain_text.count(kw) if kw else 0
+
 
     score = 0
     if kw and kw in ai_data["new_title"]:
@@ -950,9 +956,8 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         cat_slug_url = f"{WP_URL}/?cat={category_id}"
         cat_link_html = f' | قسم: <a href="{cat_slug_url}">{cat_obj["name"]}</a>'
 
-    if source_name:
-        source_display = f'<a href="{final_url}" target="_blank" rel="nofollow noopener">{source_name}</a>' if final_url else source_name
-        content_html += f'\n<p class="article-source"><small>المصدر: {source_display}{cat_link_html}</small></p>'
+        if source_name:
+        content_html += f'\n<p class="article-source"><small>المصدر: {source_name}{cat_link_html}</small></p>'
 
     poll_payload = ""
     if ai_data.get("poll_question") and isinstance(ai_data.get("poll_options"), list) and len(ai_data["poll_options"]) >= 2:
