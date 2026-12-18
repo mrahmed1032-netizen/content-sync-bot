@@ -1025,7 +1025,7 @@ def resume_pending_article():
             media_id = prepare_and_upload_image(pixabay_url, orig_image_url, img_alt, wiki_url=wiki_url)
             if media_id == "AUTH_ERROR":
                 return True
-            update_pipeline_state("image_ready", media_id=media_id)
+        pdate_pipeline_state("image_ready", media_id=media_id)
 
         update_pipeline_state("publishing")
         tag_ids = get_or_create_tags(ai_data.get("tags", []))
