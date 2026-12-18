@@ -26,7 +26,7 @@ LOGO_FILE = "watermark.png"
 PIXABAY_CACHE_FILE = "pixabay_cache.json"
 POLL_STATE_FILE = "poll_state.txt"
 USED_IMAGES_FILE = "used_images.txt"
-IMAGE_HASHES_FILE = "image_hashes.txt"
+IMAGE_HASHES_FILE = "image_hashes.json"
 PIPELINE_STATE_FILE = "pipeline_state.json"
 
 WP_HEADERS = {
@@ -93,7 +93,7 @@ CATEGORIES_CONFIG = [
             make_url("mashable.com", "/feeds/rss/all"),
             make_url("ladbible.com", "/rss")
         ],
-        "style": "أسلوب ترندات السوشيال ميديا الساخن والمثير للجدل؛ ركّز على القصة أو الفيديو أو الموقف الذي يشعل تيك توك ومنصة X عالمياً حالياً، واشرح سبب ضجة الجمهور وانقسام الآراء حوله بأسلوب مشوق وسريع الإيقاع يناسب القارئ العربي."
+        "style": "أسلوب ترندات السوشيال ميديا الساخن والمثير للجدل؛ ركّز على القصة أو الفيديو أو الموقف الذي يشعل تيك توك ومنصة X عالمياً حالياً، واشرح سبب ضجة الجمهور وانقسام الآراء حوله بأسلوب مشوق وسريع الإيقاع."
     },
     {
         "name": "عجائب وغرائب",
@@ -132,7 +132,7 @@ CATEGORIES_CONFIG = [
         "id": 11,
         "use_stock_photo": True,
         "feeds": [],
-        "style": "أسلوب تفاعلي يخاطب القارئ مباشرة ويتحداه للتفكير، مع وضع الحل أو التفسير داخل زر تفاعلي في نهاية المقال."
+        "style": "أسلوب تفاعلي يخاطب القارئ مباشرة ويتحداه للتفكير، مع إخفاء الحل داخل زر تفاعلي في نهاية المقال."
     },
     {
         "name": "أزياء وموضة",
@@ -162,6 +162,10 @@ CATEGORY_KEYWORDS_FILTER = {
         "include": ["football", "soccer", "goal", "match", "league", "champions", "player", "coach", "club", "cup", "fifa", "uefa", "premier", "madrid", "barcelona", "liverpool", "arsenal", "city", "messi", "ronaldo", "salah", "mbappe", "haaland", "transfer", "stadium", "tournament", "كرة", "مباراة", "دوري", "هدف", "نادي", "مدرب", "بطولة", "منتخب", "لاعب", "ملعب"],
         "exclude": ["recipe", "makeup", "horoscope", "skincare", "coupon", "promo code"]
     },
+    5: {
+        "include": ["celebrity", "actor", "actress", "singer", "star", "movie", "film", "series", "album", "concert", "festival", "red carpet", "hollywood", "oscar", "grammy", "فن", "فنان", "فنانة", "ممثل", "ممثلة", "مطرب", "مطربة", "فيلم", "مسلسل", "حفل", "مهرجان", "نجوم", "نجم", "سينما", "دراما", "عقد قران"],
+        "exclude": ["recipe", "ingredients", "firmware", "router", "linux", "أمعاء", "مناعة", "ميكروبيوم", "علاج", "أعراض", "مرض", "رجيم", "تخسيس", "بشرة", "فيتامين"]
+    },
     9: {
         "include": ["fashion", "style", "outfit", "dress", "trend", "wear", "designer", "runway", "beauty", "skincare", "makeup", "bag", "shoes", "collection", "vogue", "wardrobe", "aesthetic", "موضة", "أزياء", "إطلالة", "ملابس", "جمال", "بشرة", "مكياج", "حقيبة", "أحذية"],
         "exclude": ["war", "missile", "airstrike", "parliament", "election", "murder", "arrested"]
@@ -174,9 +178,9 @@ CATEGORY_KEYWORDS_FILTER = {
         "include": [],
         "exclude": ["recipe", "ingredients", "tablespoon", "teaspoon", "bake", "preheat", "oven", "horoscope", "zodiac", "crossword"]
     },
-    5: {
+    4: {
         "include": [],
-        "exclude": ["recipe", "ingredients", "firmware", "router", "linux", "kernel"]
+        "exclude": ["recipe", "coupon", "promo code", "discount", "election"]
     }
 }
 def load_lines(filepath):
@@ -186,8 +190,9 @@ def load_lines(filepath):
         return [line.strip() for line in f if line.strip()]
 
 def save_posted_url(url):
-    with open(POSTED_FILE, "a", encoding="utf-8") as f:
-        f.write(url + "\n")
+    if url:
+        with open(POSTED_FILE, "a", encoding="utf-8") as f:
+            f.write(url + "\n")
 
 def get_next_category_index():
     if not os.path.exists(STATE_FILE):
@@ -200,16 +205,36 @@ def save_next_category_index(idx):
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         f.write(str(idx))
 
-def update_pipeline_state(stage, url="", title="", category="", extra=None):
+def load_pipeline_state():
+    if not os.path.exists(PIPELINE_STATE_FILE):
+        return {}
+    try:
+        with open(PIPELINE_STATE_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+def update_pipeline_state(stage, **kwargs):
+    state = load_pipeline_state()
+    state["timestamp"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    state["updated_at_ts"] = int(time.time())
+    state["stage"] = stage
+    for k, v in kwargs.items():
+        if v is not None:
+            state[k] = v
+    try:
+        with open(PIPELINE_STATE_FILE, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+def clear_pipeline_state(completed_link=""):
     state = {
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "stage": stage,
-        "url": url,
-        "title": title,
-        "category": category
+        "updated_at_ts": int(time.time()),
+        "stage": "completed",
+        "last_published_link": completed_link
     }
-    if extra and isinstance(extra, dict):
-        state.update(extra)
     try:
         with open(PIPELINE_STATE_FILE, "w", encoding="utf-8") as f:
             json.dump(state, f, ensure_ascii=False, indent=2)
@@ -218,13 +243,13 @@ def update_pipeline_state(stage, url="", title="", category="", extra=None):
 
 def check_duplicate_post_in_wp(title):
     if not title or not WP_URL:
-        return False
+        return None
     try:
         search_q = urllib.parse.quote(title[:60])
         res = requests.get(
-            f"{WP_URL}/wp-json/wp/v2/posts?search={search_q}&per_page=3&_fields=id,title",
+            f"{WP_URL}/wp-json/wp/v2/posts?search={search_q}&per_page=3&_fields=id,title,link",
             headers=WP_HEADERS,
-            timeout=8
+            timeout=10
         )
         if res.status_code == 200:
             clean_target = re.sub(r"\W+", "", title).lower()
@@ -232,10 +257,10 @@ def check_duplicate_post_in_wp(title):
                 existing_title = BeautifulSoup(post.get("title", {}).get("rendered", ""), "html.parser").get_text()
                 clean_existing = re.sub(r"\W+", "", existing_title).lower()
                 if clean_target and clean_target == clean_existing:
-                    return True
+                    return post.get("link") or "EXISTS"
     except Exception:
         pass
-    return False
+    return None
 
 def parse_rss_safely(feed_url):
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
@@ -262,7 +287,7 @@ def is_bad_logo_url(url):
         "logo", "brand", "branded_news", "/news/1024/", "default",
         "placeholder", "breaking-news", "bbc_news", "bbc-news",
         "site-icon", "favicon", "no-image", "fallback", "avatar", "banner",
-        "sprite", "icon", "pixel", "1x1", "spacer"
+        "sprite", "icon", "pixel", "1x1", "spacer", "share", "button"
     ]
     return any(k in u for k in bad_keywords)
 
@@ -275,6 +300,7 @@ def fetch_article_data(url, summary):
         "subscribe", "newsletter", "sign up", "read more", "click here",
         "advertisement", "sponsored", "all rights reserved", "follow us",
         "cookie policy", "privacy policy", "terms of service", "related articles",
+        "also read", "more on this", "getty images", "photo credit",
         "اشترك في", "اقرأ أيضاً", "تابعنا على", "جميع الحقوق محفوظة"
     )
     try:
@@ -288,10 +314,10 @@ def fetch_article_data(url, summary):
             if candidate.startswith("http") and not any(x in candidate.lower() for x in ["googleusercontent.com", "gstatic.com", "google.com"]) and not is_bad_logo_url(candidate):
                 orig_image_url = candidate
 
-        for tag in soup(["script", "style", "nav", "footer", "header", "aside", "form", "iframe", "noscript", "button", "svg"]):
+        for tag in soup(["script", "style", "nav", "footer", "header", "aside", "form", "iframe", "noscript", "button", "svg", "figcaption"]):
             tag.decompose()
 
-        noise_selectors = re.compile(r"(ad-|ads|advert|promo|newsletter|subscribe|sidebar|related|comment|social|share|cookie|popup|modal|widget)", re.I)
+        noise_selectors = re.compile(r"(ad-|ads|advert|promo|newsletter|subscribe|sidebar|related|comment|social|share|cookie|popup|modal|widget|author-bio|breadcrumb)", re.I)
         for bad_el in soup.find_all(attrs={"class": noise_selectors}):
             bad_el.decompose()
         for bad_el in soup.find_all(attrs={"id": noise_selectors}):
@@ -313,20 +339,21 @@ def fetch_article_data(url, summary):
                         orig_image_url = src
                         break
 
-        clean_paragraphs = []
-        seen_p = set()
-        for p in content_root.find_all("p"):
-            txt = re.sub(r"\s+", " ", p.get_text()).strip()
+        clean_blocks = []
+        seen_txt = set()
+        for el in content_root.find_all(["p", "h2", "h3", "li"]):
+            txt = re.sub(r"\s+", " ", el.get_text()).strip()
             low_txt = txt.lower()
-            if len(txt) < 45:
+            min_len = 25 if el.name in ("h2", "h3") else 45
+            if len(txt) < min_len:
                 continue
-            if any(np in low_txt for np in noise_phrases) and len(txt) < 140:
+            if any(np in low_txt for np in noise_phrases) and len(txt) < 160:
                 continue
-            if txt not in seen_p:
-                seen_p.add(txt)
-                clean_paragraphs.append(txt)
+            if txt not in seen_txt:
+                seen_txt.add(txt)
+                clean_blocks.append(txt)
 
-        full_text = "\n".join(clean_paragraphs[:30])
+        full_text = "\n".join(clean_blocks[:35])
     except Exception as e:
         print(f"ملاحظة عند جلب الصفحة: {e}")
 
@@ -340,7 +367,7 @@ def is_topic_relevant(category_id, title, text):
     rules = CATEGORY_KEYWORDS_FILTER.get(category_id)
     if not rules:
         return True, "لا توجد قيود مسبقة"
-    combined = f"{title} {text[:1200]}".lower()
+    combined = f"{title} {text[:1500]}".lower()
     for ex in rules.get("exclude", []):
         if ex in combined:
             return False, f"تطابق كلمة مستبعدة ({ex})"
@@ -355,49 +382,57 @@ def looks_like_deal(url, title):
     url_hits = ("/deals", "/deal-", "/coupon", "/promo-code", "/promo-codes", "/gift-guide", "/black-friday", "/cyber-monday", "/sale", "/affiliate")
     title_hits = ("% off", "on sale", "sale:", "discount", "deal:", "deals:", "coupon", "promo code", "price drop", "black friday", "cyber monday", "best deals")
     return any(h in path for h in url_hits) or any(h in t for h in title_hits)
+NARRATIVE_MODES = [
+    "اعتمد أسلوب التحقيق الصحفي المتعمق: ابدأ بفقرة افتتاحية خاطفة من سطرين، ثم وزّع التفاصيل بين فقرات تحليلية طويلة (4 إلى 6 أسطر) وفقرات قصيرة حاسمة من سطر واحد، واستخدم 4 إلى 5 عناوين فرعية خبرية.",
+    "اعتمد أسلوب الشرح المنظم والعملي: ابدأ بمقدمة مباشرة توضح جوهر الموضوع، ثم قسّم الشرح إلى 3 عناوين فرعية رئيسية مع إدراج قائمة نقطية (<ul><li>...</li></ul>) تضم أبرز النقاط أو الخطوات بوضوح، واختم بتحليل موجز.",
+    "اعتمد أسلوب السرد المتدرج المشوق: ابدأ بسؤال أو مشهد يجذب الانتباه في فقرة قصيرة، ثم انتقل لتفصيل الخلفية والأرقام في فقرة موسعة، ثم النتائج وردود الفعل في فقرات متفاوتة الطول وعناوين فرعية مبتكرة."
+]
+
 def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
     client = genai.Client(api_key=GEMINI_API_KEY)
+    chosen_structure = random.choice(NARRATIVE_MODES)
+
     riddle_instructions = ""
     if is_riddle:
         riddle_instructions = (
-            "تعليمات خاصة بقسم (اختبارات وألغاز):\n"
-            "- قدّم اللغز أو الاختبار بأسلوب مشوق ومقسم بوضوح دون كشف الإجابة في الفقرات العادية.\n"
+            "تعليمات إلزامية خاصة بقسم (اختبارات وألغاز):\n"
+            "- قدّم اللغز أو التحدي بأسلوب مشوق ومقسم بوضوح دون كشف الإجابة في الفقرات العادية.\n"
             "- في نهاية المقال تماماً، ضع الحل والتفسير الكامل داخل وسم HTML تفاعلي حصراً بهذا الشكل:\n"
             "<details class=\"tb-riddle-reveal\"><summary>اضغط هنا لكشف الحل والتفسير</summary><p>اشرح الحل هنا بوضوح...</p></details>\n"
         )
 
     prompt = (
-        f"أنت صحفي وكاتب عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب بشري طبيعي 100%.\n"
+        f"أنت محرر صحفي عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب بشري طبيعي 100%.\n"
         f"القسم الحالي: {category_name}\n"
-        f"الأسلوب المطلوب: {style}\n\n"
+        f"الأسلوب التحريري: {style}\n"
+        f"بنية السرد المطلوبة لهذا المقال تحديداً: {chosen_structure}\n\n"
         "خطوة الفلترة الذكية قبل الكتابة:\n"
         "- إذا كان القسم الحالي هو (ترند الآن)، اقبل فقط الأخبار والترندات الرائجة على السوشيال ميديا والأحداث العامة؛ وتخطَّ فوراً أي وصفات طبخ أو نصائح أسرية بـ {\"skip\": true}.\n"
         "- إذا كان القسم الحالي هو (اختبارات وألغاز)، اقبل فقط الألغاز، الخدع البصرية، اختبارات الذكاء والملاحظة، أو الأسئلة التفاعلية؛ وتخطَّ فوراً أي أخبار فنية أو علمية عادية بـ {\"skip\": true}.\n"
         "- إذا كان الخبر يدور حول حياة شخصية أو أخبار فنية لفنان أجنبي ثانوي/مغمور لا يعرفه الجمهور العربي العادي، أرجع فوراً: {\"skip\": true} ولا تكتب المقال.\n"
         "- اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة/ألغاز عامة، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول المعروفين عالمياً.\n"
         "- إذا كان النص عرضاً أو تخفيضاً أو إعلاناً أو مقالاً ترويجياً لمنتج، أرجع فوراً: {\"skip\": true}.\n\n"
-        "قواعد الأسلوب البشري وكسر نمط الذكاء الاصطناعي (إلزامية):\n"
-        "- نوّع أطوال الجمل بشكل حاد وواضح (Burstiness): اكتب جملاً قصيرة جداً من 3 إلى 6 كلمات فقط (مثل: الأمر أبسط مما تتخيل. أو النتيجة مذهلة حقاً.)، ثم أتبعها بجمل طويلة ومركبة تشرح التفاصيل بعمق (28 إلى 40 كلمة).\n"
-        "- نوّع أطوال الفقرات: ادمج فقرات قصيرة جداً من سطر واحد مع فقرات سردية من 4 إلى 5 أسطر، وتجنب التماثل الرتيب في بناء الجمل.\n"
+        "قواعد الدقة والأسلوب البشري وكسر بصمة الذكاء الاصطناعي:\n"
+        "- التزم التزاماً صارماً بجميع الأسماء والأرقام والتواريخ والتصريحات الواردة في النص الأصلي؛ يُمنع اختلاق أي رقم أو تاريخ غير موجود في المصدر.\n"
+        "- التفاوت الحاد في طول الجمل (Burstiness): ادمج جملاً قصيرة جداً من 3 إلى 6 كلمات لتأكيد المعنى، مع جمل سردية طويلة ومركبة تتجاوز 40 كلمة تشرح الأسباب والتفاصيل في كل فقرة موسعة.\n"
+        "- التفاوت الحاد في طول الفقرات: اكتب 6 إلى 9 فقرات متفاوتة الطول بوضوح (فقرة من سطر واحد، تليها فقرة تحليلية من 5 أسطر، ثم فقرة من 3 أسطر)؛ يُمنع كتابة 4 فقرات متساوية الطول.\n"
+        "- اجعل العناوين الفرعية (<h2>) خبرية ومباشرة وجذابة، وتجنب العناوين الاستفهامية التقليدية.\n"
         "- يُمنع منعاً باتاً استخدام العبارات المستهلكة للذكاء الاصطناعي مثل: (في عالمنا المتسارع، في الختام، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه).\n"
-        "- اكتب بصيغة المتكلم أو المخاطب (أنت/نحن) وكأنك تتحدث مع صديق ذكي، واطرح أسئلة طبيعية وسط السرد دون اختلاق وقائع.\n"
-        "- يُمنع التهويل في العنوان والنص (صدمة، صادم، لن تصدق، حصري، مفاجأة مدوية) وعلامات التعجب.\n"
-        "- اكتب الأرقام بالأرقام (مثل 42 و1080) لا بالحروف، والتزم بحقائق الخبر الأصلي فقط.\n"
-        "- يُمنع كتابة أي كلمات أو أسماء بالحروف الإنجليزية أو اللاتينية داخل نص المقال أو العنوان.\n\n"
+        "- يُمنع التهويل في العنوان والنص (صدمة، صادم، لن تصدق، حصري، مفاجأة مدوية) وعلامات التعجب، وعرّب جميع الأسماء الأجنبية بالحروف العربية السليمة دون أي حروف لاتينية.\n\n"
         "قواعد الطول والبنية لـ Rank Math SEO:\n"
-        "- اكتب مقالاً شاملاً ومفصلاً يتراوح بين 620 إلى 850 كلمة (أو حسب كامل تفاصيل الخبر الأصلي بحيث لا يقل أبداً عن 600 كلمة دون حشو أو تكرار ممل).\n"
-        "- نظّم المقال في مقدمة جذابة، يليها 4 إلى 5 عناوين فرعية (<h2>) طبيعية وسلسة (بدون وضع الكلمة المفتاحية بين قوسين في نهاية العنوان الفرعي).\n"
+        "- يجب ألا يقل طول المقال عن 620 كلمة (اكتب بين 620 و 850 كلمة من الشرح الوافي والتفاصيل المستمدة من الخبر الأصلي دون حشو).\n"
         f"{riddle_instructions}\n"
         "بيانات السيو والصور (JSON فقط):\n"
         "- focus_keyword: كلمة مفتاحية عربية دقيقة من كلمتين إلى 3 كلمات.\n"
-        "- new_title: عنوان عربي جذاب يتضمن focus_keyword حرفياً في بدايته (50 إلى 62 حرفاً).\n"
-        "- html_content: محتوى المقال بوسوم <h2> و <p> (و <ul><li> أو <details><summary> عند الحاجة)، تتكرر فيه focus_keyword بشكل طبيعي 4 إلى 5 مرات منها الفقرة الأولى وأحد العناوين الفرعية دون أقواس.\n"
-        "- meta_description: وصف ميتا عربي طبيعي يتضمن focus_keyword حرفياً ويتراوح طوله بدقة بين 140 و 155 حرفاً.\n"
+        "- new_title: عنوان عربي جذاب يتضمن focus_keyword حرفياً في بدايته وطوله بين 45 و 60 حرفاً بالضبط.\n"
+        "- html_content: محتوى المقال بوسوم <h2> و <p> (و <ul><li> أو <details><summary> عند الحاجة)، تتكرر فيه focus_keyword بشكل طبيعي 4 إلى 6 مرات منها أول 50 كلمة من المقال وأحد العناوين الفرعية <h2> دون أقواس.\n"
+        "- meta_description: وصف ميتا عربي طبيعي يتضمن focus_keyword حرفياً ويتراوح طوله بدقة بين 135 و 155 حرفاً.\n"
         "- tags: قائمة من 4 وسوم عربية دقيقة.\n"
         "- poll_question: سؤال استطلاع رأي قصير ومثير للنقاش مرتبط بموضوع هذا المقال تحديداً (لا يتجاوز 12 كلمة).\n"
         "- poll_options: قائمة من 3 خيارات إجابة قصيرة ومختلفة للسؤال (لا يتجاوز كل خيار 4 كلمات).\n"
         "- image_alt: وصف عربي دقيق ومختصر للصورة (6 إلى 12 كلمة) يتضمن focus_keyword بشكل طبيعي (يختلف عن العنوان).\n"
-        "- image_query: كلمتان أو 3 كلمات بالإنجليزية تصف أشياء أو أماكن مرتبطة بالموضوع دون وجوه.\n"
+        "- image_query_primary: 3 إلى 5 كلمات بالإنجليزية تصف المشهد أو الموضوع الرئيسي للمقال بدقة للبحث عن صورة مطابقة (دون وجوه).\n"
+        "- image_query_fallback: كلمتان أو 3 كلمات بالإنجليزية أوسع نطاقاً مرتبطة بفكرة المقال كخيار بديل للبحث.\n"
         "- about_person: true إذا كان المقال يتحدث عن شخص حقيقي محدد بالاسم، وإلا false.\n\n"
         "أرجع النتيجة بصيغة JSON فقط:\n"
         "{\n"
@@ -411,7 +446,8 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         "    \"poll_question\": \"سؤال استطلاع الرأي الخاص بالمقال؟\",\n"
         "    \"poll_options\": [\"الخيار الأول\", \"الخيار الثاني\", \"الخيار الثالث\"],\n"
         "    \"image_alt\": \"وصف بصري عربي للصورة متوافق مع السيو\",\n"
-        "    \"image_query\": \"english search keywords\"\n"
+        "    \"image_query_primary\": \"detailed english search keywords\",\n"
+        "    \"image_query_fallback\": \"broader english keywords\"\n"
         "}\n\n"
         f"الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:6000]}"
     )
@@ -420,12 +456,11 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            temperature=0.65,
+            temperature=0.68,
             top_p=0.92
         )
     )
     return json.loads(response.text)
-
 def has_foreign_letters(ai_data):
     parts = [ai_data.get(k, "") for k in ("new_title", "html_content", "focus_keyword", "meta_description")]
     parts += ai_data.get("tags", [])
@@ -464,6 +499,29 @@ def proofread_with_gemini(ai_data):
         print(f"تعذر التدقيق اللغوي، سيُنشر النص الأصلي: {type(e).__name__}")
         return ai_data
 
+def verify_facts_against_source(source_text, ai_html):
+    src_nums = set(re.findall(r"\b\d{2,}\b", source_text or ""))
+    gen_plain = re.sub(r"<[^>]+>", " ", ai_html or "")
+    gen_nums = set(re.findall(r"\b\d{2,}\b", gen_plain))
+    hallucinated = [n for n in gen_nums if n not in src_nums and n not in ("2025", "2026")]
+    if len(hallucinated) >= 3:
+        print(f"تحذير تدقيق الحقائق: ظهور أرقام غير موجودة في المصدر ({', '.join(hallucinated[:5])})")
+        return False
+    return True
+
+def validate_structure_and_style(ai_html):
+    soup = BeautifulSoup(ai_html or "", "html.parser")
+    paragraphs = [p.get_text().strip() for p in soup.find_all("p") if len(p.get_text().strip()) > 15]
+    if len(paragraphs) < 5:
+        print(f"فحص البنية: عدد الفقرات قليل ({len(paragraphs)} فقرات).")
+        return False
+    lengths = [len(p.split()) for p in paragraphs]
+    spread = max(lengths) - min(lengths)
+    if spread < 18:
+        print(f"فحص التنوع: أطوال الفقرات متقاربة جداً (الفرق {spread} كلمة فقط).")
+        return False
+    return True
+
 def validate_and_fix_seo(ai_data):
     kw = (ai_data.get("focus_keyword") or "").strip()
     title = (ai_data.get("new_title") or "").strip()
@@ -479,13 +537,15 @@ def validate_and_fix_seo(ai_data):
     if kw:
         if kw not in title:
             title = f"{kw}: {title}"
-            ai_data["new_title"] = title[:68].strip()
+        if len(title) > 62:
+            title = title[:60].rsplit(" ", 1)[0]
+        ai_data["new_title"] = title.strip()
 
         if kw not in meta:
             meta = f"{kw} - {meta}"
-        if len(meta) > 158:
-            meta = meta[:155].rsplit(" ", 1)[0] + "."
-        ai_data["meta_description"] = meta
+        if len(meta) > 156:
+            meta = meta[:154].rsplit(" ", 1)[0] + "."
+        ai_data["meta_description"] = meta.strip()
 
         soup = BeautifulSoup(html, "html.parser")
         first_p = soup.find("p")
@@ -494,29 +554,65 @@ def validate_and_fix_seo(ai_data):
 
         h2_tags = soup.find_all("h2")
         if h2_tags and not any(kw in h.get_text() for h in h2_tags):
-            h2_tags[0].string = f"أبرز ما يميز {kw}"
+            h2_tags[0].string = f"أهم تفاصيل {kw}"
 
         ai_data["html_content"] = str(soup)
 
         if kw not in alt:
             ai_data["image_alt"] = f"{alt} - {kw}".strip(" -")
 
-    plain_words = re.sub(r"<[^>]+>", " ", ai_data["html_content"]).split()
+    plain_text = re.sub(r"<[^>]+>", " ", ai_data["html_content"])
+    plain_words = plain_text.split()
+    word_count = len(plain_words)
+    kw_count = plain_text.count(kw) if kw else 0
+
     score = 0
-    if kw in ai_data["new_title"]:
-        score += 25
-    if kw in ai_data["meta_description"] and 115 <= len(ai_data["meta_description"]) <= 160:
+    if kw and kw in ai_data["new_title"]:
         score += 20
-    if len(plain_words) >= 580:
+    if len(ai_data["new_title"]) <= 62:
+        score += 10
+    if kw and kw in ai_data["meta_description"] and 120 <= len(ai_data["meta_description"]) <= 160:
+        score += 15
+    if word_count >= 600:
         score += 25
-    elif len(plain_words) >= 350:
+    elif word_count >= 420:
         score += 15
-    if kw in ai_data["image_alt"]:
-        score += 15
+    if kw and kw in ai_data["image_alt"]:
+        score += 10
     if "<h2" in ai_data["html_content"]:
-        score += 15
-    print(f"تقييم الجاهزية البرمجية لـ Rank Math: {score}/100 (عدد الكلمات: {len(plain_words)})")
-    return ai_data, score >= 80
+        score += 10
+    if kw_count >= 3:
+        score += 10
+
+    print(f"بوابة Rank Math SEO: التقييم المتوقع {score}/100 | الكلمات: {word_count} | تكرار الكلمة المفتاحية: {kw_count}")
+    return ai_data, score
+def load_image_hashes():
+    if not os.path.exists(IMAGE_HASHES_FILE):
+        return []
+    try:
+        with open(IMAGE_HASHES_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+def save_image_hash(dhash_str, source_url=""):
+    if not dhash_str:
+        return
+    records = load_image_hashes()
+    now_ts = int(time.time())
+    records.append({
+        "hash": dhash_str,
+        "url": source_url.split("?")[0].strip(),
+        "ts": now_ts
+    })
+    records = records[-500:]
+    try:
+        with open(IMAGE_HASHES_FILE, "w", encoding="utf-8") as f:
+            json.dump(records, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
 def compute_dhash(image, hash_size=8):
     gray = image.convert("L").resize((hash_size + 1, hash_size), Image.Resampling.LANCZOS)
     pixels = list(gray.getdata())
@@ -537,24 +633,26 @@ def hamming_distance(hash1, hash2):
     except Exception:
         return 64
 
-def is_visual_duplicate(dhash_str, threshold=5):
-    existing_hashes = load_lines(IMAGE_HASHES_FILE)
-    for h in existing_hashes:
-        if hamming_distance(dhash_str, h) <= threshold:
+def is_visual_duplicate(dhash_str, threshold=6, min_days=14):
+    records = load_image_hashes()
+    now_ts = int(time.time())
+    min_seconds = min_days * 86400
+    for rec in records:
+        h = rec.get("hash", "") if isinstance(rec, dict) else str(rec)
+        ts = rec.get("ts", now_ts) if isinstance(rec, dict) else now_ts
+        if (now_ts - ts) <= min_seconds and hamming_distance(dhash_str, h) <= threshold:
             return True
     return False
-
-def save_image_hash(dhash_str):
-    if dhash_str:
-        with open(IMAGE_HASHES_FILE, "a", encoding="utf-8") as f:
-            f.write(dhash_str + "\n")
 
 def is_image_used(url):
     if not url:
         return True
     used = set(load_lines(USED_IMAGES_FILE))
     base_url = url.split("?")[0].strip()
-    return any(base_url == u.split("?")[0].strip() for u in used)
+    if any(base_url == u.split("?")[0].strip() for u in used):
+        return True
+    records = load_image_hashes()
+    return any(isinstance(r, dict) and base_url == r.get("url", "") for r in records)
 
 def save_used_image(url):
     if url:
@@ -572,7 +670,7 @@ def search_pixabay_image(query):
             "image_type": "photo",
             "orientation": "horizontal",
             "min_width": 800,
-            "per_page": 10,
+            "per_page": 12,
             "safesearch": "true"
         }
         url_pixabay = "https://" + "pixabay.com" + "/api/"
@@ -580,12 +678,72 @@ def search_pixabay_image(query):
         res.raise_for_status()
         hits = res.json().get("hits", [])
         for hit in hits:
+            w = hit.get("imageWidth", 0)
+            h = hit.get("imageHeight", 1)
+            if w < 800 or (w / max(h, 1)) < 1.2:
+                continue
             img_url = hit.get("largeImageURL") or hit.get("webformatURL")
             if img_url and not is_image_used(img_url):
                 return img_url
     except Exception as e:
         print(f"ملاحظة في Pixabay API: {type(e).__name__}")
     return None
+
+def search_wikimedia_image(query):
+    if not query:
+        return None
+    try:
+        api_url = "https://" + "commons.wikimedia.org" + "/w/api.php"
+        params = {
+            "action": "query",
+            "generator": "search",
+            "gsrsearch": f"filetype:bitmap {query.strip()}",
+            "gsrnamespace": 6,
+            "gsrlimit": 12,
+            "prop": "imageinfo",
+            "iiprop": "url|size",
+            "iiurlwidth": 1200,
+            "format": "json"
+        }
+        headers = {"User-Agent": "TrendaBuzzBot/1.0 (https://trendabuzz.com)"}
+        res = requests.get(api_url, params=params, headers=headers, timeout=10)
+        res.raise_for_status()
+        pages = res.json().get("query", {}).get("pages", {})
+        for _, page in pages.items():
+            info = page.get("imageinfo", [{}])[0]
+            width = info.get("width", 0)
+            height = info.get("height", 1)
+            thumb_url = info.get("thumburl") or info.get("url")
+            if thumb_url and width >= 700 and (width / max(height, 1)) >= 1.2 and not is_bad_logo_url(thumb_url) and not is_image_used(thumb_url):
+                return thumb_url
+    except Exception as e:
+        print(f"ملاحظة في Wikimedia API: {type(e).__name__}")
+    return None
+
+def find_candidate_images(ai_data, use_stock_photo):
+    q_primary = (ai_data.get("image_query_primary") or ai_data.get("image_query") or "").strip()
+    q_fallback = (ai_data.get("image_query_fallback") or "").strip()
+    queries = [q for q in (q_primary, q_fallback) if q]
+    about_person = ai_data.get("about_person", True) is True
+
+    wiki_url = None
+    pixabay_url = None
+
+    for q in queries:
+        if about_person:
+            if not wiki_url:
+                wiki_url = search_wikimedia_image(q)
+            if not wiki_url and use_stock_photo and not pixabay_url:
+                pixabay_url = search_pixabay_image(q)
+        else:
+            if use_stock_photo and not pixabay_url:
+                pixabay_url = search_pixabay_image(q)
+            if not pixabay_url and not wiki_url:
+                wiki_url = search_wikimedia_image(q)
+        if wiki_url or pixabay_url:
+            break
+
+    return pixabay_url, wiki_url
 
 def generate_brand_cover():
     width, height = 1200, 675
@@ -626,12 +784,12 @@ def download_and_process_image(url, crop_edges=False):
     res.raise_for_status()
     raw_img = Image.open(BytesIO(res.content)).convert("RGB")
 
-    if raw_img.width < 600 or raw_img.height < 315:
-        raise ValueError(f"دقة الصورة منخفضة جداً ({raw_img.width}x{raw_img.height})")
+    if raw_img.width < 650 or raw_img.height < 340:
+        raise ValueError(f"دقة الصورة منخفضة ({raw_img.width}x{raw_img.height})")
 
     dhash_val = compute_dhash(raw_img)
     if is_visual_duplicate(dhash_val):
-        raise ValueError("صورة مكررة بصرياً (dHash match)")
+        raise ValueError("صورة متشابهة بصرياً مع صورة منشورة خلال آخر 14 يوماً")
 
     if crop_edges:
         w, h = raw_img.size
@@ -641,39 +799,8 @@ def download_and_process_image(url, crop_edges=False):
 
     img = ImageOps.fit(raw_img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.4))
     img = ImageEnhance.Contrast(img).enhance(1.03)
-    save_image_hash(dhash_val)
+    save_image_hash(dhash_val, url)
     return img
-
-def search_wikimedia_image(query):
-    if not query:
-        return None
-    try:
-        api_url = "https://" + "commons.wikimedia.org" + "/w/api.php"
-        params = {
-            "action": "query",
-            "generator": "search",
-            "gsrsearch": f"filetype:bitmap {query.strip()}",
-            "gsrnamespace": 6,
-            "gsrlimit": 10,
-            "prop": "imageinfo",
-            "iiprop": "url|size",
-            "iiurlwidth": 1200,
-            "format": "json"
-        }
-        headers = {"User-Agent": "TrendaBuzzBot/1.0 (https://trendabuzz.com)"}
-        res = requests.get(api_url, params=params, headers=headers, timeout=10)
-        res.raise_for_status()
-        pages = res.json().get("query", {}).get("pages", {})
-        for _, page in pages.items():
-            info = page.get("imageinfo", [{}])[0]
-            width = info.get("width", 0)
-            height = info.get("height", 0)
-            thumb_url = info.get("thumburl") or info.get("url")
-            if thumb_url and width >= 600 and width > height and not is_bad_logo_url(thumb_url) and not is_image_used(thumb_url):
-                return thumb_url
-    except Exception as e:
-        print(f"ملاحظة في Wikimedia API: {type(e).__name__}")
-    return None
 
 def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=None):
     try:
@@ -681,7 +808,7 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=Non
 
         if wiki_url:
             try:
-                print("جاري استخدام صورة نظيفة من Wikimedia Commons...")
+                print("جاري معالجة صورة نظيفة من Wikimedia Commons...")
                 img = download_and_process_image(wiki_url, crop_edges=False)
                 save_used_image(wiki_url)
             except Exception as e:
@@ -689,6 +816,7 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=Non
 
         if img is None and pixabay_url:
             try:
+                print("جاري معالجة صورة نظيفة من Pixabay...")
                 img = download_and_process_image(pixabay_url, crop_edges=False)
                 save_used_image(pixabay_url)
             except Exception as e:
@@ -696,7 +824,7 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=Non
 
         if img is None and orig_image_url and not is_bad_logo_url(orig_image_url) and not is_image_used(orig_image_url):
             try:
-                print("استخدام الصورة الاحتياطية من المصدر مع التعديل النظيف...")
+                print("استخدام الصورة الاحتياطية من المصدر بعد التحقق من جودتها...")
                 img = download_and_process_image(orig_image_url, crop_edges=True)
                 save_used_image(orig_image_url)
             except Exception as e:
@@ -771,10 +899,11 @@ def get_or_create_tags(tag_names):
             print(f"ملاحظة عند إنشاء الوسم ({clean_name}): {e}")
     return tag_ids
 
-def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
-    if check_duplicate_post_in_wp(ai_data["new_title"]):
-        print("تم اكتشاف مقال منشور مسبقاً بنفس العنوان في ووردبريس، تخطي النشر المكرر.")
-        return "DUPLICATE_IN_WP"
+def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url=""):
+    existing_link = check_duplicate_post_in_wp(ai_data["new_title"])
+    if existing_link:
+        print(f"تم اكتشاف المقال منشوراً مسبقاً في ووردبريس، تخطي النشر المكرر: {existing_link}")
+        return existing_link
 
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
     content_html = ai_data["html_content"]
@@ -786,7 +915,8 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
         cat_link_html = f' | قسم: <a href="{cat_slug_url}">{cat_obj["name"]}</a>'
 
     if source_name:
-        content_html += f'\n<p class="article-source"><small>المصدر: {source_name}{cat_link_html}</small></p>'
+        source_display = f'<a href="{final_url}" target="_blank" rel="nofollow noopener">{source_name}</a>' if final_url else source_name
+        content_html += f'\n<p class="article-source"><small>المصدر: {source_display}{cat_link_html}</small></p>'
 
     poll_payload = ""
     if ai_data.get("poll_question") and isinstance(ai_data.get("poll_options"), list) and len(ai_data["poll_options"]) >= 2:
@@ -824,12 +954,57 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
         res.raise_for_status()
         return res.json().get("link")
     except requests.exceptions.Timeout:
-        print("حدث Timeout أثناء النشر، جاري التحقق مما إذا تم نشر المقال...")
-        time.sleep(3)
-        if check_duplicate_post_in_wp(ai_data["new_title"]):
-            return "PUBLISHED_AFTER_TIMEOUT"
+        print("حدث Timeout أثناء النشر، جاري التحقق مما إذا كان المقال قد وصل بالفعل إلى ووردبريس...")
+        time.sleep(4)
+        confirmed_link = check_duplicate_post_in_wp(ai_data["new_title"])
+        if confirmed_link:
+            print(f"تم التأكد من وصول المقال ونشره بنجاح: {confirmed_link}")
+            return confirmed_link
         raise
+
+def resume_pending_article():
+    state = load_pipeline_state()
+    stage = state.get("stage", "")
+    ai_data = state.get("ai_data")
+    updated_ts = state.get("updated_at_ts", 0)
+    if stage not in ("validated", "image_ready", "publishing") or not isinstance(ai_data, dict):
+        return False
+    if (int(time.time()) - updated_ts) > 21600:
+        return False
+
+    print(f"استئناف مقال معلّق من مرحلة ({stage}): {ai_data.get('new_title', '')}")
+    try:
+        cat_id = state.get("category_id", 1)
+        source_url = state.get("url", "")
+        final_url = state.get("final_url", source_url)
+        source_name = state.get("source_name", "مصادر إعلامية")
+        orig_image_url = state.get("orig_image_url")
+        use_stock = state.get("use_stock_photo", True)
+        media_id = state.get("media_id")
+
+        if not media_id:
+            pixabay_url, wiki_url = find_candidate_images(ai_data, use_stock)
+            img_alt = ai_data.get("image_alt") or ai_data["new_title"]
+            media_id = prepare_and_upload_image(pixabay_url, orig_image_url, img_alt, wiki_url=wiki_url)
+            if media_id == "AUTH_ERROR":
+                return True
+            update_pipeline_state("image_ready", media_id=media_id)
+
+        update_pipeline_state("publishing")
+        tag_ids = get_or_create_tags(ai_data.get("tags", []))
+        post_link = publish_to_wordpress(ai_data, cat_id, media_id, tag_ids, source_name, final_url)
+        if source_url:
+            save_posted_url(source_url)
+        clear_pipeline_state(completed_link=post_link)
+        print(f"تم استكمال ونشر المقال المعلّق بنجاح! الرابط: {post_link}")
+        return True
+    except Exception as e:
+        print(f"تعذر استكمال المقال المعلّق: {e}")
+        return False
 def main():
+    if resume_pending_article():
+        return
+
     posted_urls = set(load_lines(POSTED_FILE))
     target_cat = os.environ.get("TARGET_CAT", "").strip()
 
@@ -859,7 +1034,7 @@ def main():
         print(f"جاري فحص قسم: {category['name']} (ID: {category['id']})")
         if category["id"] == 11:
             try:
-                update_pipeline_state("riddle_generation", category=category["name"])
+                update_pipeline_state("found", category_id=11, category=category["name"])
                 print("جاري ابتكار لغز أو اختبار تفاعلي جديد عبر الذكاء الاصطناعي...")
                 recent_titles = []
                 try:
@@ -876,34 +1051,37 @@ def main():
                 avoid_txt = f" تجنب تكرار هذه المواضيع السابقة: {', '.join(recent_titles)}." if recent_titles else ""
                 ai_data = rewrite_with_gemini(
                     f"ابتكر لغزاً ذكياً أو اختبار قوة ملاحظة ومنطق جديداً وممتعاً للقراء.{avoid_txt}",
-                    "اكتب لغزاً منطقياً أو اختبار ذكاء وتفكير إبداعي من 3 مراحل أو أسئلة مشوقة للقارئ العربي مع التحدي ثم وضع الحل في النهاية.",
+                    "اكتب لغزاً منطقياً أو اختبار ذكاء وتفكير إبداعي من 3 مراحل أو أسئلة مشوقة للقارئ العربي مع التحدي ثم إخفاء الحل في النهاية.",
                     category["style"],
                     category["name"],
                     is_riddle=True
                 )
+                update_pipeline_state("rewritten", title=ai_data.get("new_title", ""))
                 ai_data = proofread_with_gemini(ai_data)
                 ai_data, _ = validate_and_fix_seo(ai_data)
+                update_pipeline_state("validated", ai_data=ai_data, source_name="فريق تحرير ترندا Buzz", use_stock_photo=True)
 
-                update_pipeline_state("image_processing", title=ai_data["new_title"], category=category["name"])
                 fallback_queries = ["maze labyrinth", "clock gears time", "magnifying glass mystery", "rubik cube", "chess strategy", "light bulb idea"]
-                pixabay_url = search_pixabay_image(ai_data.get("image_query") or random.choice(fallback_queries))
+                pixabay_url = search_pixabay_image(ai_data.get("image_query_primary") or random.choice(fallback_queries))
                 wiki_url = None if pixabay_url else search_wikimedia_image(random.choice(fallback_queries))
                 img_alt = ai_data.get("image_alt") or ai_data["new_title"]
                 media_id = prepare_and_upload_image(pixabay_url, None, img_alt, wiki_url=wiki_url)
                 if media_id == "AUTH_ERROR":
                     return
+                update_pipeline_state("image_ready", media_id=media_id)
 
-                update_pipeline_state("publishing", title=ai_data["new_title"], category=category["name"])
+                update_pipeline_state("publishing")
                 tag_ids = get_or_create_tags(ai_data.get("tags", []))
-                post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, "فريق تحرير ترندا Buzz")
+                post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, "فريق تحرير ترندا Buzz", WP_URL)
                 if not target_cat:
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
-                update_pipeline_state("completed", title=ai_data["new_title"], category=category["name"], extra={"link": post_link})
+                clear_pipeline_state(completed_link=post_link)
                 print(f"تم نشر اللغز/الاختبار بنجاح! الرابط: {post_link}")
                 return
             except Exception as e:
                 print(f"تعذر توليد اللغز: {e}")
                 continue
+
         for feed_url in category["feeds"]:
             feed = parse_rss_safely(feed_url)
             for entry in feed.entries[:6]:
@@ -917,22 +1095,22 @@ def main():
 
                 print(f"فحص مقال مرشح: {entry_title}")
                 try:
-                    update_pipeline_state("extracting", url=link, title=entry_title, category=category["name"])
+                    update_pipeline_state("found", url=link, title=entry_title, category_id=category["id"], category=category["name"])
                     raw_text, final_url, orig_image_url = fetch_article_data(link, entry.get("summary", ""))
-                    print(f"عينة النص المستخرج ({len(raw_text.strip())} حرف): {raw_text.strip()[:220]}...")
-                    if len(raw_text.strip()) < 400:
+                    print(f"عينة النص المستخرج ({len(raw_text.strip())} حرف): {raw_text.strip()[:200]}...")
+                    if len(raw_text.strip()) < 450:
                         print("تم تخطي الخبر لقِصر المادة المستخرجة.")
                         save_posted_url(link)
                         continue
+                    update_pipeline_state("extracted", final_url=final_url, orig_image_url=orig_image_url)
 
-                    update_pipeline_state("pre_filtering", url=link, title=entry_title, category=category["name"])
                     relevant, reason = is_topic_relevant(category["id"], entry_title, raw_text)
                     if not relevant:
-                        print(f"تم تخطي المقال مسبقاً قبل Gemini: {reason}")
+                        print(f"تم تخطي المقال في مرحلة الفلترة المسبقة: {reason}")
                         save_posted_url(link)
                         continue
+                    update_pipeline_state("filtered")
 
-                    update_pipeline_state("rewriting", url=link, title=entry_title, category=category["name"])
                     time.sleep(1)
                     ai_data = rewrite_with_gemini(entry_title, raw_text, category["style"], category["name"], is_riddle=False)
 
@@ -950,51 +1128,47 @@ def main():
                         print("تم تخطي المقال لعدم ملاءمته للجمهور العربي.")
                         save_posted_url(link)
                         continue
+                    update_pipeline_state("rewritten", title=ai_data.get("new_title", ""))
 
-                    print("جاري التدقيق اللغوي وفحص معايير Rank Math...")
+                    print("جاري التدقيق اللغوي وفحص الحقائق وتنوع البنية ومعايير Rank Math...")
                     ai_data = proofread_with_gemini(ai_data)
-                    ai_data, seo_ok = validate_and_fix_seo(ai_data)
-                    if not seo_ok:
-                        print("تحذير: درجة Rank Math البرمجية أقل من 80، لكن سيتم المتابعة بعد التحسين التلقائي.")
+                    verify_facts_against_source(raw_text, ai_data.get("html_content", ""))
+                    if not validate_structure_and_style(ai_data.get("html_content", "")):
+                        print("تنبيه: البنية أقل تنوعاً من المطلوب، سيستمر النشر مع التحسين التلقائي.")
+                    ai_data, seo_score = validate_and_fix_seo(ai_data)
 
-                    update_pipeline_state("image_processing", url=link, title=ai_data["new_title"], category=category["name"])
-                    pixabay_url = None
-                    wiki_url = None
-                    query_str = ai_data.get("image_query")
+                    source_name = extract_source_name(entry, final_url)
+                    update_pipeline_state(
+                        "validated",
+                        ai_data=ai_data,
+                        source_name=source_name,
+                        final_url=final_url,
+                        use_stock_photo=category.get("use_stock_photo", True)
+                    )
 
-                    if ai_data.get("about_person", True) is True:
-                        wiki_url = search_wikimedia_image(query_str)
-                        if not wiki_url and category.get("use_stock_photo"):
-                            pixabay_url = search_pixabay_image(query_str)
-                    else:
-                        if category.get("use_stock_photo"):
-                            pixabay_url = search_pixabay_image(query_str)
-                        if not pixabay_url:
-                            wiki_url = search_wikimedia_image(query_str)
-
+                    pixabay_url, wiki_url = find_candidate_images(ai_data, category.get("use_stock_photo", True))
                     print("جاري تجهيز الصورة النظيفة بمقاس 1200x675...")
                     img_alt = ai_data.get("image_alt") or ai_data["new_title"]
                     media_id = prepare_and_upload_image(pixabay_url, orig_image_url, img_alt, wiki_url=wiki_url)
                     if media_id == "AUTH_ERROR":
                         return
+                    update_pipeline_state("image_ready", media_id=media_id)
 
-                    update_pipeline_state("publishing", url=link, title=ai_data["new_title"], category=category["name"])
+                    update_pipeline_state("publishing")
                     print("جاري إنشاء وربط الوسوم (Tags)...")
                     tag_ids = get_or_create_tags(ai_data.get("tags", []))
-                    source_name = extract_source_name(entry, final_url)
 
                     print("جاري نشر المقال مباشرة مع بيانات Rank Math والمصدر...")
-                    post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, source_name)
+                    post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, source_name, final_url)
                     save_posted_url(link)
                     print(f"رابط المصدر للمراجعة: {final_url}")
                     if not target_cat:
                         save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
-                    update_pipeline_state("completed", url=link, title=ai_data["new_title"], category=category["name"], extra={"link": post_link})
+                    clear_pipeline_state(completed_link=post_link)
                     print(f"تم النشر بنجاح! الرابط: {post_link}")
                     return
                 except Exception as e:
                     print(f"حدث خطأ أثناء معالجة المقال ({link}): {e}")
-                    update_pipeline_state("error", url=link, title=entry_title, category=category["name"], extra={"error": str(e)})
                     if "401" in str(e):
                         return
                     time.sleep(1)
