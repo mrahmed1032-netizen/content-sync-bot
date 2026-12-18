@@ -578,16 +578,21 @@ def validate_and_fix_seo(ai_data):
             meta = meta[:154].rsplit(" ", 1)[0] + "."
         ai_data["meta_description"] = meta.strip()
 
-        soup = BeautifulSoup(html, "html.parser")
+                soup = BeautifulSoup(html, "html.parser")
         p_tags = [p for p in soup.find_all("p") if not p.find_parent("details")]
         if p_tags and kw not in p_tags[0].get_text():
             p_tags[0].string = f"حول {kw}، {p_tags[0].get_text().strip()}"
 
         h2_tags = soup.find_all("h2")
         if h2_tags and not any(kw in h.get_text() for h in h2_tags):
-            h2_tags[0].string = f"{kw}: خطوات وتفاصيل مهمة"
+            h2_tags[0].string = f"{kw}: تفاصيل وتطورات مهمة"
+
+        if len(p_tags) >= 4 and str(soup).count(kw) < 4:
+            mid_idx = len(p_tags) // 2
+            p_tags[mid_idx].string = f"وفي سياق متصل بملف {kw}، {p_tags[mid_idx].get_text().strip()}"
 
         ai_data["html_content"] = str(soup)
+
 
         if kw not in alt:
             ai_data["image_alt"] = f"{alt} - {kw}".strip(" -")
