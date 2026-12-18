@@ -387,6 +387,37 @@ NARRATIVE_MODES = [
     "اعتمد أسلوب الشرح المنظم والعملي: ابدأ بمقدمة مباشرة توضح جوهر الموضوع، ثم قسّم الشرح إلى 3 عناوين فرعية رئيسية مع إدراج قائمة نقطية (<ul><li>...</li></ul>) تضم أبرز النقاط أو الخطوات بوضوح، واختم بتحليل موجز.",
     "اعتمد أسلوب السرد المتدرج المشوق: ابدأ بسؤال أو مشهد يجذب الانتباه في فقرة قصيرة، ثم انتقل لتفصيل الخلفية والأرقام في فقرة موسعة، ثم النتائج وردود الفعل في فقرات متفاوتة الطول وعناوين فرعية مبتكرة."
 ]
+GEMINI_MODELS_CHAIN = [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash-lite"
+]
+
+def generate_json_with_fallback(prompt, temperature=0.65, top_p=0.92):
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    last_err = None
+    for model_name in GEMINI_MODELS_CHAIN:
+        try:
+            cfg = types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=temperature,
+                top_p=top_p
+            )
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=cfg
+            )
+            return response.text
+        except Exception as e:
+            last_err = e
+            err_str = str(e)
+            if "503" in err_str or "UNAVAILABLE" in err_str or "429" in err_str or "NOT_FOUND" in err_str:
+                print(f"النموذج ({model_name}) غير متاح حالياً، الانتقال للنموذج البديل...")
+                time.sleep(1)
+                continue
+            raise
+    raise last_err
 
 def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
     client = genai.Client(api_key=GEMINI_API_KEY)
@@ -451,16 +482,9 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         "}\n\n"
         f"الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:6000]}"
     )
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.68,
-            top_p=0.92
-        )
-    )
-    return json.loads(response.text)
+    raw_json = generate_json_with_fallback(prompt, temperature=0.68, top_p=0.92)
+    return json.loads(raw_json)
+    
 def has_foreign_letters(ai_data):
     parts = [ai_data.get(k, "") for k in ("new_title", "html_content", "focus_keyword", "meta_description")]
     parts += ai_data.get("tags", [])
