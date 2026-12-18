@@ -467,7 +467,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         "- poll_question: سؤال استطلاع رأي قصير ومثير للنقاش مرتبط بموضوع هذا المقال تحديداً (لا يتجاوز 12 كلمة).\n"
         "- poll_options: قائمة من 3 خيارات إجابة قصيرة ومختلفة للسؤال (لا يتجاوز كل خيار 4 كلمات).\n"
         "- image_alt: وصف عربي دقيق ومختصر للصورة (6 إلى 12 كلمة) يتضمن focus_keyword بشكل طبيعي.\n"
-        "- image_query_primary: 2 إلى 4 كلمات بالإنجليزية تصف المشهد البصري العام للخبر للبحث في مكتبات الصور المجانية وتجنب أسماء الأندية أو العلامات التجارية.\n"
+        "- image_query_primary: 2 إلى 4 كلمات بالإنجليزية تصف المشهد البصري العام للخبر للبحث في مكتبات الصور المجانية؛ وإذا كان الخبر عن كرة القدم استخدم كلمة (soccer) حصراً بدلاً من (football) لتجنب صور كرة القدم الأمريكية، وتجنب أسماء الأندية أو العلامات التجارية.\n"
         "- image_query_fallback: كلمتان أو 3 كلمات بالإنجليزية أوسع نطاقاً مرتبطة بفكرة المقال كخيار بديل.\n"
         "- about_person: true إذا كان المقال يتحدث عن شخص حقيقي محدد بالاسم، وإلا false.\n\n"
         "أرجع النتيجة بصيغة JSON فقط:\n"
@@ -702,10 +702,16 @@ def save_used_image(url, image_id=""):
         with open(USED_IMAGES_FILE, "a", encoding="utf-8") as f:
             f.write(url.split("?")[0].strip() + "\n")
 
-def search_pixabay_image(query):
+def search_pixabay_image(query, is_sports=False):
     if not PIXABAY_API_KEY or not query:
         return None, ""
     clean_query = query.strip().lower()
+    if is_sports or "football" in clean_query:
+        clean_query = re.sub(r"\bfootball\b", "soccer", clean_query)
+        if "soccer" not in clean_query:
+            clean_query = f"soccer {clean_query}"
+
+    banned_tags = ("american football", "nfl", "helmet", "rugby", "touchdown", "quarterback")
     url_pixabay = "https://" + "pixabay.com" + "/api/"
     for page_num in (random.randint(1, 3), 1):
         try:
@@ -727,6 +733,9 @@ def search_pixabay_image(query):
                 w = hit.get("imageWidth", 0)
                 h = hit.get("imageHeight", 1)
                 if w < 800 or (w / max(h, 1)) < 1.2:
+                    continue
+                hit_tags = str(hit.get("tags", "")).lower()
+                if any(bt in hit_tags for bt in banned_tags):
                     continue
                 pix_id = str(hit.get("id", "")).strip()
                 img_url = hit.get("largeImageURL") or hit.get("webformatURL")
@@ -768,7 +777,7 @@ def search_wikimedia_image(query):
         print(f"ملاحظة في Wikimedia API: {type(e).__name__}")
     return None
 
-def find_candidate_images(ai_data, use_stock_photo):
+def find_candidate_images(ai_data, use_stock_photo, is_sports=False):
     q_primary = (ai_data.get("image_query_primary") or ai_data.get("image_query") or "").strip()
     q_fallback = (ai_data.get("image_query_fallback") or "").strip()
     queries = [q for q in (q_primary, q_fallback) if q]
@@ -783,10 +792,10 @@ def find_candidate_images(ai_data, use_stock_photo):
             if not wiki_url:
                 wiki_url = search_wikimedia_image(q)
             if not wiki_url and use_stock_photo and not pixabay_url:
-                pixabay_url, pixabay_id = search_pixabay_image(q)
+                pixabay_url, pixabay_id = search_pixabay_image(q, is_sports=is_sports)
         else:
             if use_stock_photo and not pixabay_url:
-                pixabay_url, pixabay_id = search_pixabay_image(q)
+                pixabay_url, pixabay_id = search_pixabay_image(q, is_sports=is_sports)
             if not pixabay_url and not wiki_url:
                 wiki_url = search_wikimedia_image(q)
         if wiki_url or pixabay_url:
@@ -1593,7 +1602,7 @@ def main():
                         use_stock_photo=category.get("use_stock_photo", True)
                     )
 
-                    pixabay_url, pixabay_id, wiki_url = find_candidate_images(ai_data, category.get("use_stock_photo", True))
+                    pixabay_url, pixabay_id, wiki_url = find_candidate_images(ai_data, category.get("use_stock_photo", True), is_sports=(category["id"] == 130))
                     print("جاري تجهيز الصورة النظيفة بمقاس 1200x675...")
                     img_alt = ai_data.get("image_alt") or ai_data["new_title"]
                     media_id = prepare_and_upload_image(pixabay_url, orig_image_url, img_alt, wiki_url=wiki_url, pixabay_id=pixabay_id)
