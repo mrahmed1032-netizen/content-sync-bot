@@ -2,6 +2,7 @@ import os
 import sys
 import json
 import time
+import random
 import re
 import unicodedata
 import urllib.parse
@@ -664,8 +665,9 @@ def main():
                     category["name"]
                 )
                 ai_data = proofread_with_gemini(ai_data)
-                pixabay_url = search_pixabay_image(ai_data.get("image_query") or "brain puzzle thinking")
-                wiki_url = None if pixabay_url else search_wikimedia_image("puzzle chess brain")
+                fallback_queries = ["maze labyrinth", "clock gears time", "magnifying glass mystery", "rubik cube", "chess strategy", "light bulb idea"]
+                pixabay_url = search_pixabay_image(ai_data.get("image_query") or random.choice(fallback_queries))
+                wiki_url = None if pixabay_url else search_wikimedia_image(random.choice(fallback_queries))
                 img_alt = ai_data.get("image_alt") or ai_data["new_title"]
                 media_id = prepare_and_upload_image(pixabay_url, None, img_alt, wiki_url=wiki_url)
                 if media_id == "AUTH_ERROR":
