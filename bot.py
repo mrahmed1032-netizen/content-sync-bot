@@ -578,7 +578,7 @@ def validate_and_fix_seo(ai_data):
             meta = meta[:154].rsplit(" ", 1)[0] + "."
         ai_data["meta_description"] = meta.strip()
 
-                soup = BeautifulSoup(html, "html.parser")
+        soup = BeautifulSoup(html, "html.parser")
         p_tags = [p for p in soup.find_all("p") if not p.find_parent("details")]
         if p_tags and kw not in p_tags[0].get_text():
             p_tags[0].string = f"حول {kw}، {p_tags[0].get_text().strip()}"
@@ -592,7 +592,6 @@ def validate_and_fix_seo(ai_data):
             p_tags[mid_idx].string = f"وفي سياق متصل بملف {kw}، {p_tags[mid_idx].get_text().strip()}"
 
         ai_data["html_content"] = str(soup)
-
 
         if kw not in alt:
             ai_data["image_alt"] = f"{alt} - {kw}".strip(" -")
@@ -622,6 +621,7 @@ def validate_and_fix_seo(ai_data):
 
     print(f"بوابة Rank Math SEO: التقييم المتوقع {score}/100 | الكلمات: {word_count} | تكرار الكلمة المفتاحية: {kw_count}")
     return ai_data, score
+
 def load_image_hashes():
     if not os.path.exists(IMAGE_HASHES_FILE):
         return []
