@@ -613,67 +613,6 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
     res.raise_for_status()
     return res.json().get("link")
 
-
-def maybe_update_daily_poll(ai_data, category_id, category_name):
-    now = time.time()
-    poll_states = {}
-    if os.path.exists(POLL_STATE_FILE):
-        try:
-            with open(POLL_STATE_FILE, "r", encoding="utf-8") as f:
-                raw = f.read().strip()
-                if raw.startswith("{"):
-                    poll_states = json.loads(raw)
-        except Exception:
-            poll_states = {}
-
-    cat_key = str(category_id)
-    last_update = float(poll_states.get(cat_key, 0))
-
-    # تحديث الاستطلاع كل 6 ساعات (21600 ثانية) لكل قسم
-    if (now - last_update) < 21600:
-        return
-
-    try:
-        print(f"جاري توليد وتحديث استطلاع الرأي لقسم ({category_name})...")
-        client = genai.Client(api_key=GEMINI_API_KEY)
-        prompt = (
-            f"بناءً على هذا الخبر المنشور في قسم ({category_name}) بموقع ترندا Buzz، اكتب سؤال استطلاع رأي قصير ومثير للنقاش (لا يتجاوز 12 كلمة) "
-            "مع 3 خيارات إجابة قصيرة ومختلفة (لا يتجاوز كل خيار 4 كلمات) باللغة العربية الفصحى البسيطة.\n"
-            "أرجع النتيجة بصيغة JSON فقط:\n"
-            "{\"question\": \"السؤال هنا؟\", \"options\": [\"الخيار الأول\", \"الخيار الثاني\", \"الخيار الثالث\"]}\n\n"
-            f"عنوان الخبر: {ai_data.get('new_title', '')}\n"
-            f"ملخص الخبر: {ai_data.get('meta_description', '')}"
-        )
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.6
-            )
-        )
-        poll_json = json.loads(response.text)
-        if poll_json.get("question") and isinstance(poll_json.get("options"), list) and len(poll_json["options"]) >= 2:
-            poll_endpoint = f"{WP_URL}/wp-json/trendabuzz/v1/poll"
-            res = requests.post(
-                poll_endpoint,
-                headers=WP_HEADERS,
-                json={
-                    "category_id": category_id,
-                    "question": poll_json["question"],
-                    "options": poll_json["options"][:3]
-                },
-                auth=(WP_USER, WP_APP_PASS),
-                timeout=12
-            )
-            if res.status_code == 200:
-                poll_states[cat_key] = now
-                with open(POLL_STATE_FILE, "w", encoding="utf-8") as f:
-                    json.dump(poll_states, f)
-                print(f"تم تحديث استطلاع قسم ({category_name}) بنجاح: {poll_json['question']}")
-    except Exception as e:
-        print(f"ملاحظة عند تحديث الاستطلاع: {type(e).__name__}")
-
 def main():
     posted_urls = set(load_lines(POSTED_FILE))
     target_cat = os.environ.get("TARGET_CAT", "").strip()
@@ -732,8 +671,15 @@ def main():
                 if media_id == "AUTH_ERROR":
                     return
                 tag_ids = get_or_create_tags(ai_data.get("tags", []))
+
+
+
+
+
+
+
+                
                 post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, "فريق تحرير ترندا Buzz")
-                maybe_update_daily_poll(ai_data, category["id"], category["name"])
                 if not target_cat:
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                 print(f"تم نشر اللغز/الاختبار بنجاح! الرابط: {post_link}")
@@ -807,7 +753,6 @@ def main():
                     print("جاري نشر المقال مباشرة مع بيانات Rank Math والمصدر...")
                     post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, source_name)
                     save_posted_url(link)
-                    maybe_update_daily_poll(ai_data, category["id"], category["name"])
                     print(f"رابط المصدر للمراجعة: {final_url}")
                     if not target_cat:
                         save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
