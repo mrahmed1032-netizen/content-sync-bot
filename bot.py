@@ -264,6 +264,8 @@ def rewrite_with_gemini(title, content, style, category_name):
         "- focus_keyword: كلمة مفتاحية عربية من كلمتين إلى 4 كلمات مدمجة في الفقرة الأولى وأحد العناوين الفرعية.\n"
         "- meta_description: وصف ميتا عربي طبيعي من 140 إلى 155 حرفاً.\n"
         "- tags: قائمة من 4 وسوم عربية دقيقة.\n"
+        "- poll_question: سؤال استطلاع رأي قصير ومثير للنقاش مرتبط بموضوع هذا المقال تحديداً (لا يتجاوز 12 كلمة).\n"
+        "- poll_options: قائمة من 3 خيارات إجابة قصيرة ومختلفة للسؤال (لا يتجاوز كل خيار 4 كلمات).\n"
         "- image_alt: وصف عربي دقيق ومختصر للصورة (6 إلى 12 كلمة) يصف المشهد البصري للصورة ويتضمن الكلمة المفتاحية بشكل طبيعي لسيو الصور (يختلف عن العنوان).\n"
         "- image_query: كلمتان أو 3 كلمات بالإنجليزية تصف موضوع المقال للبحث عن صورة تعبيرية مناسبة (مثل: fashion red carpet أو smartphone technology).\n"
         "- about_person: true إذا كان المقال يتحدث عن شخص حقيقي محدد بالاسم، وإلا false.\n"
@@ -277,6 +279,8 @@ def rewrite_with_gemini(title, content, style, category_name):
         "    \"focus_keyword\": \"الكلمة المفتاحية الرئيسية\",\n"
         "    \"meta_description\": \"وصف الميتا\",\n"
         "    \"tags\": [\"وسم 1\", \"وسم 2\", \"وسم 3\", \"وسم 4\"],\n"
+        "    \"poll_question\": \"سؤال استطلاع الرأي الخاص بالمقال؟\",\n"
+        "    \"poll_options\": [\"الخيار الأول\", \"الخيار الثاني\", \"الخيار الثالث\"],\n"
         "    \"image_alt\": \"وصف بصري عربي للصورة متوافق مع السيو\",\n"
         "    \"image_query\": \"english search keywords\"\n"
         "}\n\n"
@@ -574,6 +578,15 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
     if source_name:
         content_html += f'\n<p class="article-source"><small>المصدر: {source_name}</small></p>'
 
+    poll_payload = ""
+    if ai_data.get("poll_question") and isinstance(ai_data.get("poll_options"), list) and len(ai_data["poll_options"]) >= 2:
+        opts = [str(o).strip() for o in ai_data["poll_options"][:3] if str(o).strip()]
+        if len(opts) >= 2:
+            poll_payload = json.dumps({
+                "question": str(ai_data["poll_question"]).strip(),
+                "options": opts
+            }, ensure_ascii=False)
+
     payload = {
         "title": ai_data["new_title"],
         "content": content_html,
@@ -583,7 +596,8 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
         "tags": tag_ids,
         "meta": {
             "rank_math_focus_keyword": ai_data.get("focus_keyword", ""),
-            "rank_math_description": ai_data.get("meta_description", "")
+            "rank_math_description": ai_data.get("meta_description", ""),
+            "tb_post_poll": poll_payload
         }
     }
     if media_id and media_id != "AUTH_ERROR":
@@ -598,6 +612,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name):
     )
     res.raise_for_status()
     return res.json().get("link")
+
 
 def maybe_update_daily_poll(ai_data, category_id, category_name):
     now = time.time()
