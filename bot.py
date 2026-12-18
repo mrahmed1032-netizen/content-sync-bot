@@ -990,7 +990,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
 
     if source_name:
         if final_url and final_url.startswith("http"):
-            source_html = f'<a href="{final_url}" target="_blank" rel="nofollow noopener">{source_name}</a>'
+            source_html = f'<a href="{final_url}" target="_blank" rel="noopener">{source_name}</a>'
         else:
             source_html = source_name
         content_html += f'\n<p class="article-source"><small>المصدر: {source_html}{cat_link_html}</small></p>'
