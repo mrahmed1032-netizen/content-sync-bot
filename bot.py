@@ -866,7 +866,7 @@ def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=Non
             img = generate_brand_cover()
 
         webp_io = BytesIO()
-        img.save(webp_io, format="WEBP", quality=85)
+        img.save(webp_io, format="WEBP", quality=80)
         webp_data = webp_io.getvalue()
 
         media_endpoint = f"{WP_URL}/wp-json/wp/v2/media"
