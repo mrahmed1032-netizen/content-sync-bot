@@ -1210,12 +1210,13 @@ def main():
                         return
                     update_pipeline_state("image_ready", media_id=media_id)
 
-                    update_pipeline_state("publishing")
+                                       update_pipeline_state("publishing")
                     print("جاري إنشاء وربط الوسوم (Tags)...")
                     tag_ids = get_or_create_tags(ai_data.get("tags", []))
 
                     print("جاري نشر المقال مباشرة مع بيانات Rank Math والمصدر...")
-                    post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, source_name, final_url)
+                    final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
+                    post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url)
                     save_posted_url(link)
                     print(f"رابط المصدر للمراجعة: {final_url}")
                     if not target_cat:
@@ -1223,6 +1224,7 @@ def main():
                     clear_pipeline_state(completed_link=post_link)
                     print(f"تم النشر بنجاح! الرابط: {post_link}")
                     return
+
                 except Exception as e:
                     print(f"حدث خطأ أثناء معالجة المقال ({link}): {e}")
                     if "401" in str(e):
