@@ -124,17 +124,17 @@ CATEGORIES_CONFIG = [
         "style": "أسلوب عملي منظم يعتمد على خطوات واضحة ونصائح سريعة قابلة للتطبيق فوراً."
     },
         {
+{
         "name": "اختبارات وألغاز",
         "id": 11,
         "use_stock_photo": True,
         "feeds": [
-            make_url("https://google.com", "/rss/search?q=optical+illusion+brain+teaser+when:3d&hl=en-US&gl=US&ceid=US:en"),
-            make_url("https://google.com", "/rss/search?q=spot+the+difference+puzzle+iq+when:3d&hl=en-US&gl=US&ceid=US:en"),
-            make_url("https://google.com", "/rss/search?q=riddle+quiz+test+your+brain+when:3d&hl=en-US&gl=US&ceid=US:en")
+            make_url("jagranjosh.com", "/rss/josh-article-rss.xml"),
+            make_url("https://indiatimes.com", "/rssfeeds/2886704.cms"),
+            make_url("mirror.co.uk", "/lifestyle/rss.xml")
         ],
         "style": "أسلوب تفاعلي يخاطب القارئ مباشرة ويتحداه للتفكير، مع وضع الحل أو التفسير في نهاية المقال."
     },
-
     {
         "name": "أزياء وموضة",
         "id": 9,
