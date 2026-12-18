@@ -123,18 +123,17 @@ CATEGORIES_CONFIG = [
         ],
         "style": "أسلوب عملي منظم يعتمد على خطوات واضحة ونصائح سريعة قابلة للتطبيق فوراً."
     },
-        {
+ {
         "name": "اختبارات وألغاز",
         "id": 11,
         "use_stock_photo": True,
         "feeds": [
-            make_url("brightside.me", "/wonder-quizzes/"),
-            make_url("rd.com", "/list/riddles-for-adults/"),
-            make_url("jagranjosh.com", "/general-knowledge/optical-illusion")
+            make_url("riddles.com", "/feed"),
+            make_url("mentalfloss.com", "/quizzes/feed"),
+            make_url("howstuffworks.com", "/quizzes.rss")
         ],
         "style": "أسلوب تفاعلي يخاطب القارئ مباشرة ويتحداه للتفكير، مع وضع الحل أو التفسير في نهاية المقال."
     },
-
     {
         "name": "أزياء وموضة",
         "id": 9,
