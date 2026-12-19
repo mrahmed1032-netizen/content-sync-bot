@@ -122,3 +122,5 @@ https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Jensen_huang_stanford_2
 id:7943963
 https://pixabay.com/get/g0c691462b8fe32e34c5d976d21f07d26bf881553968b654159dacbf6e235580afbabd3cf4008edbb8173db38364290395f99f35c744ac9edf6dee68ea4490c7c_1280.jpg
 https://static.sayidaty.net/styles/1375_scale/public/2026-12/524308.jpg
+id:2463779
+https://pixabay.com/get/ga4724bf556c704a34a08ec5467e442a14bc034ed8a9e540e09dbc3d7c4f0ca78d4ddbdf69dae4e7c4edce7394f7d6b3a4cee9c20c7c254522a0b759061429361_1280.jpg
