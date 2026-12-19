@@ -343,15 +343,17 @@ def fetch_article_data(url, summary):
         for el in content_root.find_all(["p", "h2", "h3", "li"]):
             txt = re.sub(r"\s+", " ", el.get_text()).strip()
             low_txt = txt.lower()
-            min_len = 25 if el.name in ("h2", "h3") else 45
+            min_len = 20 if el.name in ("h2", "h3") else 40
             if len(txt) < min_len:
                 continue
             if any(np in low_txt for np in noise_phrases) and len(txt) < 160:
                 continue
             if txt not in seen_txt:
                 seen_txt.add(txt)
-                clean_blocks.append(txt)
-
+                if el.name in ("h2", "h3"):
+                    clean_blocks.append(f"[H2] {txt}")
+                else:
+                    clean_blocks.append(txt)
         full_text = "\n".join(clean_blocks[:35])
     except Exception as e:
         print(f"ملاحظة عند جلب الصفحة: {e}")
