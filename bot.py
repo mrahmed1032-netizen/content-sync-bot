@@ -985,12 +985,21 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
         img.save(webp_io, format="WEBP", quality=80)
         webp_data = webp_io.getvalue()
 
+        webp_io = BytesIO()
+        img.save(webp_io, format="WEBP", quality=80)
+        webp_data = webp_io.getvalue()
+
+        raw_slug = (ai_data.get("image_query_primary") if ai_data else "") or "news-photo"
+        clean_slug = re.sub(r"[^a-zA-Z0-9]+", "-", raw_slug.lower()).strip("-")[:45] or "news-photo"
+        filename_webp = f"{clean_slug}-{random.randint(100, 999)}.webp"
+
         media_endpoint = f"{WP_URL}/wp-json/wp/v2/media"
         headers_wp = {
             **WP_HEADERS,
-            "Content-Disposition": f'attachment; filename="trendabuzz-{int(time.time())}.webp"',
+            "Content-Disposition": f'attachment; filename="{filename_webp}"',
             "Content-Type": "image/webp"
         }
+        wp_res = requests.post(
         wp_res = requests.post(
             media_endpoint,
             headers=headers_wp,
