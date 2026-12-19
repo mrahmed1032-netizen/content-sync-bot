@@ -515,7 +515,9 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False, i
         "3. إذا كان المصدر عبارة عن قائمة مرقمة وذكرت العدد في العنوان، اسرد العناصر مرقمة بالتسلسل الكامل (1، 2، 3...) دون حذف.\n"
         "4. ادخل في صلب الخبر من أول جملة مباشرة دون مقدمات فلسفية أو تعريفية، وأنهِ المقال بآخر معلومة واقعية دون سؤال للقارئ أو فقرة تلخيصية.\n"
         "5. استخدم مفردات صحفية يومية بسيطة، وتجنب صفات المبالغة والتسويق (مذهلة، فائقة، مثالية، ساحرة، رائدة، متكاملة، جبارة، مبتكرة، استثنائية) والقوالب الجاهزة (في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه).\n"
-        "6. التزم بجميع الأسماء والأرقام والتواريخ والخطوات الواردة في النص الأصلي بدقة، وعرّب الأسماء الأجنبية.\n\n"
+        "6. انقل كل رقم وتاريخ واسم كما ورد في المصدر تماماً، ولا تحسب أرقاماً جديدة ولا تخمّن سنة. ولا تترجم حرفياً أي عبارة تبدو غريبة، وترجمها بمكافئها العربي المعروف، مثل: ranking title = لقب في بطولات التصنيف (وليس تصدّر الترتيب)، chronological age = العمر الزمني، longevity = طول العمر، local time = بتوقيت المدينة المذكورة (لندن مثلاً). وعرّب الأسماء الأجنبية بحسب نطقها.\n"
+        "7. لا تتجاوز 3 اقتباسات مباشرة من تصريحات المصدر، ولخّص الباقي بكلماتك، وانسب التصريحات صراحة في النص (مثل: في تصريحات لسكاي سبورتس). ولا تقسّم الاقتباس الواحد على فقرتين.\n"
+        "8. إذا كان المصدر مقالاً طويلاً (تحليلاً أو قصة أو وصفاً) فغيّر عناوينه الفرعية وبداية المقال، ولا تنقل حكاياته وأمثلته الخاصة. أما الأخبار القصيرة فتبقى قريبة من تسلسلها.\n\n"
         "تعليمات تحليل الصورة واختيار كلمات البحث البصرية:\n"
         "- إذا كانت هناك صورة مرفقة من المصدر، تفحّص عناصرها البصرية بدقة (الأشخاص، المكان، الأشياء، الأجواء) وادمج وصفها مع موضوع المقال لصياغة image_query_primary و image_query_fallback بحيث تجلب صورة بديلة قريبة جداً في الشكل والمعنى من الصورة الأصلية.\n"
         "- إذا أظهرت الصورة الأصلية أو تضمن العنوان شخصية حقيقية معروفة (فنان، لاعب، سياسي، ملياردير)، اجعل about_person: true وضع اسم تلك الشخصية بالإنجليزية في image_query_primary للبحث عنها في Wikimedia Commons.\n\n"
@@ -579,15 +581,22 @@ def proofread_with_gemini(ai_data):
         print(f"تعذر التدقيق اللغوي، سيُنشر النص الأصلي: {type(e).__name__}")
         return ai_data
 
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+def _numbers_in(text):
+    t = (text or "").translate(_AR_DIGITS)
+    t = re.sub(r"(?<=\d)[,،٬](?=\d{3})", "", t)
+    return set(re.findall(r"\d{2,}", t))
+
 def verify_facts_against_source(source_text, ai_html):
-    src_nums = set(re.findall(r"\b\d{2,}\b", source_text or ""))
-    gen_plain = re.sub(r"<[^>]+>", " ", ai_html or "")
-    gen_nums = set(re.findall(r"\b\d{2,}\b", gen_plain))
+    src_nums = _numbers_in(source_text)
+    gen_nums = _numbers_in(re.sub(r"<[^>]+>", " ", ai_html or ""))
     cur_y = int(time.strftime("%Y"))
     allowed_years = {str(cur_y - 1), str(cur_y), str(cur_y + 1)}
     hallucinated = [n for n in gen_nums if n not in src_nums and n not in allowed_years]
-    if len(hallucinated) >= 3:
-        print(f"تحذير تدقيق الحقائق: ظهور أرقام غير موجودة في المصدر ({', '.join(hallucinated[:5])})")
+    bad_years = [n for n in hallucinated if re.fullmatch(r"(19|20)\d{2}", n)]
+    if bad_years or len(hallucinated) >= 3:
+        print(f"تحذير تدقيق الحقائق: أرقام أو سنوات غير موجودة في المصدر ({', '.join(hallucinated[:5])})")
         return False
     return True
 
@@ -1022,7 +1031,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         "slug": ai_data.get("focus_keyword", "") or ai_data["new_title"],
         "content": content_html,
         "excerpt": ai_data.get("meta_description", ""),
-        "status": "publish",
+        "status": "draft" if ai_data.get("needs_review") else "publish",
         "categories": [category_id],
         "tags": tag_ids,
         "meta": {
@@ -1263,7 +1272,18 @@ def main():
 
                     print("جاري التدقيق اللغوي وفحص الحقائق وتنوع البنية ومعايير Rank Math...")
                     ai_data = proofread_with_gemini(ai_data)
-                    verify_facts_against_source(raw_text, ai_data.get("html_content", ""))
+                    facts_ok = verify_facts_against_source(raw_text, ai_data.get("html_content", ""))
+                    if not facts_ok:
+                        print("إعادة الكتابة بسبب أرقام غير مطابقة للمصدر...")
+                        retry = rewrite_with_gemini(entry_title, raw_text, category["style"], category["name"], is_riddle=False, image_bytes=vision_bytes, image_mime=vision_mime)
+                        if not retry.get("skip") and not has_foreign_letters(retry):
+                            retry = proofread_with_gemini(retry)
+                            if verify_facts_against_source(raw_text, retry.get("html_content", "")):
+                                ai_data = retry
+                                facts_ok = True
+                    if not facts_ok:
+                        ai_data["needs_review"] = True
+                        print("بقيت أرقام غير مطابقة، سيُحفظ المقال كمسودة للمراجعة اليدوية.")
                     if not validate_structure_and_style(ai_data.get("html_content", "")):
                         print("تنبيه: البنية أقل تنوعاً من المطلوب، سيستمر النشر مع التحسين التلقائي.")
                     ai_data, seo_score = validate_and_fix_seo(ai_data)
