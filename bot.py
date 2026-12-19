@@ -593,11 +593,25 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False, i
     return data
 
 def has_foreign_letters(ai_data):
-    parts = [ai_data.get(k, "") for k in ("new_title", "html_content", "focus_keyword", "meta_description")]
-    parts += ai_data.get("tags", [])
-    text = re.sub(r"<[^>]+>|&\w+;", " ", " ".join(str(x) for x in parts))
-    return any(c.isalpha() and "ARABIC" not in unicodedata.name(c, "") for c in text)
+    def clean(s):
+        return re.sub(r"<[^>]+>|&\w+;", " ", str(s))
 
+    strict = " ".join([clean(ai_data.get("new_title", "")), clean(ai_data.get("focus_keyword", ""))]
+                      + [clean(t) for t in ai_data.get("tags", [])])
+    body = clean(ai_data.get("html_content", "")) + " " + clean(ai_data.get("meta_description", ""))
+
+    def other_script(c):
+        if not c.isalpha():
+            return False
+        n = unicodedata.name(c, "")
+        return "ARABIC" not in n and "LATIN" not in n
+
+    if any(other_script(c) for c in strict + body):
+        return True
+    if re.search(r"[A-Za-z]", strict):
+        return True
+    return len(re.findall(r"[A-Za-z][A-Za-z0-9'’\-]*", body)) > 6
+    
 def proofread_with_gemini(ai_data):
     keys = ("new_title", "html_content", "meta_description", "poll_question")
     try:
