@@ -47,10 +47,14 @@ CATEGORIES_CONFIG = [
             make_url("feeds.bbci.co.uk", "/news/world/rss.xml"),
             make_url("aljazeera.com", "/xml/rss/all.xml"),
             make_url("france24.com", "/en/rss"),
-            make_url("theguardian.com", "/rss"),
-            make_url("feeds.skynews.com", "/feeds/rss/world.xml")
+            make_url("theguardian.com", "/world/rss"),
+            make_url("feeds.skynews.com", "/feeds/rss/world.xml"),
+            make_url("cbc.ca", "/webfeed/rss/rss-world"),
+            make_url("abcnews.com", "/abcnews/internationalheadlines"),
+            make_url("rss.dw.com", "/rdf/rss-en-top"),
+            make_url("euronews.com", "/rss")
         ],
-        "style": "أسلوب صحفي إخباري مباشر ورشيق يبدأ بأهم واقعة في الخبر دون مقدمات إنشائية."
+            "style": "أسلوب صحفي إخباري مباشر ورشيق يبدأ بأهم واقعة في الخبر دون مقدمات إنشائية."
     },
     {
         "name": "أخبار عربية",
