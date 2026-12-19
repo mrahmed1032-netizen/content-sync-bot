@@ -562,12 +562,14 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False, i
         "7. لا تتجاوز 3 اقتباسات مباشرة من تصريحات المصدر، ولخّص الباقي بكلماتك، وانسب التصريحات صراحة في النص (مثل: في تصريحات لسكاي سبورتس). ولا تقسّم الاقتباس الواحد على فقرتين.\n"
         "8. إذا كان المصدر مقالاً طويلاً (تحليلاً أو قصة أو وصفاً) فغيّر عناوينه الفرعية وبداية المقال، ولا تنقل حكاياته وأمثلته الخاصة. أما الأخبار القصيرة فتبقى قريبة من تسلسلها.\n\n"
         "تعليمات تحليل الصورة واختيار كلمات البحث البصرية:\n"
-        "- إذا كانت هناك صورة مرفقة من المصدر، تفحّص عناصرها البصرية بدقة (الأشخاص، المكان، الأشياء، الأجواء) وادمج وصفها مع موضوع المقال لصياغة image_query_primary و image_query_fallback بحيث تجلب صورة بديلة قريبة جداً في الشكل والمعنى من الصورة الأصلية.\n"
+        "- إذا كانت هناك صورة مرفقة من المصدر، تفحّصها بدقة: حدد في حقل logo_position مكان أي شعار قناة أو علامة مائية أو شريط نصي مطبوع على الصورة (اختر بدقة واحدة من القيم: \"none\" إذا كانت الصورة نظيفة تماماً، \"bottom\" إذا كان الشعار أو النص في الأسفل، \"top\" إذا كان في الأعلى، أو \"corners\" إذا كان في الزوايا).\n"
+        "- ادمج وصف الصورة مع موضوع المقال لصياغة image_query_primary و image_query_fallback بحيث تجلب صورة بديلة قريبة جداً في الشكل والمعنى من الصورة الأصلية.\n"
         "- إذا أظهرت الصورة الأصلية أو تضمن العنوان شخصية حقيقية معروفة (فنان، لاعب، سياسي، ملياردير)، اجعل about_person: true وضع اسم تلك الشخصية بالإنجليزية في image_query_primary للبحث عنها في Wikimedia Commons.\n\n"
         "أرجع النتيجة بصيغة JSON فقط:\n"
         "{\n"
         "    \"skip\": false,\n"
         "    \"about_person\": false,\n"
+        "    \"logo_position\": \"none\",\n"
         "    \"html_content\": \"محتوى المقال المنسق بوسوم <h2> و <p> (و <ol>/<ul> عند الحاجة) بأسلوب صحفي طبيعي تماماً\",\n"
         "    \"new_title\": \"عنوان عربي جذاب ومباشر يعكس جوهر الخبر (45-62 حرفاً) مع ذكر الرقم الحقيقي إن وجد في النص\",\n"
         "    \"focus_keyword\": \"أهم كلمتين من العنوان الجديد (حرفياً كما وردتا في new_title)\",\n"
@@ -909,7 +911,7 @@ def generate_brand_cover():
     draw.text(((width - tw) // 2, (height - th) // 2), brand_text, fill="#FFFFFF", font=font)
     return img
 
-def download_and_process_image(url, crop_edges=False, image_id="", raw_bytes=None):
+def download_and_process_image(url, logo_position="none", image_id="", raw_bytes=None):
     if raw_bytes:
         img_data = raw_bytes
     else:
@@ -927,13 +929,19 @@ def download_and_process_image(url, crop_edges=False, image_id="", raw_bytes=Non
     if is_visual_duplicate(dhash_val, threshold=12, min_days=14):
         raise ValueError("صورة متشابهة بصرياً مع صورة منشورة خلال آخر 14 يوماً")
 
-    if crop_edges:
-        w, h = raw_img.size
-        cx = int(w * 0.05)
-        cy = int(h * 0.05)
-        raw_img = raw_img.crop((cx, cy, w - cx, h - cy))
+    w, h = raw_img.size
+    pos = (logo_position or "none").lower().strip()
+    if pos == "bottom":
+        print("تم رصد شعار/نص في أسفل الصورة: جاري القص من الأسفل فقط...")
+        raw_img = raw_img.crop((0, 0, w, int(h * 0.88)))
+    elif pos == "top":
+        print("تم رصد شعار/نص في أعلى الصورة: جاري القص من الأعلى فقط...")
+        raw_img = raw_img.crop((0, int(h * 0.12), w, h))
+    elif pos == "corners":
+        print("تم رصد شعار في الزوايا: جاري عمل زوم خفيف 6%...")
+        raw_img = raw_img.crop((int(w * 0.06), int(h * 0.06), int(w * 0.94), int(h * 0.94)))
 
-    img = ImageOps.fit(raw_img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.4))
+    img = ImageOps.fit(raw_img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.22))
     img = ImageEnhance.Contrast(img).enhance(1.03)
     save_image_hash(dhash_val, url, image_id=image_id)
     return img
@@ -942,11 +950,12 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
     try:
         img = None
 
-        # الترتيب 1: صورة المصدر الأصلية (فحص البصمة 14 يوماً + قص الحواف 5% + مقاس 1200x675 بصيغة WebP)
+        # الترتيب 1: صورة المصدر الأصلية
         if orig_image_url and not is_bad_logo_url(orig_image_url) and not is_image_used(orig_image_url):
             try:
-                print("الترتيب 1: جاري معالجة صورة المصدر الأصلية...")
-                img = download_and_process_image(orig_image_url, crop_edges=True, raw_bytes=preloaded_bytes)
+                logo_pos = ai_data.get("logo_position", "none") if ai_data else "none"
+                print(f"الترتيب 1: جاري معالجة صورة المصدر الأصلية (حالة الشعار: {logo_pos})...")
+                img = download_and_process_image(orig_image_url, logo_position=logo_pos, raw_bytes=preloaded_bytes)
                 save_used_image(orig_image_url)
             except Exception as e:
                 print(f"تخطي صورة المصدر ({e})، الانتقال للخيارات الاحتياطية...")
@@ -963,60 +972,10 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
                     try:
                         label = "Wikimedia Commons" if src_type == "wiki" else "Pixabay"
                         print(f"الترتيب 2: جاري معالجة صورة بديلة نظيفة من {label}...")
-                        img = download_and_process_image(src_url, crop_edges=False, image_id=src_id)
+                        img = download_and_process_image(src_url, logo_position="none", image_id=src_id)
                         save_used_image(src_url, image_id=src_id)
                     except Exception as e:
                         print(f"تخطي صورة {src_type}: {e}")
-
-        # الترتيب 3: توليد غلاف الموقع الرسمي كخيار أخير
-        if img is None:
-            print("الترتيب 3: توليد الغلاف الرسمي كخيار أخير...")
-            img = generate_brand_cover()
-
-        webp_io = BytesIO()
-        img.save(webp_io, format="WEBP", quality=80)
-        webp_data = webp_io.getvalue()
-
-        raw_slug = (ai_data.get("image_query_primary") if ai_data else "") or "news-photo"
-        clean_slug = re.sub(r"[^a-zA-Z0-9]+", "-", raw_slug.lower()).strip("-")[:45] or "news-photo"
-        filename_webp = f"{clean_slug}-{random.randint(100, 999)}.webp"
-
-        media_endpoint = f"{WP_URL}/wp-json/wp/v2/media"
-        headers_wp = {
-            **WP_HEADERS,
-            "Content-Disposition": f'attachment; filename="{filename_webp}"',
-            "Content-Type": "image/webp"
-        }
-        wp_res = requests.post(
-            media_endpoint,
-            headers=headers_wp,
-            data=webp_data,
-            auth=(WP_USER, WP_APP_PASS),
-            timeout=20
-        )
-        if wp_res.status_code == 401:
-            print("خطأ 401: تأكد من اسم المستخدم وكلمة مرور التطبيقات في ووردبريس!")
-            return "AUTH_ERROR"
-        wp_res.raise_for_status()
-        media_id = wp_res.json().get("id")
-
-        if media_id and alt_text:
-            meta_payload = {
-                "alt_text": alt_text,
-                "title": alt_text,
-                "caption": alt_text
-            }
-            requests.post(
-                f"{media_endpoint}/{media_id}",
-                headers=WP_HEADERS,
-                json=meta_payload,
-                auth=(WP_USER, WP_APP_PASS),
-                timeout=10
-            )
-        return media_id
-    except Exception as e:
-        print(f"تعذر رفع الصورة: {type(e).__name__}")
-        return None
 def get_or_create_tags(tag_names):
     tag_ids = []
     tags_endpoint = f"{WP_URL}/wp-json/wp/v2/tags"
