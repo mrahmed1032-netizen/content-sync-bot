@@ -861,23 +861,16 @@ def find_candidate_images(ai_data, use_stock_photo, is_sports=False):
     q_primary = (ai_data.get("image_query_primary") or ai_data.get("image_query") or "").strip()
     q_fallback = (ai_data.get("image_query_fallback") or "").strip()
     queries = [q for q in (q_primary, q_fallback) if q]
-    about_person = ai_data.get("about_person", False) is True
 
     wiki_url = None
     pixabay_url = None
     pixabay_id = ""
 
     for q in queries:
-        if about_person:
-            if not wiki_url:
-                wiki_url = search_wikimedia_image(q)
-            if not wiki_url and use_stock_photo and not pixabay_url:
-                pixabay_url, pixabay_id = search_pixabay_image(q, is_sports=is_sports)
-        else:
-            if use_stock_photo and not pixabay_url:
-                pixabay_url, pixabay_id = search_pixabay_image(q, is_sports=is_sports)
-            if not pixabay_url and not wiki_url:
-                wiki_url = search_wikimedia_image(q)
+        if not wiki_url:
+            wiki_url = search_wikimedia_image(q)
+        if not wiki_url and use_stock_photo and not pixabay_url:
+            pixabay_url, pixabay_id = search_pixabay_image(q, is_sports=is_sports)
         if wiki_url or pixabay_url:
             break
 
@@ -963,8 +956,7 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
             if not pixabay_url and not wiki_url and ai_data:
                 pixabay_url, pixabay_id, wiki_url = find_candidate_images(ai_data, use_stock_photo, is_sports=is_sports)
 
-            about_person = ai_data.get("about_person", False) is True if ai_data else False
-            fallback_sources = [("wiki", wiki_url, ""), ("pixabay", pixabay_url, pixabay_id)] if about_person else [("pixabay", pixabay_url, pixabay_id), ("wiki", wiki_url, "")]
+            fallback_sources = [("wiki", wiki_url, ""), ("pixabay", pixabay_url, pixabay_id)]
 
             for src_type, src_url, src_id in fallback_sources:
                 if img is None and src_url:
