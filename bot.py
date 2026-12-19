@@ -458,7 +458,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                     config=cfg
                 )
                 return response.text
-                except Exception as e:
+            except Exception as e:
                 last_err = e
                 err_str = str(e)
                 if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
@@ -474,7 +474,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                 if "NOT_FOUND" in err_str:
                     break
                 raise
-    raise last_err
+                raise last_err
 def rewrite_with_gemini(title, content, style, category_name, is_riddle=False, image_bytes=None, image_mime="image/jpeg"):
     chosen_structure = random.choice(NARRATIVE_MODES)
 
