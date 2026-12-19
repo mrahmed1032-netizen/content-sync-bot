@@ -410,12 +410,6 @@ GEMINI_MODELS_CHAIN = [
     "gemini-3.5-flash-lite"
 ]
 
-def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95):
-    GEMINI_MODELS_CHAIN = [
-    "gemini-3-flash-preview",
-    "gemini-2.5-flash",
-    "gemini-3.5-flash-lite"
-]
 def fetch_image_bytes_for_vision(url):
     if not url or is_bad_logo_url(url):
         return None, None
@@ -1251,10 +1245,11 @@ def main():
                         print("تم إرفاق الصورة الأصلية لنموذج Gemini لتحليلها واستخراج كلمات بحث بصرية مطابقة...")
                     ai_data = rewrite_with_gemini(entry_title, raw_text, category["style"], category["name"], is_riddle=False, image_bytes=vision_bytes, image_mime=vision_mime)
 
-                    for _ in range(2):                        if ai_data.get("skip") or not has_foreign_letters(ai_data):
+                    for _ in range(2):
+                        if ai_data.get("skip") or not has_foreign_letters(ai_data):
                             break
                         print("ظهرت حروف غير عربية، إعادة الكتابة...")
-                        ai_data = rewrite_with_gemini(entry_title, raw_text, category["style"], category["name"], is_riddle=False)
+                        ai_data = rewrite_with_gemini(entry_title, raw_text, category["style"], category["name"], is_riddle=False, image_bytes=vision_bytes, image_mime=vision_mime)
 
                     if not ai_data.get("skip") and has_foreign_letters(ai_data):
                         print("بقيت حروف غير عربية، تم تخطي المقال.")
