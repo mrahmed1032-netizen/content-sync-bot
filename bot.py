@@ -323,6 +323,8 @@ def fetch_article_data(url, summary):
     try:
         res = requests.get(url, headers=headers, timeout=12, allow_redirects=True)
         final_url = res.url
+        html_text = res.text
+        print(f"جلب الصفحة: HTTP {res.status_code} | حجم HTML {len(html_text)} حرف")
         soup = BeautifulSoup(res.text, "html.parser")
 
         og_img = soup.find("meta", property="og:image")
@@ -334,12 +336,14 @@ def fetch_article_data(url, summary):
         for tag in soup(["script", "style", "nav", "footer", "header", "aside", "form", "iframe", "noscript", "button", "svg", "figcaption"]):
             tag.decompose()
 
-        noise_selectors = re.compile(r"(ad-|ads|advert|promo|newsletter|subscribe|sidebar|related|comment|social|share|cookie|popup|modal|widget|author-bio|breadcrumb)", re.I)
-        for bad_el in soup.find_all(attrs={"class": noise_selectors}):
-            bad_el.decompose()
-        for bad_el in soup.find_all(attrs={"id": noise_selectors}):
-            bad_el.decompose()
-
+        noise_re = re.compile(r"(^|[-_\s])(ads?|advert|promo|newsletter|subscribe|sidebar|related|comments?|social|share|cookie|popup|modal|widget|author-bio|breadcrumb)([-_\s]|$)", re.I)
+        for attr in ("class", "id"):
+            for bad_el in soup.find_all(attrs={attr: noise_re}):
+                if getattr(bad_el, "decomposed", False):
+                    continue
+                if len(bad_el.find_all("p")) <= 4:   # لا تحذف حاوية فيها نص المقال
+                    bad_el.decompose()
+                    
         content_root = (
             soup.find("article")
             or soup.find("main")
@@ -375,7 +379,15 @@ def fetch_article_data(url, summary):
         full_text = "\n".join(clean_blocks[:35])
     except Exception as e:
         print(f"ملاحظة عند جلب الصفحة: {e}")
-
+    if len(full_text) < 800 and html_text:
+        try:
+            import trafilatura
+            t = trafilatura.extract(html_text, include_comments=False, favor_recall=True)
+            if t and len(t) > len(full_text):
+                full_text = t
+                print(f"تم الاستخراج بمكتبة trafilatura ({len(t)} حرف).")
+        except Exception as e:
+            print(f"تعذر استخدام trafilatura: {e}")
     if len(full_text) < 250:
         clean_summary = re.sub(r"\s+", " ", BeautifulSoup(summary, "html.parser").get_text()).strip()
         if len(clean_summary) > len(full_text):
