@@ -48,17 +48,16 @@ CATEGORIES_CONFIG = [
             make_url("aljazeera.com", "/xml/rss/all.xml"),
             make_url("france24.com", "/en/rss"),
             make_url("theguardian.com", "/world/rss"),
-            make_url("feeds.skynews.com", "/feeds/rss/world.xml"),
+            make_url("https://skynews.com", "/feeds/rss/world.xml"),
             make_url("cbc.ca", "/webfeed/rss/rss-world"),
             make_url("abcnews.com", "/abcnews/internationalheadlines"),
-            make_url("rss.dw.com", "/rdf/rss-en-top"),
+            make_url("https://dw.com", "/rdf/rss-en-top"),
             make_url("euronews.com", "/rss"),
-            make_url("cbc.ca", "/webfeed/rss/rss-world"),
             make_url("rfi.fr", "/en/international/rss"),
-            make_url("rss.upi.com", "/news/tn_int.rss"),
-            make_url("rss.nytimes.com", "/services/xml/rss/nyt/World.xml")
+            make_url("https://upi.com", "/news/tn_int.rss"),
+            make_url("https://nytimes.com", "/services/xml/rss/nyt/World.xml")
         ],
-            "style": "أسلوب صحفي إخباري مباشر ورشيق يبدأ بأهم واقعة في الخبر دون مقدمات إنشائية."
+        "style": "أسلوب صحفي إخباري مباشر ورشيق يبدأ بأهم واقعة في الخبر دون مقدمات إنشائية."
     },
     {
         "name": "أخبار عربية",
@@ -273,6 +272,7 @@ def check_duplicate_post_in_wp(title):
     except Exception:
         pass
     return None
+
 def parse_rss_safely(feed_url):
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     try:
@@ -326,11 +326,13 @@ def fetch_article_data(url, summary):
         print(f"جلب الصفحة: HTTP {res.status_code} | حجم HTML {len(html_text)} حرف")
         soup = BeautifulSoup(res.text, "html.parser")
 
-        og_img = soup.find("meta", property="og:image")
-        if og_img and og_img.get("content"):
-            candidate = og_img["content"].strip()
-            if candidate.startswith("http") and not any(x in candidate.lower() for x in ["googleusercontent.com", "gstatic.com", "google.com"]) and not is_bad_logo_url(candidate):
-                orig_image_url = candidate
+        for meta_attr in ({"property": "og:image"}, {"property": "og:image:secure_url"}, {"name": "twitter:image"}):
+            meta_img = soup.find("meta", attrs=meta_attr)
+            if meta_img and meta_img.get("content"):
+                candidate = urllib.parse.urljoin(final_url, meta_img["content"].strip())
+                if candidate.startswith("http") and not any(x in candidate.lower() for x in ["googleusercontent.com", "gstatic.com", "google.com"]) and not is_bad_logo_url(candidate):
+                    orig_image_url = candidate
+                    break
 
         for tag in soup(["script", "style", "nav", "footer", "header", "aside", "form", "iframe", "noscript", "button", "svg", "figcaption"]):
             tag.decompose()
@@ -340,9 +342,9 @@ def fetch_article_data(url, summary):
             for bad_el in soup.find_all(attrs={attr: noise_re}):
                 if getattr(bad_el, "decomposed", False):
                     continue
-                if len(bad_el.find_all("p")) <= 4:   # لا تحذف حاوية فيها نص المقال
+                if len(bad_el.find_all("p")) <= 4:
                     bad_el.decompose()
-                    
+
         content_root = (
             soup.find("article")
             or soup.find("main")
@@ -353,7 +355,10 @@ def fetch_article_data(url, summary):
 
         if orig_image_url is None:
             for img_tag in content_root.find_all("img"):
-                src = (img_tag.get("src") or img_tag.get("data-src") or img_tag.get("data-lazy-src") or "").strip()
+                raw_src = (img_tag.get("src") or img_tag.get("data-src") or img_tag.get("data-lazy-src") or "").strip()
+                if not raw_src or raw_src.startswith("data:"):
+                    continue
+                src = urllib.parse.urljoin(final_url, raw_src)
                 if src.startswith("http") and not is_bad_logo_url(src):
                     if not any(ext in src.lower() for ext in [".svg", ".gif"]):
                         orig_image_url = src
@@ -378,6 +383,7 @@ def fetch_article_data(url, summary):
         full_text = "\n".join(clean_blocks[:35])
     except Exception as e:
         print(f"ملاحظة عند جلب الصفحة: {e}")
+
     if len(full_text) < 800 and html_text:
         try:
             import trafilatura
@@ -387,6 +393,7 @@ def fetch_article_data(url, summary):
                 print(f"تم الاستخراج بمكتبة trafilatura ({len(t)} حرف).")
         except Exception as e:
             print(f"تعذر استخدام trafilatura: {e}")
+
     if len(full_text) < 250:
         clean_summary = re.sub(r"\s+", " ", BeautifulSoup(summary, "html.parser").get_text()).strip()
         if len(clean_summary) > len(full_text):
@@ -426,7 +433,6 @@ def looks_like_deal(url, title, text=""):
         if discount_signals >= 2:
             return True
     return False
-
 NARRATIVE_MODES = [
     "ابدأ فوراً بالحدث أو النتيجة الأهم في جملة خبرية قصيرة ومباشرة دون أي تمهيد عام، ثم انتقل إلى الخلفية والتفاصيل بإيقاع صحفي طبيعي يراعي تنوع طول الفقرات.",
     "ادخل إلى صلب الموضوع عبر تفصيل محدد أو رقم لافت من المصدر، واتبع أسلوب السرد وتفاوت أطوال الفقرات الموجود في النص الأصلي بسلاسة.",
@@ -444,12 +450,12 @@ def fetch_image_bytes_for_vision(url):
         return None, None
     try:
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-        res = requests.get(url, headers=headers, timeout=7)
+        res = requests.get(url, headers=headers, timeout=10)
         res.raise_for_status()
         ctype = res.headers.get("Content-Type", "image/jpeg").split(";")[0].strip().lower()
         if not ctype.startswith("image/") or "svg" in ctype or "gif" in ctype:
             return None, None
-        if len(res.content) > 4 * 1024 * 1024:
+        if len(res.content) > 5 * 1024 * 1024:
             return None, None
         return res.content, ctype
     except Exception:
@@ -497,7 +503,9 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                 if "NOT_FOUND" in err_str:
                     break
                 raise
-                raise last_err
+    if last_err:
+        raise last_err
+
 def rewrite_with_gemini(title, content, style, category_name, is_riddle=False, image_bytes=None, image_mime="image/jpeg"):
     chosen_structure = random.choice(NARRATIVE_MODES)
 
@@ -581,7 +589,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False, i
             expand_prompt = prompt + f"\n\nتنبيه: المقال قصير ({word_cnt} كلمة). أضف التفاصيل والوقائع المتبقية من المصدر ليصل إلى 480–620 كلمة بأسلوب طبيعي."
             data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.85, top_p=0.95))
     return data
-    
+
 def has_foreign_letters(ai_data):
     parts = [ai_data.get(k, "") for k in ("new_title", "html_content", "focus_keyword", "meta_description")]
     parts += ai_data.get("tags", [])
@@ -668,7 +676,6 @@ def validate_and_fix_seo(ai_data):
         meta = meta[:157].rsplit(" ", 1)[0] + "."
     ai_data["meta_description"] = meta.strip()
 
-    # تقسيم أي فقرة تتجاوز 70 كلمة فقط لضمان راحة القراءة على الهاتف
     if html:
         soup_split = BeautifulSoup(html, "html.parser")
         for p in soup_split.find_all("p"):
@@ -741,7 +748,7 @@ def hamming_distance(hash1, hash2):
     except Exception:
         return 64
 
-def is_visual_duplicate(dhash_str, threshold=12, min_days=30):
+def is_visual_duplicate(dhash_str, threshold=12, min_days=14):
     records = load_image_hashes()
     now_ts = int(time.time())
     min_seconds = min_days * 86400
@@ -909,18 +916,23 @@ def generate_brand_cover():
     draw.text(((width - tw) // 2, (height - th) // 2), brand_text, fill="#FFFFFF", font=font)
     return img
 
-def download_and_process_image(url, crop_edges=False, image_id=""):
-    headers_dl = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-    res = requests.get(url, headers=headers_dl, timeout=15)
-    res.raise_for_status()
-    raw_img = Image.open(BytesIO(res.content)).convert("RGB")
+def download_and_process_image(url, crop_edges=False, image_id="", raw_bytes=None):
+    if raw_bytes:
+        img_data = raw_bytes
+    else:
+        headers_dl = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+        res = requests.get(url, headers=headers_dl, timeout=15)
+        res.raise_for_status()
+        img_data = res.content
+
+    raw_img = Image.open(BytesIO(img_data)).convert("RGB")
 
     if raw_img.width < 650 or raw_img.height < 340:
         raise ValueError(f"دقة الصورة منخفضة ({raw_img.width}x{raw_img.height})")
 
     dhash_val = compute_dhash(raw_img)
-    if is_visual_duplicate(dhash_val):
-        raise ValueError("صورة متشابهة بصرياً مع صورة منشورة مسبقاً")
+    if is_visual_duplicate(dhash_val, threshold=12, min_days=14):
+        raise ValueError("صورة متشابهة بصرياً مع صورة منشورة خلال آخر 14 يوماً")
 
     if crop_edges:
         w, h = raw_img.size
@@ -933,36 +945,40 @@ def download_and_process_image(url, crop_edges=False, image_id=""):
     save_image_hash(dhash_val, url, image_id=image_id)
     return img
 
-def prepare_and_upload_image(pixabay_url, orig_image_url, alt_text, wiki_url=None, pixabay_id=""):
+def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_photo=True, is_sports=False, preloaded_bytes=None, pixabay_url=None, wiki_url=None, pixabay_id=""):
     try:
         img = None
 
-        if wiki_url:
+        # الترتيب 1: صورة المصدر الأصلية (فحص البصمة 14 يوماً + قص الحواف 5% + مقاس 1200x675 بصيغة WebP)
+        if orig_image_url and not is_bad_logo_url(orig_image_url) and not is_image_used(orig_image_url):
             try:
-                print("جاري معالجة صورة نظيفة من Wikimedia Commons...")
-                img = download_and_process_image(wiki_url, crop_edges=False)
-                save_used_image(wiki_url)
-            except Exception as e:
-                print(f"تخطي صورة Wikimedia: {e}")
-
-        if img is None and pixabay_url:
-            try:
-                print("جاري معالجة صورة نظيفة من Pixabay...")
-                img = download_and_process_image(pixabay_url, crop_edges=False, image_id=pixabay_id)
-                save_used_image(pixabay_url, image_id=pixabay_id)
-            except Exception as e:
-                print(f"تخطي صورة Pixabay: {e}")
-
-        if img is None and orig_image_url and not is_bad_logo_url(orig_image_url) and not is_image_used(orig_image_url):
-            try:
-                print("استخدام الصورة الاحتياطية من المصدر بعد التحقق من جودتها...")
-                img = download_and_process_image(orig_image_url, crop_edges=True)
+                print("الترتيب 1: جاري معالجة صورة المصدر الأصلية...")
+                img = download_and_process_image(orig_image_url, crop_edges=True, raw_bytes=preloaded_bytes)
                 save_used_image(orig_image_url)
             except Exception as e:
-                print(f"تخطي الصورة الاحتياطية: {e}")
+                print(f"تخطي صورة المصدر ({e})، الانتقال للخيارات الاحتياطية...")
 
+        # الترتيب 2: البحث في Wikimedia / Pixabay عند فشل أو تكرار صورة المصدر
         if img is None:
-            print("توليد الغلاف الرسمي كخيار أخير...")
+            if not pixabay_url and not wiki_url and ai_data:
+                pixabay_url, pixabay_id, wiki_url = find_candidate_images(ai_data, use_stock_photo, is_sports=is_sports)
+
+            about_person = ai_data.get("about_person", False) is True if ai_data else False
+            fallback_sources = [("wiki", wiki_url, ""), ("pixabay", pixabay_url, pixabay_id)] if about_person else [("pixabay", pixabay_url, pixabay_id), ("wiki", wiki_url, "")]
+
+            for src_type, src_url, src_id in fallback_sources:
+                if img is None and src_url:
+                    try:
+                        label = "Wikimedia Commons" if src_type == "wiki" else "Pixabay"
+                        print(f"الترتيب 2: جاري معالجة صورة بديلة نظيفة من {label}...")
+                        img = download_and_process_image(src_url, crop_edges=False, image_id=src_id)
+                        save_used_image(src_url, image_id=src_id)
+                    except Exception as e:
+                        print(f"تخطي صورة {src_type}: {e}")
+
+        # الترتيب 3: توليد غلاف الموقع الرسمي كخيار أخير
+        if img is None:
+            print("الترتيب 3: توليد الغلاف الرسمي كخيار أخير...")
             img = generate_brand_cover()
 
         webp_io = BytesIO()
@@ -1096,7 +1112,6 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             print(f"تم التأكد من وصول المقال ونشره بنجاح: {confirmed_link}")
             return confirmed_link
         raise
-
 def resume_pending_article():
     state = load_pipeline_state()
     stage = state.get("stage", "")
@@ -1118,9 +1133,14 @@ def resume_pending_article():
         media_id = state.get("media_id")
 
         if not media_id:
-            pixabay_url, pixabay_id, wiki_url = find_candidate_images(ai_data, use_stock)
             img_alt = ai_data.get("image_alt") or ai_data["new_title"]
-            media_id = prepare_and_upload_image(pixabay_url, orig_image_url, img_alt, wiki_url=wiki_url, pixabay_id=pixabay_id)
+            media_id = prepare_and_upload_image(
+                orig_image_url=orig_image_url,
+                alt_text=img_alt,
+                ai_data=ai_data,
+                use_stock_photo=use_stock,
+                is_sports=(cat_id == 130)
+            )
             if media_id == "AUTH_ERROR":
                 return True
             update_pipeline_state("image_ready", media_id=media_id)
@@ -1155,10 +1175,8 @@ def resolve_final_category(category_id, title, text):
         return 128
     return category_id
 
-# أقسام لا يختارها التشغيل اليدوي (Run workflow) ضمن الدورة؛ تبقى في الدورة التلقائية
 MANUAL_SKIP_CATS = {11}
 IS_MANUAL_RUN = os.environ.get("GITHUB_EVENT_NAME", "") == "workflow_dispatch"
-
 def main():
     if resume_pending_article():
         return
@@ -1242,7 +1260,15 @@ def main():
                     pixabay_url, pixabay_id = search_pixabay_image(fallback_queries[0])
                 wiki_url = None if pixabay_url else search_wikimedia_image(fallback_queries[0])
                 img_alt = ai_data.get("image_alt") or ai_data["new_title"]
-                media_id = prepare_and_upload_image(pixabay_url, None, img_alt, wiki_url=wiki_url, pixabay_id=pixabay_id)
+                media_id = prepare_and_upload_image(
+                    orig_image_url=None,
+                    alt_text=img_alt,
+                    ai_data=ai_data,
+                    use_stock_photo=True,
+                    pixabay_url=pixabay_url,
+                    wiki_url=wiki_url,
+                    pixabay_id=pixabay_id
+                )
                 if media_id == "AUTH_ERROR":
                     return
                 update_pipeline_state("image_ready", media_id=media_id)
@@ -1294,6 +1320,7 @@ def main():
                         continue
                     update_pipeline_state("filtered")
                     time.sleep(1)
+
                     vision_bytes, vision_mime = fetch_image_bytes_for_vision(orig_image_url)
                     if vision_bytes:
                         print("تم إرفاق الصورة الأصلية لنموذج Gemini لتحليلها واستخراج كلمات بحث بصرية مطابقة...")
@@ -1342,10 +1369,16 @@ def main():
                         use_stock_photo=category.get("use_stock_photo", True)
                     )
 
-                    pixabay_url, pixabay_id, wiki_url = find_candidate_images(ai_data, category.get("use_stock_photo", True), is_sports=(category["id"] == 130))
-                    print("جاري تجهيز الصورة النظيفة بمقاس 1200x675...")
+                    print("جاري تجهيز الصورة بمقاس 1200x675 بصيغة WebP (الأولوية لصورة المصدر)...")
                     img_alt = ai_data.get("image_alt") or ai_data["new_title"]
-                    media_id = prepare_and_upload_image(pixabay_url, orig_image_url, img_alt, wiki_url=wiki_url, pixabay_id=pixabay_id)
+                    media_id = prepare_and_upload_image(
+                        orig_image_url=orig_image_url,
+                        alt_text=img_alt,
+                        ai_data=ai_data,
+                        use_stock_photo=category.get("use_stock_photo", True),
+                        is_sports=(category["id"] == 130),
+                        preloaded_bytes=vision_bytes
+                    )
                     if media_id == "AUTH_ERROR":
                         return
                     update_pipeline_state("image_ready", media_id=media_id)
@@ -1371,7 +1404,7 @@ def main():
                         return
                     if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
                         print("حصة Gemini مستنفدة، يتوقف البوت وتُعاد المحاولة في الدورة القادمة.")
-                        return    
+                        return
                     time.sleep(1)
                     continue
     print("لم يتم العثور على مقالات مناسبة في هذه الدورة.")
