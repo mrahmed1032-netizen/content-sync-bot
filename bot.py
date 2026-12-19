@@ -88,6 +88,7 @@ CATEGORIES_CONFIG = [
         "id": 5,
         "use_stock_photo": True,
         "feeds": [
+            make_url("justjared.com", "/feed"),
             make_url("sayidaty.net", "/rss.xml"),
             make_url("people.com", "/feed/"),
             make_url("variety.com", "/feed/")
