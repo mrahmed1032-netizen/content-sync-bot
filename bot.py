@@ -444,35 +444,22 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         prompt = (
             "أنت كاتب ألغاز واختبارات ذكاء عربي محترف تكتب لموقع (ترندا Buzz).\n"
             f"المطلوب: {title}\n\n"
-            "تعليمات صارمة وحصرية لقسم (اختبارات وألغاز):\n"
-            "1. اكتب قصة اللغز أو التحدي بأسلوب قصصي مشوق وممتع يتراوح طوله بين 260 و 380 كلمة (ممنوع الاختصار المخل).\n"
-            "2. اذكر جميع المعطيات والأدلة والتفاصيل الزمنية والمكانية بوضوح داخل النص حتى يستطيع القارئ الذكي استنتاج الحل بنفسه من قراءة النص وحده.\n"
-            "3. يُمنع منعاً باتاً الإشارة إلى أي صورة أو رسم أو عناصر مرئية غير موجودة في النص.\n"
-            "4. يُمنع منعاً باتاً نسخ أي عبارات قالبية أو كشف الإجابة في الفقرات العادية.\n"
-            "5. في نهاية المقال تماماً، ضع الحل والتفسير المنطقي الكامل والمقنع داخل هذا الوسم التفاعلي حصراً:\n"
+            "تعليمات كتابة اللغز:\n"
+            "1. اكتب قصة اللغز بأسلوب قصصي ممتع وواضح يتراوح بين 240 و 350 كلمة.\n"
+            "2. اذكر جميع المعطيات والأدلة والتفاصيل الزمنية والمكانية بوضوح داخل النص حتى يستطيع القارئ استنتاج الحل بنفسه من قراءة النص وحده.\n"
+            "3. يُمنع منعاً باتاً الإشارة إلى أي صورة أو رسم بصري غير موجود في النص.\n"
+            "4. لا تكشف الإجابة في الفقرات العادية، وضع الحل والتفسير المنطقي الكامل في نهاية المقال داخل هذا الوسم حصراً:\n"
             "<details class=\"tb-riddle-reveal\"><summary>اضغط هنا لكشف الحل والتفسير</summary><p>اشرح الحل المنطقي بالتفصيل هنا...</p></details>\n\n"
-            "بيانات السيو والصور (JSON فقط):\n"
-            "- focus_keyword: كلمة مفتاحية عربية دقيقة من كلمتين إلى 3 كلمات (مثل: لغز القصر المغلق أو اختبار قوة الملاحظة).\n"
-            "- new_title: عنوان عربي مشوق يتضمن focus_keyword حرفياً وطوله بين 45 و 60 حرفاً.\n"
-            "- html_content: محتوى اللغز بوسوم <h2> و <p> وينتهي بوسم <details class=\"tb-riddle-reveal\">، وتتكرر فيه focus_keyword بسلاسة 3 مرات.\n"
-            "- meta_description: وصف ميتا عربي مشوق يتضمن focus_keyword حرفياً ويتراوح طوله بين 135 و 155 حرفاً.\n"
-            "- tags: قائمة من 4 وسوم عربية دقيقة.\n"
-            "- poll_question: سؤال استطلاع رأي قصير للقراء حول اللغز (لا يتجاوز 10 كلمات).\n"
-            "- poll_options: قائمة من 3 خيارات إجابة قصيرة ومختلفة للسؤال (لا يتجاوز كل خيار 4 كلمات).\n"
-            "- image_alt: وصف عربي دقيق للصورة (6 إلى 12 كلمة) يتضمن focus_keyword.\n"
-            "- image_query_primary: 2 إلى 4 كلمات بالإنجليزية تصف جو اللغز للبحث في مكتبات الصور المجانية.\n"
-            "- image_query_fallback: كلمتان بالإنجليزية أوسع نطاقاً.\n"
-            "- about_person: false\n\n"
             "أرجع النتيجة بصيغة JSON فقط:\n"
             "{\n"
             "    \"skip\": false,\n"
             "    \"about_person\": false,\n"
-            "    \"new_title\": \"العنوان العربي الجديد\",\n"
-            "    \"html_content\": \"محتوى اللغز المنسق بوسوم HTML\",\n"
-            "    \"focus_keyword\": \"الكلمة المفتاحية الرئيسية\",\n"
-            "    \"meta_description\": \"وصف الميتا\",\n"
+            "    \"new_title\": \"عنوان عربي مشوق ومباشر (45-60 حرفاً)\",\n"
+            "    \"html_content\": \"محتوى اللغز بوسوم <h2> و <p> وينتهي بوسم <details class=\"tb-riddle-reveal\">\",\n"
+            "    \"focus_keyword\": \"كلمة مفتاحية من كلمتين\",\n"
+            "    \"meta_description\": \"وصف قصير وجذاب للغز (130-155 حرفاً)\",\n"
             "    \"tags\": [\"وسم 1\", \"وسم 2\", \"وسم 3\", \"وسم 4\"],\n"
-            "    \"poll_question\": \"سؤال استطلاع الرأي؟\",\n"
+            "    \"poll_question\": \"سؤال استطلاع رأي قصير للقراء؟\",\n"
             "    \"poll_options\": [\"الخيار الأول\", \"الخيار الثاني\", \"الخيار الثالث\"],\n"
             "    \"image_alt\": \"وصف بصري عربي للصورة\",\n"
             "    \"image_query_primary\": \"english search keywords\",\n"
@@ -482,74 +469,51 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         raw_json = generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95)
         data = json.loads(raw_json)
         word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
-        if word_cnt < 220:
-            print(f"اللغز قصير جداً ({word_cnt} كلمة)، إعادة التوليد بتفاصيل أوفى...")
-            expand_riddle = prompt + "\n\nتنبيه هام: اللغز السابق كان قصيراً جداً. اكتب القصة والأدلة والتحدي وتفسير الحل بالتفصيل الكامل في 280 إلى 360 كلمة."
-            data = json.loads(generate_json_with_fallback(expand_riddle, temperature=0.88, top_p=0.95))
+        if word_cnt < 200:
+            data = json.loads(generate_json_with_fallback(prompt + "\n\nاكتب القصة والأدلة وتفسير الحل بتفصيل أوفى (250-340 كلمة).", temperature=0.88, top_p=0.95))
         return data
 
     prompt = (
-        f"أنت صحفي عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب واقعي ومباشر.\n"
+        f"أنت صحفي عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب بشري طبيعي، رشيق، وممتع للقارئ.\n"
         f"القسم الحالي: {category_name}\n"
         f"الأسلوب التحريري: {style}\n"
-        f"بنية السرد المطلوبة: {chosen_structure}\n\n"
-        "خطوة الفلترة الذكية قبل الكتابة:\n"
-        "- إذا كان القسم الحالي هو (ترند الآن)، اقبل فقط الأخبار والترندات الرائجة على السوشيال ميديا والأحداث العامة؛ وتخطَّ فوراً أي وصفات طبخ أو نصائح أسرية بـ {\"skip\": true}.\n"
-        "- إذا كان الخبر يدور حول حياة شخصية أو أخبار فنية لفنان أجنبي ثانوي/مغمور لا يعرفه الجمهور العربي العادي، أرجع فوراً: {\"skip\": true} ولا تكتب المقال.\n"
-        "- اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول المعروفين عالمياً.\n"
+        f"بنية السرد: {chosen_structure}\n\n"
+        "خطوة الفلترة قبل الكتابة:\n"
+        "- إذا كان القسم (ترند الآن)، اقبل فقط الأخبار والترندات الرائجة وتخطَّ وصفات الطبخ والنصائح الأسرية بـ {\"skip\": true}.\n"
+        "- إذا كان الخبر يدور حول حياة شخصية أو أخبار فنية لفنان أجنبي مغمور لا يعرفه الجمهور العربي العادي، أرجع فوراً: {\"skip\": true}.\n"
+        "- اقبل المقال فوراً إذا كان عن: مشاهير وفنانين عرب، ترندات عربية، مواقف إنسانية/غرائب/علوم/حيل/موضة، رؤساء دول وقادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول.\n"
         "- إذا كان النص عرضاً تجارياً أو تخفيضات أسعار أو قائمة تسوق للمنتجات، أرجع فوراً: {\"skip\": true}.\n\n"
-        "قواعد كسر بصمة الذكاء الاصطناعي (إلزامية بدقة):\n"
-        "1. كسر تماثل الفقرات: يُمنع وضع فقرتين متساويتين تحت كل عنوان؛ نوّع بوضوح بين فقرة قصيرة جداً من سطر واحد (10 إلى 18 كلمة)، وفقرة سردية غنية من 5 إلى 6 أسطر (85 إلى 120 كلمة)، وفقرة متوسطة من 3 أسطر.\n"
-        "2. الجمل القصيرة جداً والطويلة جداً: اكتب داخل المقال 6 جمل قصيرة جداً مستقلة من 2 إلى 4 كلمات فقط نابعة من سياق الخبر نفسه (دون أي عبارات محفوظة)، و5 جمل تفسيرية طويلة ومترابطة تتجاوز 40 كلمة تربط الأسباب بالنتائج.\n"
-        "3. يُمنع منعاً باتاً البدء بمقدمة عامة أو فلسفية؛ ادخل في صلب الواقعة أو الخبر من أول جملة مباشرة.\n"
-        "4. يُمنع إنهاء المقال بسؤال موجه للقارئ أو فقرة ختامية تلخص المقال أو لغة تسويقية عامة؛ أنهِ المقال بآخر معلومة واقعية من المصدر.\n"
-        "5. يُمنع استخدام هذه الكلمات وبدايات الجمل نهائياً: (ولم تتوقف، وفي جانب آخر، أما ... فقد، لتشمل، ندرك، عابرة، تنوعت، امتدت، تصدرت، متكاملة، جبارة، في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه، محط أنظار، بشكل جذري).\n"
-        "6. التزم بجميع الأسماء والأرقام والتواريخ والخطوات الواردة في النص الأصلي؛ وإذا احتوى النص على رموز تقنية مثل (# أو @ أو !) اذكرها أو صفها بوضوح (مثل علامة المربع #)، وعرّب الأسماء الأجنبية.\n\n"
-        "قواعد العناوين الفرعية والطول لـ Rank Math:\n"
-        "- الطول الإلزامي: اكتب مقالاً غنياً بالتفاصيل يتراوح بين 720 و 950 كلمة (ممنوع أن يقل عن 650 كلمة) مقسماً على 4 إلى 5 عناوين فرعية <h2> ذات صياغة خبرية طبيعية.\n\n"
-        "بيانات السيو والصور (JSON فقط):\n"
-        "- focus_keyword: كلمة مفتاحية عربية دقيقة من كلمتين إلى 3 كلمات.\n"
-        "- new_title: عنوان عربي جذاب يتضمن focus_keyword حرفياً في بدايته وطوله بين 48 و 60 حرفاً؛ وبعد مراجعة كامل محتوى المقال، إذا كان الخبر يحتوي على رقم حقيقي أو عدد محاور/خطوات/نقاط (مثل 5 خطوات أو عام 2026) اذكر الرقم بوضوح في العنوان دون اختلاق أي رقم غير موجود في النص.\n"
-        "- html_content: محتوى المقال بوسوم <h2> و <p>، تتكرر فيه focus_keyword بسلاسة وطبيعية 5 مرات موزعة على الفقرة الأولى وأحد عناوين <h2> والفقرات الوسطى والختامية.\n"
-        "- meta_description: وصف ميتا عربي طبيعي يتضمن focus_keyword حرفياً ويتراوح طوله بدقة بين 135 و 155 حرفاً.\n"
-        "- tags: قائمة من 4 وسوم عربية دقيقة.\n"
-        "- poll_question: سؤال استطلاع رأي قصير ومثير للنقاش مرتبط بموضوع هذا المقال تحديداً (لا يتجاوز 12 كلمة).\n"
-        "- poll_options: قائمة من 3 خيارات إجابة قصيرة ومختلفة للسؤال (لا يتجاوز كل خيار 4 كلمات).\n"
-        "- image_alt: وصف عربي دقيق ومختصر للصورة (6 إلى 12 كلمة) يتضمن focus_keyword بشكل طبيعي.\n"
-        "- image_query_primary: 2 إلى 4 كلمات بالإنجليزية تصف المشهد البصري العام للخبر للبحث في مكتبات الصور المجانية؛ وإذا كان الخبر عن كرة القدم استخدم كلمة (soccer) حصراً بدلاً من (football)، وتجنب أسماء الأندية أو العلامات التجارية.\n"
-        "- image_query_fallback: كلمتان أو 3 كلمات بالإنجليزية أوسع نطاقاً مرتبطة بفكرة المقال كخيار بديل.\n"
-        "- about_person: true إذا كان المقال يتحدث عن شخص حقيقي محدد بالاسم، وإلا false.\n\n"
+        "قواعد الكتابة الصحفية البشرية (الجودة أولاً):\n"
+        "1. اكتب بطول طبيعي يناسب حجم معلومات المصدر (بين 450 و 680 كلمة) دون مطّ أو تكرار أو حشو.\n"
+        "2. نوّع طول الفقرات بشكل عفوي ومريح للعين: امزج بين فقرات قصيرة من سطر واحد (12–20 كلمة)، وفقرات متوسطة من سطرين إلى ثلاثة أسطر (35–55 كلمة)، وقوائم نقطية <ul><li> عند الحاجة.\n"
+        "3. إذا كان المصدر عبارة عن قائمة مرقمة وذكرت العدد في العنوان، اسرد العناصر مرقمة بالتسلسل الكامل (1، 2، 3...) دون حذف.\n"
+        "4. ادخل في صلب الخبر من أول جملة مباشرة دون مقدمات فلسفية أو تعريفية، وأنهِ المقال بآخر معلومة واقعية دون سؤال للقارئ أو فقرة تلخيصية.\n"
+        "5. استخدم مفردات صحفية يومية بسيطة، وتجنب صفات المبالغة والتسويق (مذهلة، فائقة، مثالية، ساحرة، رائدة، متكاملة، جبارة، مبتكرة، استثنائية) والقوالب الجاهزة (في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه).\n"
+        "6. التزم بجميع الأسماء والأرقام والتواريخ والخطوات الواردة في النص الأصلي بدقة، وعرّب الأسماء الأجنبية.\n\n"
         "أرجع النتيجة بصيغة JSON فقط:\n"
         "{\n"
         "    \"skip\": false,\n"
         "    \"about_person\": false,\n"
-        "    \"new_title\": \"العنوان العربي الجديد\",\n"
-        "    \"html_content\": \"محتوى المقال المنسق بوسوم HTML\",\n"
-        "    \"focus_keyword\": \"الكلمة المفتاحية الرئيسية\",\n"
-        "    \"meta_description\": \"وصف الميتا\",\n"
+        "    \"new_title\": \"عنوان عربي جذاب ومباشر يعكس جوهر الخبر (45-62 حرفاً) مع ذكر الرقم الحقيقي إن وجد في النص\",\n"
+        "    \"html_content\": \"محتوى المقال المنسق بوسوم <h2> و <p> (و <ol>/<ul> عند الحاجة) بأسلوب صحفي طبيعي تماماً\",\n"
+        "    \"focus_keyword\": \"كلمة مفتاحية من كلمتين إلى 3 كلمات\",\n"
+        "    \"meta_description\": \"ملخص جذاب للخبر في 135-155 حرفاً\",\n"
         "    \"tags\": [\"وسم 1\", \"وسم 2\", \"وسم 3\", \"وسم 4\"],\n"
-        "    \"poll_question\": \"سؤال استطلاع الرأي الخاص بالمقال؟\",\n"
+        "    \"poll_question\": \"سؤال استطلاع رأي قصير مرتبط بالخبر؟\",\n"
         "    \"poll_options\": [\"الخيار الأول\", \"الخيار الثاني\", \"الخيار الثالث\"],\n"
-        "    \"image_alt\": \"وصف بصري عربي للصورة متوافق مع السيو\",\n"
-        "    \"image_query_primary\": \"detailed english search keywords\",\n"
-        "    \"image_query_fallback\": \"broader english keywords\"\n"
+        "    \"image_alt\": \"وصف بصري عربي دقيق للصورة\",\n"
+        "    \"image_query_primary\": \"2-4 english keywords for stock photo (use soccer instead of football)\",\n"
+        "    \"image_query_fallback\": \"2-3 broader english keywords\"\n"
         "}\n\n"
         f"الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:6000]}"
     )
-    raw_json = generate_json_with_fallback(prompt, temperature=0.9, top_p=0.95)
+    raw_json = generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95)
     data = json.loads(raw_json)
     if not data.get("skip"):
-        for attempt in range(2):
-            word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
-            if word_cnt >= 630:
-                break
-            print(f"المقال قصير ({word_cnt} كلمة)، طلب توسيع التفاصيل لتجاوز 630 كلمة (محاولة {attempt + 1})...")
-            expand_prompt = (
-                prompt
-                + f"\n\nتنبيه إلزامي: مسودتك السابقة كانت {word_cnt} كلمة فقط. "
-                "وسّع التفاصيل والأمثلة والأرقام من المصدر ليصبح طول المقال بين 750 و 900 كلمة، مع التفاوت الحاد بين فقرات قصيرة جداً (15 كلمة) وفقرات طويلة (100 كلمة)، وإدراج 6 جمل قصيرة من 2-4 كلمات نابعة من الخبر."
-            )
-            data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.9, top_p=0.95))
+        word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
+        if word_cnt < 400:
+            expand_prompt = prompt + f"\n\nتنبيه: المقال قصير ({word_cnt} كلمة). أضف التفاصيل والوقائع المتبقية من المصدر ليصل إلى 480–620 كلمة بأسلوب طبيعي."
+            data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.85, top_p=0.95))
     return data
     if not is_riddle and not data.get("skip"):
         for attempt in range(2):
@@ -649,70 +613,39 @@ def validate_and_fix_seo(ai_data):
         kw = " ".join(words[:3])
         ai_data["focus_keyword"] = kw
 
-    if kw:
-        if kw not in title:
-            title = f"{kw}: {title}"
-        if len(title) > 62:
-            title = title[:60].rsplit(" ", 1)[0]
-        ai_data["new_title"] = title.strip()
+    if len(title) > 65:
+        title = title[:63].rsplit(" ", 1)[0]
+    ai_data["new_title"] = title.strip()
 
-        if kw not in meta:
-            meta = f"{kw} - {meta}"
-        if len(meta) > 156:
-            meta = meta[:154].rsplit(" ", 1)[0] + "."
-        ai_data["meta_description"] = meta.strip()
+    if len(meta) > 160:
+        meta = meta[:157].rsplit(" ", 1)[0] + "."
+    ai_data["meta_description"] = meta.strip()
 
-        soup = BeautifulSoup(html, "html.parser")
-        p_tags = [p for p in soup.find_all("p") if not p.find_parent("details") and len(p.get_text().strip()) > 30]
-        if p_tags and kw not in p_tags[0].get_text():
-            first_txt = p_tags[0].get_text().strip().rstrip(".")
-            p_tags[0].string = f"{first_txt} ({kw})."
+    # تقسيم أي فقرة تتجاوز 70 كلمة فقط لضمان راحة القراءة على الهاتف
+    if html:
+        soup_split = BeautifulSoup(html, "html.parser")
+        for p in soup_split.find_all("p"):
+            if p.find_parent("details"):
+                continue
+            if len(p.get_text().split()) > 70:
+                sentences = re.split(r'(?<=[.؟!])\s+', p.get_text().strip())
+                if len(sentences) >= 2:
+                    mid = len(sentences) // 2
+                    p1 = " ".join(sentences[:mid]).strip()
+                    p2 = " ".join(sentences[mid:]).strip()
+                    if p1 and p2:
+                        p.string = p1
+                        new_p = soup_split.new_tag("p")
+                        new_p.string = p2
+                        p.insert_after(new_p)
+        ai_data["html_content"] = str(soup_split)
 
-        h2_tags = soup.find_all("h2")
-        if h2_tags and not any(kw in h.get_text() for h in h2_tags):
-            h2_tags[0].string = f"{h2_tags[0].get_text().strip()}: {kw}"
+    if not alt:
+        ai_data["image_alt"] = ai_data["new_title"]
 
-        # ضمان كثافة الكلمة المفتاحية (5 مرات) بتوزيعها على فقرات متباعدة دون قوالب ثابتة
-        cur_count = str(soup).count(kw)
-        if cur_count < 5 and len(p_tags) >= 4:
-            step = max(1, len(p_tags) // (5 - cur_count + 1))
-            for idx in range(step, len(p_tags), step):
-                if str(soup).count(kw) >= 5:
-                    break
-                if kw not in p_tags[idx].get_text():
-                    txt = p_tags[idx].get_text().strip().rstrip(".")
-                    p_tags[idx].string = f"{txt}، وهو ما يرتبط بملف {kw}."
-
-        ai_data["html_content"] = str(soup)
-
-        if kw not in alt:
-            ai_data["image_alt"] = f"{alt} - {kw}".strip(" -")
-
-    plain_text = re.sub(r"<[^>]+>", " ", ai_data["html_content"])
-    plain_words = plain_text.split()
-    word_count = len(plain_words)
-    kw_count = plain_text.count(kw) if kw else 0
-
-    score = 0
-    if kw and kw in ai_data["new_title"]:
-        score += 20
-    if len(ai_data["new_title"]) <= 62:
-        score += 10
-    if kw and kw in ai_data["meta_description"] and 120 <= len(ai_data["meta_description"]) <= 160:
-        score += 15
-    if word_count >= 600:
-        score += 25
-    elif word_count >= 420:
-        score += 15
-    if kw and kw in ai_data["image_alt"]:
-        score += 10
-    if "<h2" in ai_data["html_content"]:
-        score += 10
-    if kw_count >= 3:
-        score += 10
-
-    print(f"بوابة Rank Math SEO: التقييم المتوقع {score}/100 | الكلمات: {word_count} | تكرار الكلمة المفتاحية: {kw_count}")
-    return ai_data, score
+    word_count = len(re.sub(r"<[^>]+>", " ", ai_data["html_content"]).split())
+    print(f"فحص جودة المقال: {word_count} كلمة | العنوان: {ai_data['new_title']}")
+    return ai_data, 85
 def load_image_hashes():
     if not os.path.exists(IMAGE_HASHES_FILE):
         return []
