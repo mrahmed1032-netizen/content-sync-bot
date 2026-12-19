@@ -492,7 +492,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                 err_str = str(e)
                 if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
                     m = re.search(r"retry in ([\d.]+)s", err_str)
-                    wait = min(float(m.group(1)) + 2, 45) if m else 25
+                    wait = min(float(m.group(1)) + 2, 65) if m else 25
                     print(f"تجاوز حد الطلبات، انتظار {wait:.0f} ثانية ثم إعادة المحاولة...")
                     time.sleep(wait)
                     continue
