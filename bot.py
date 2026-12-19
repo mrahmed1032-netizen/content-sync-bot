@@ -1235,7 +1235,6 @@ def main():
             except Exception as e:
                 print(f"تعذر توليد اللغز: {e}")
                 continue
-
         for feed_url in category["feeds"]:
             feed = parse_rss_safely(feed_url)
             for entry in feed.entries[:6]:
@@ -1244,6 +1243,9 @@ def main():
                 if not link or link in posted_urls:
                     continue
                 if looks_like_deal(link, entry_title):
+                    save_posted_url(link)
+                    continue
+                if re.search(r"(^live[:\s]|recap|live blog|live-blog|liveblog|/live/)", (entry_title + " " + link).lower()):
                     save_posted_url(link)
                     continue
 
