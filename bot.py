@@ -515,32 +515,6 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
             expand_prompt = prompt + f"\n\nتنبيه: المقال قصير ({word_cnt} كلمة). أضف التفاصيل والوقائع المتبقية من المصدر ليصل إلى 480–620 كلمة بأسلوب طبيعي."
             data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.85, top_p=0.95))
     return data
-    if not is_riddle and not data.get("skip"):
-        for attempt in range(2):
-            word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
-            if word_cnt >= 630:
-                break
-            print(f"المقال قصير ({word_cnt} كلمة)، طلب توسيع التفاصيل لتجاوز 630 كلمة (محاولة {attempt + 1})...")
-            expand_prompt = (
-                prompt
-                + f"\n\nتنبيه إلزامي: مسودتك السابقة كانت {word_cnt} كلمة فقط. "
-                "وسّع التفاصيل والأمثلة والأرقام من المصدر ليصبح طول المقال بين 750 و 900 كلمة، مع التفاوت الحاد بين فقرات قصيرة جداً (15 كلمة) وفقرات طويلة (100 كلمة)، وإدراج 6 جمل قصيرة من 2-4 كلمات."
-            )
-            data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.9, top_p=0.95))
-    return data
-    if not is_riddle and not data.get("skip"):
-        for attempt in range(2):
-            word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
-            if word_cnt >= 630:
-                break
-            print(f"المقال قصير ({word_cnt} كلمة)، طلب توسيع التفاصيل لتجاوز 630 كلمة (محاولة {attempt + 1})...")
-            expand_prompt = (
-                prompt
-                + f"\n\nتنبيه إلزامي: مسودتك السابقة كانت {word_cnt} كلمة فقط. "
-                "وسّع التفاصيل والأمثلة والأرقام من المصدر ليصبح طول المقال بين 750 و 900 كلمة، مع التفاوت الحاد بين فقرات قصيرة جداً (15 كلمة) وفقرات طويلة (100 كلمة)، وإدراج 6 جمل قصيرة من 2-4 كلمات."
-            )
-            data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.9, top_p=0.95))
-    return data
     
 def has_foreign_letters(ai_data):
     parts = [ai_data.get(k, "") for k in ("new_title", "html_content", "focus_keyword", "meta_description")]
