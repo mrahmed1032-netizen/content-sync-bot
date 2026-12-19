@@ -495,7 +495,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False, i
         raw_json = generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95)
         data = json.loads(raw_json)
         word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
-        if word_cnt < 200:
+        if word_cnt < 400 and len(content) > 3000:
             data = json.loads(generate_json_with_fallback(prompt + "\n\nاكتب القصة والأدلة وتفسير الحل بتفصيل أوفى (250-340 كلمة).", temperature=0.88, top_p=0.95))
         return data
 
@@ -1240,7 +1240,7 @@ def main():
                         save_posted_url(link)
                         continue
                     print(f"عينة النص المستخرج ({len(raw_text.strip())} حرف): {raw_text.strip()[:200]}...")
-                    if len(raw_text.strip()) < 450:
+                    if len(raw_text.strip()) < 900:
                         print("تم تخطي الخبر لقِصر المادة المستخرجة.")
                         save_posted_url(link)
                         continue
