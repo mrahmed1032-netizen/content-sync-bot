@@ -976,6 +976,56 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
                         save_used_image(src_url, image_id=src_id)
                     except Exception as e:
                         print(f"تخطي صورة {src_type}: {e}")
+                                # الترتيب 3: توليد غلاف الموقع الرسمي كخيار أخير
+        if img is None:
+            print("الترتيب 3: توليد الغلاف الرسمي كخيار أخير...")
+            img = generate_brand_cover()
+
+        webp_io = BytesIO()
+        img.save(webp_io, format="WEBP", quality=80)
+        webp_data = webp_io.getvalue()
+
+        raw_slug = (ai_data.get("image_query_primary") if ai_data else "") or "news-photo"
+        clean_slug = re.sub(r"[^a-zA-Z0-9]+", "-", raw_slug.lower()).strip("-")[:45] or "news-photo"
+        filename_webp = f"{clean_slug}-{random.randint(100, 999)}.webp"
+
+        media_endpoint = f"{WP_URL}/wp-json/wp/v2/media"
+        headers_wp = {
+            **WP_HEADERS,
+            "Content-Disposition": f'attachment; filename="{filename_webp}"',
+            "Content-Type": "image/webp"
+        }
+        wp_res = requests.post(
+            media_endpoint,
+            headers=headers_wp,
+            data=webp_data,
+            auth=(WP_USER, WP_APP_PASS),
+            timeout=20
+        )
+        if wp_res.status_code == 401:
+            print("خطأ 401: تأكد من اسم المستخدم وكلمة مرور التطبيقات في ووردبريس!")
+            return "AUTH_ERROR"
+        wp_res.raise_for_status()
+        media_id = wp_res.json().get("id")
+
+        if media_id and alt_text:
+            meta_payload = {
+                "alt_text": alt_text,
+                "title": alt_text,
+                "caption": alt_text
+            }
+            requests.post(
+                f"{media_endpoint}/{media_id}",
+                headers=WP_HEADERS,
+                json=meta_payload,
+                auth=(WP_USER, WP_APP_PASS),
+                timeout=10
+            )
+        return media_id
+    except Exception as e:
+        print(f"تعذر رفع الصورة: {type(e).__name__}")
+        return None
+
 def get_or_create_tags(tag_names):
     tag_ids = []
     tags_endpoint = f"{WP_URL}/wp-json/wp/v2/tags"
