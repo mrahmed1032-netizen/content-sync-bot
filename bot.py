@@ -529,6 +529,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
             )
             data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.9, top_p=0.95))
     return data
+    
 def has_foreign_letters(ai_data):
     parts = [ai_data.get(k, "") for k in ("new_title", "html_content", "focus_keyword", "meta_description")]
     parts += ai_data.get("tags", [])
@@ -1237,7 +1238,7 @@ def main():
                 try:
                     update_pipeline_state("found", url=link, title=entry_title, category_id=category["id"], category=category["name"])
                     raw_text, final_url, orig_image_url = fetch_article_data(link, entry.get("summary", ""))
-                                        if looks_like_deal(final_url, entry_title, raw_text):
+                    if looks_like_deal(final_url, entry_title, raw_text):
                         print("تم تخطي المقال لأنه عرض تجاري أو تخفيضات.")
                         save_posted_url(link)
                         continue
