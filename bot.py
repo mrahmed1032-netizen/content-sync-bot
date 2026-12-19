@@ -481,7 +481,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                     contents=contents,
                     config=cfg
                 )
-                return response.text
+    return response.text
             except Exception as e:
                 last_err = e
                 err_str = str(e)
