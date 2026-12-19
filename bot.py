@@ -1338,6 +1338,9 @@ def main():
                     print(f"حدث خطأ أثناء معالجة المقال ({link}): {e}")
                     if "401" in str(e):
                         return
+                    if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+                        print("حصة Gemini مستنفدة، يتوقف البوت وتُعاد المحاولة في الدورة القادمة.")
+                        return    
                     time.sleep(1)
                     continue
     print("لم يتم العثور على مقالات مناسبة في هذه الدورة.")
