@@ -291,7 +291,7 @@ def is_bad_logo_url(url):
     return any(k in u for k in bad_keywords)
 
 def fetch_article_data(url, summary):
-        html_text = ""
+    html_text = ""
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml",
