@@ -495,7 +495,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False, i
         raw_json = generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95)
         data = json.loads(raw_json)
         word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
-        if word_cnt < 400 and len(content) > 3000:
+        if word_cnt < 200:
             data = json.loads(generate_json_with_fallback(prompt + "\n\nاكتب القصة والأدلة وتفسير الحل بتفصيل أوفى (250-340 كلمة).", temperature=0.88, top_p=0.95))
         return data
 
@@ -518,10 +518,6 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False, i
         "6. انقل كل رقم وتاريخ واسم كما ورد في المصدر تماماً، ولا تحسب أرقاماً جديدة ولا تخمّن سنة. ولا تترجم حرفياً أي عبارة تبدو غريبة، وترجمها بمكافئها العربي المعروف، مثل: ranking title = لقب في بطولات التصنيف (وليس تصدّر الترتيب)، chronological age = العمر الزمني، longevity = طول العمر، local time = بتوقيت المدينة المذكورة (لندن مثلاً). وعرّب الأسماء الأجنبية بحسب نطقها.\n"
         "7. لا تتجاوز 3 اقتباسات مباشرة من تصريحات المصدر، ولخّص الباقي بكلماتك، وانسب التصريحات صراحة في النص (مثل: في تصريحات لسكاي سبورتس). ولا تقسّم الاقتباس الواحد على فقرتين.\n"
         "8. إذا كان المصدر مقالاً طويلاً (تحليلاً أو قصة أو وصفاً) فغيّر عناوينه الفرعية وبداية المقال، ولا تنقل حكاياته وأمثلته الخاصة. أما الأخبار القصيرة فتبقى قريبة من تسلسلها.\n\n"
-        "9. لا تضف أي معلومة أو رأي أو ردود فعل أو خلفية غير مذكورة في المصدر. وإن كان المصدر قصيراً فاكتب مقالاً قصيراً.\n"
-        "10. لا تنقل تشبيهات الكاتب ونكاته وأمثلته الخاصة، وإذا كان عنوان المقال سؤالاً فأجب عنه في خاتمة المقال بما ورد في المصدر، وانسب الآراء إلى أصحابها.\n"
-        "11. إذا كان الموضوع متجراً أو خدمة محلية في مدينة أمريكية، أو عرفاً اجتماعياً غربياً لا يهم القارئ العربي (مثل تطبيقات الدفع الأمريكية)، فأرجع {\"skip\": true}.\n"
-        "12. في image_alt صف ما يظهر فعلاً في الصورة، ولا تذكر أماكن أو أشخاصاً غير ظاهرين.\n"
         "تعليمات تحليل الصورة واختيار كلمات البحث البصرية:\n"
         "- إذا كانت هناك صورة مرفقة من المصدر، تفحّص عناصرها البصرية بدقة (الأشخاص، المكان، الأشياء، الأجواء) وادمج وصفها مع موضوع المقال لصياغة image_query_primary و image_query_fallback بحيث تجلب صورة بديلة قريبة جداً في الشكل والمعنى من الصورة الأصلية.\n"
         "- إذا أظهرت الصورة الأصلية أو تضمن العنوان شخصية حقيقية معروفة (فنان، لاعب، سياسي، ملياردير)، اجعل about_person: true وضع اسم تلك الشخصية بالإنجليزية في image_query_primary للبحث عنها في Wikimedia Commons.\n\n"
@@ -546,7 +542,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False, i
     data = json.loads(raw_json)
     if not data.get("skip"):
         word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
-        if word_cnt < 400:
+        if word_cnt < 400 and len(content) > 3000:
             expand_prompt = prompt + f"\n\nتنبيه: المقال قصير ({word_cnt} كلمة). أضف التفاصيل والوقائع المتبقية من المصدر ليصل إلى 480–620 كلمة بأسلوب طبيعي."
             data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.85, top_p=0.95))
     return data
@@ -1124,6 +1120,10 @@ def resolve_final_category(category_id, title, text):
         return 128
     return category_id
 
+# أقسام لا يختارها التشغيل اليدوي (Run workflow) ضمن الدورة؛ تبقى في الدورة التلقائية
+MANUAL_SKIP_CATS = {11}
+IS_MANUAL_RUN = os.environ.get("GITHUB_EVENT_NAME", "") == "workflow_dispatch"
+
 def main():
     if resume_pending_article():
         return
@@ -1152,6 +1152,10 @@ def main():
             ((cat_idx + i) % len(CATEGORIES_CONFIG), CATEGORIES_CONFIG[(cat_idx + i) % len(CATEGORIES_CONFIG)])
             for i in range(len(CATEGORIES_CONFIG))
         ]
+
+    if IS_MANUAL_RUN and not target_cat:
+        categories_to_check = [(i, c) for i, c in categories_to_check if c["id"] not in MANUAL_SKIP_CATS]
+        print("تشغيل يدوي: تم استثناء الأقسام الخاصة من هذه الدورة، ولن تتحرك الدورة التلقائية.")
 
     for current_idx, category in categories_to_check:
         print(f"جاري فحص قسم: {category['name']} (ID: {category['id']})")
@@ -1211,7 +1215,7 @@ def main():
                 update_pipeline_state("publishing")
                 tag_ids = get_or_create_tags(ai_data.get("tags", []))
                 post_link = publish_to_wordpress(ai_data, category["id"], media_id, tag_ids, "فريق تحرير ترندا Buzz", WP_URL)
-                if not target_cat:
+                if not target_cat and not IS_MANUAL_RUN:
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                 clear_pipeline_state(completed_link=post_link)
                 print(f"تم نشر اللغز/الاختبار بنجاح! الرابط: {post_link}")
@@ -1318,7 +1322,7 @@ def main():
                     post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url)
                     save_posted_url(link)
                     print(f"رابط المصدر للمراجعة: {final_url}")
-                    if not target_cat:
+                    if not target_cat and not IS_MANUAL_RUN:
                         save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                     clear_pipeline_state(completed_link=post_link)
                     print(f"تم النشر بنجاح! الرابط: {post_link}")
