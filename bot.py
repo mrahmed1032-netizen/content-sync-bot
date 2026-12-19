@@ -375,12 +375,26 @@ def is_topic_relevant(category_id, title, text):
         return False, "لا يحتوي على كلمات مفتاحية مطابقة للقسم"
     return True, "متوافق"
 
-def looks_like_deal(url, title):
+def looks_like_deal(url, title, text=""):
     path = urllib.parse.urlparse(url).path.lower()
     t = (title or "").lower()
-    url_hits = ("/ad/", "/deals", "/deal-", "/coupon", "/promo-code", "/promo-codes", "/gift-guide", "/black-friday", "/cyber-monday", "/sale", "/affiliate")
-    title_hits = ("% off", "on sale", "sale:", "discount", "deal:", "deals:", "coupon", "promo code", "price drop", "black friday", "cyber monday", "best deals")
-    return any(h in path for h in url_hits) or any(h in t for h in title_hits)
+    body = (text or "")[:1500].lower()
+    url_hits = (
+        "/ad/", "/deals", "/deal-", "/coupon", "/promo-code", "/promo-codes",
+        "/gift-guide", "/black-friday", "/cyber-monday", "/sale", "/affiliate", "/shopping"
+    )
+    title_hits = (
+        "% off", "on sale", "sale:", "discount", "deal:", "deals:", "coupon",
+        "promo code", "price drop", "black friday", "cyber monday", "best deals",
+        "tech deals", "deals of the week", "lowest price", "save $"
+    )
+    if any(h in path for h in url_hits) or any(h in t for h in title_hits):
+        return True
+    if body:
+        discount_signals = len(re.findall(r"(\d+%\s*off|save\s*\$\d+|down\s*from\s*\$\d+|was\s*\$\d+|promo\s*code|affiliate\s*commission)", body))
+        if discount_signals >= 2:
+            return True
+    return False
 
 NARRATIVE_MODES = [
     "ابدأ فوراً بالحدث أو النتيجة الأهم في جملة خبرية قصيرة ومباشرة دون أي تمهيد عام، ثم انتقل إلى الخلفية والتفاصيل بأسلوب صحفي متدفق يمزج بين الجمل القصيرة المباشرة والجمل التفسيرية الغنية.",
@@ -489,6 +503,19 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
     )
     raw_json = generate_json_with_fallback(prompt, temperature=0.9, top_p=0.95)
     data = json.loads(raw_json)
+    if not is_riddle and not data.get("skip"):
+        for attempt in range(2):
+            word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
+            if word_cnt >= 630:
+                break
+            print(f"المقال قصير ({word_cnt} كلمة)، طلب توسيع التفاصيل لتجاوز 630 كلمة (محاولة {attempt + 1})...")
+            expand_prompt = (
+                prompt
+                + f"\n\nتنبيه إلزامي: مسودتك السابقة كانت {word_cnt} كلمة فقط. "
+                "وسّع التفاصيل والأمثلة والأرقام من المصدر ليصبح طول المقال بين 750 و 900 كلمة، مع التفاوت الحاد بين فقرات قصيرة جداً (15 كلمة) وفقرات طويلة (100 كلمة)، وإدراج 6 جمل قصيرة من 2-4 كلمات."
+            )
+            data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.9, top_p=0.95))
+    return data
     if not is_riddle and not data.get("skip"):
         for attempt in range(2):
             word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
@@ -1210,6 +1237,10 @@ def main():
                 try:
                     update_pipeline_state("found", url=link, title=entry_title, category_id=category["id"], category=category["name"])
                     raw_text, final_url, orig_image_url = fetch_article_data(link, entry.get("summary", ""))
+                                        if looks_like_deal(final_url, entry_title, raw_text):
+                        print("تم تخطي المقال لأنه عرض تجاري أو تخفيضات.")
+                        save_posted_url(link)
+                        continue
                     print(f"عينة النص المستخرج ({len(raw_text.strip())} حرف): {raw_text.strip()[:200]}...")
                     if len(raw_text.strip()) < 450:
                         print("تم تخطي الخبر لقِصر المادة المستخرجة.")
