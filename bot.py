@@ -309,7 +309,6 @@ def fetch_article_data(url, summary):
         "Accept": "text/html,application/xhtml+xml",
         "Accept-Language": "en-US,en;q=0.9",
     }
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     full_text = ""
     final_url = url
     orig_image_url = None
