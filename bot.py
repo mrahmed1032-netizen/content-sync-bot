@@ -411,6 +411,23 @@ GEMINI_MODELS_CHAIN = [
 ]
 
 def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95):
+def fetch_image_bytes_for_vision(url):
+    if not url or is_bad_logo_url(url):
+        return None, None
+    try:
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+        res = requests.get(url, headers=headers, timeout=7)
+        res.raise_for_status()
+        ctype = res.headers.get("Content-Type", "image/jpeg").split(";")[0].strip().lower()
+        if not ctype.startswith("image/") or "svg" in ctype or "gif" in ctype:
+            return None, None
+        if len(res.content) > 4 * 1024 * 1024:
+            return None, None
+        return res.content, ctype
+    except Exception:
+        return None, None
+
+def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=None, image_mime="image/jpeg"):
     client = genai.Client(api_key=GEMINI_API_KEY)
     last_err = None
     for model_name in GEMINI_MODELS_CHAIN:
@@ -422,9 +439,17 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95):
                     top_p=top_p,
                     max_output_tokens=4096
                 )
+                if image_bytes:
+                    contents = [
+                        types.Part.from_bytes(data=image_bytes, mime_type=image_mime),
+                        prompt
+                    ]
+                else:
+                    contents = prompt
+
                 response = client.models.generate_content(
                     model=model_name,
-                    contents=prompt,
+                    contents=contents,
                     config=cfg
                 )
                 return response.text
@@ -439,7 +464,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95):
                     break
                 raise
     raise last_err
-def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
+def rewrite_with_gemini(title, content, style, category_name, is_riddle=False, image_bytes=None, image_mime="image/jpeg"):
     chosen_structure = random.choice(NARRATIVE_MODES)
 
     if is_riddle:
@@ -493,6 +518,9 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         "5. استخدم مفردات صحفية يومية بسيطة، وتجنب صفات المبالغة والتسويق (مذهلة، فائقة، مثالية، ساحرة، رائدة، متكاملة، جبارة، مبتكرة، استثنائية) والقوالب الجاهزة (في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه).\n"
         "6. التزم بجميع الأسماء والأرقام والتواريخ والخطوات الواردة في النص الأصلي بدقة، وعرّب الأسماء الأجنبية.\n\n"
         "أرجع النتيجة بصيغة JSON فقط:\n"
+        "تعليمات تحليل الصورة واختيار كلمات البحث البصرية:\n"
+        "- إذا كانت هناك صورة مرفقة من المصدر، تفحّص عناصرها البصرية بدقة (الأشخاص، المكان، الأشياء، الأجواء) وادمج وصفها مع موضوع المقال لصياغة image_query_primary و image_query_fallback بحيث تجلب صورة بديلة قريبة جداً في الشكل والمعنى من الصورة الأصلية.\n"
+        "- إذا أظهرت الصورة الأصلية أو تضمن العنوان شخصية حقيقية معروفة (فنان، لاعب، سياسي، ملياردير)، اجعل about_person: true وضع اسم تلك الشخصية بالإنجليزية في image_query_primary للبحث عنها في Wikimedia Commons.\n\n"
         "{\n"
         "    \"skip\": false,\n"
         "    \"about_person\": false,\n"
@@ -509,7 +537,7 @@ def rewrite_with_gemini(title, content, style, category_name, is_riddle=False):
         "}\n\n"
         f"الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:6000]}"
     )
-    raw_json = generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95)
+    raw_json = generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=image_bytes, image_mime=image_mime)
     data = json.loads(raw_json)
     if not data.get("skip"):
         word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
@@ -1212,6 +1240,11 @@ def main():
                         save_posted_url(link)
                         continue
                     update_pipeline_state("filtered")
+                    time.sleep(1)
+                    vision_bytes, vision_mime = fetch_image_bytes_for_vision(orig_image_url)
+                    if vision_bytes:
+                        print("تم إرفاق الصورة الأصلية لنموذج Gemini لتحليلها واستخراج كلمات بحث بصرية مطابقة...")
+                    ai_data = rewrite_with_gemini(entry_title, raw_text, category["style"], category["name"], is_riddle=False, image_bytes=vision_bytes, image_mime=vision_mime)
 
                     time.sleep(1)
                     ai_data = rewrite_with_gemini(entry_title, raw_text, category["style"], category["name"], is_riddle=False)
