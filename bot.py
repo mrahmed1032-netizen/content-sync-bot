@@ -1000,7 +1000,6 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
             "Content-Type": "image/webp"
         }
         wp_res = requests.post(
-        wp_res = requests.post(
             media_endpoint,
             headers=headers_wp,
             data=webp_data,
