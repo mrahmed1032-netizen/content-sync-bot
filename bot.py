@@ -1270,7 +1270,7 @@ def main():
                         save_posted_url(link)
                         continue
                     print(f"عينة النص المستخرج ({len(raw_text.strip())} حرف): {raw_text.strip()[:200]}...")
-                    if len(raw_text.strip()) < 900:
+                    if len(raw_text.strip()) < 800:
                         print("تم تخطي الخبر لقِصر المادة المستخرجة.")
                         save_posted_url(link)
                         continue
