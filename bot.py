@@ -79,8 +79,9 @@ CATEGORIES_CONFIG = [
         "feeds": [
             make_url("feeds.bbci.co.uk", "/sport/football/rss.xml"),
             make_url("espn.com", "/espn/rss/soccer/news"),
-            make_url("skysports.com", "/rss/12040")
-        ],
+            make_url("skysports.com", "/rss/12040"),
+            make_url("talksport.com", "/football/premier-league/feed)
+            ],
         "style": "أسلوب رياضي حيوي وسريع يركز على الوقائع والأرقام وتصريحات اللاعبين والمدربين."
     },
     {
