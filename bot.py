@@ -59,7 +59,8 @@ CATEGORIES_CONFIG = [
         "feeds": [
             make_url("aljazeera.com", "/xml/rss/middleeast.xml"),
             make_url("france24.com", "/en/middle-east/rss"),
-            make_url("middleeasteye.net", "/rss")
+            make_url("middleeasteye.net", "/rss"),
+            make_url("arabnews.com", "/rss.xml"),
         ],
         "style": "أسلوب صحفي عربي رفيع يغطي تطورات المنطقة بوضوح ومباشرة دون حشو."
     },
