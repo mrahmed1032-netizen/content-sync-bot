@@ -48,7 +48,7 @@ CATEGORIES_CONFIG = [
             make_url("aljazeera.com", "/xml/rss/all.xml"),
             make_url("france24.com", "/en/rss"),
             make_url("theguardian.com", "/rss"),
-            make_url("feeds.skynews.com, "/feeds/rss/world.xml")
+            make_url("feeds.skynews.com", "/feeds/rss/world.xml")
         ],
         "style": "أسلوب صحفي إخباري مباشر ورشيق يبدأ بأهم واقعة في الخبر دون مقدمات إنشائية."
     },
