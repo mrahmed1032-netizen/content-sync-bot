@@ -52,7 +52,11 @@ CATEGORIES_CONFIG = [
             make_url("cbc.ca", "/webfeed/rss/rss-world"),
             make_url("abcnews.com", "/abcnews/internationalheadlines"),
             make_url("rss.dw.com", "/rdf/rss-en-top"),
-            make_url("euronews.com", "/rss")
+            make_url("euronews.com", "/rss"),
+            make_url("cbc.ca", "/webfeed/rss/rss-world"),
+            make_url("rfi.fr", "/en/international/rss"),
+            make_url("rss.upi.com", "/news/tn_int.rss"),
+            make_url("rss.nytimes.com", "/services/xml/rss/nyt/World.xml")
         ],
             "style": "أسلوب صحفي إخباري مباشر ورشيق يبدأ بأهم واقعة في الخبر دون مقدمات إنشائية."
     },
@@ -65,6 +69,7 @@ CATEGORIES_CONFIG = [
             make_url("france24.com", "/en/middle-east/rss"),
             make_url("middleeasteye.net", "/rss"),
             make_url("arabnews.com", "/rss.xml"),
+            make_url("thearabdailynews.com", "/feed")
         ],
         "style": "أسلوب صحفي عربي رفيع يغطي تطورات المنطقة بوضوح ومباشرة دون حشو."
     },
