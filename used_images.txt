@@ -118,3 +118,4 @@ id:10137214
 https://pixabay.com/get/g3f5d1703260eb85fb0c1bfc9219d1996218f2844bc62df4dfb1b97e6ead50fbe6c2aa8675b59e226fc1d7c50f28aeb24569b166054c79a805f62e7c406bc416b_1280.jpg
 id:3239763
 https://pixabay.com/get/gc30c39a3353064723d47fe31f8d16c0136c32fd05f61da1092b9d202a4be465e3bff7090e3c393e40ccaa852bb1e229022282d1bb66b6c75be32610aecb6347a_1280.jpg
+https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Jensen_huang_stanford_2026-04-30_004.jpg/1280px-Jensen_huang_stanford_2026-04-30_004.jpg
