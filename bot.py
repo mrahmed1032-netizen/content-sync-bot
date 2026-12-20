@@ -666,7 +666,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
                 "15. الروابط الداخلية الذكية: ابحث في قائمة مقالات الموقع التالية عن مقال يرتبط موضوعياً بالخبر الحالي، "
                 "وأدرج رابطاً داخلياً واحداً فقط في الفقرة الثانية أو الثالثة (يُمنع وضعه في الفقرة الأولى) بصيغة "
                 "<strong><a href=\"URL\">كلمتين إلى 4 كلمات من سياق الجملة</a></strong>. "
-                "تحذير صارم: يُمنع وضع الرابط مكان اسم المصدر الإخباري، ويجب نسخ الرابط URL حرفياً من القائمة أدناه دون أي تغيير:\n"
+                "تحذير صارم: يُمنع إقحام جملة جديدة خارج موضوع الخبر لمجرد وضع رابط، ويُمنع وضع الرابط مكان اسم المصدر، ويجب نسخ الرابط URL حرفياً:\n"
                 f"{internal_links}\n"
             )
     else:
@@ -1331,6 +1331,12 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         if source_name:
             forbidden_anchors.add(source_name.lower())
 
+        def remove_link_and_bold(tag):
+            parent_strong = tag.find_parent("strong")
+            tag.unwrap()
+            if parent_strong and not parent_strong.find("a"):
+                parent_strong.unwrap()
+
         site_domain = urllib.parse.urlparse(WP_URL).netloc.replace("www.", "").lower().strip() if WP_URL else ""
         valid_links_count = 0
 
@@ -1343,14 +1349,14 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
 
             # 1. رفض الرابط فقط إذا كان فوق اسم مصدر أو قصيراً جداً (< 2) أو طويلاً جداً (> 6 كلمات)
             if any(fa in anchor_low for fa in forbidden_anchors) or words_cnt < 2 or words_cnt > 6:
-                a_tag.unwrap()
+                remove_link_and_bold(a_tag)
                 continue
 
             # 2. التحقق من صحة الرابط (يبدأ بـ http أو / وينتمي لنفس الموقع)
             parsed_path = urllib.parse.urlparse(href).path.strip("/")
             is_same_site = (not link_domain) or (site_domain and (site_domain in link_domain or link_domain in site_domain))
             if cat_changed or not parsed_path or not is_same_site or valid_links_count >= 1:
-                a_tag.unwrap()
+                remove_link_and_bold(a_tag)
                 continue
 
             # 3. جعله Bold (عريض) بشكل سليم
@@ -1359,6 +1365,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
                 a_tag.wrap(strong_tag)
 
             valid_links_count += 1
+
         if valid_links_count == 0:
             inject_fallback_internal_link(soup_links, category_id, ai_data["new_title"], forbidden_anchors)
 
