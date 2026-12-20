@@ -1231,7 +1231,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
 
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
 
-    # فلتر حماية الروابط الداخلية: التحقق من صحة الرابط وطول النص (كلمتين إلى 4 كلمات فقط) وجعله Bold
+    # فلتر حماية الروابط الداخلية: التحقق من صحة الرابط وطول النص (كلمتين إلى 6 كلمات فقط) وجعله Bold
     if ai_data.get("html_content"):
         soup_links = BeautifulSoup(ai_data["html_content"], "html.parser")
         forbidden_anchors = {
@@ -1244,7 +1244,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         if source_name:
             forbidden_anchors.add(source_name.lower())
 
-        site_domain = urllib.parse.urlparse(WP_URL).netloc.replace("www.", "").lower() if WP_URL else ""
+        site_domain = urllib.parse.urlparse(WP_URL).netloc.replace("www.", "").lower().strip() if WP_URL else ""
         valid_links_count = 0
 
         for a_tag in soup_links.find_all("a"):
@@ -1252,21 +1252,22 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             anchor_txt = a_tag.get_text().strip()
             anchor_low = anchor_txt.lower()
             words_cnt = len(anchor_txt.split())
-            link_domain = urllib.parse.urlparse(href).netloc.replace("www.", "").lower()
+            link_domain = urllib.parse.urlparse(href).netloc.replace("www.", "").lower().strip()
 
-            # 1. رفض الرابط إذا كان فوق اسم مصدر أو قصيراً جداً (< 2) أو طويلاً (> 5 كلمات)
-            if any(fa in anchor_low for fa in forbidden_anchors) or words_cnt < 2 or words_cnt > 5:
+            # 1. رفض الرابط فقط إذا كان فوق اسم مصدر أو قصيراً جداً (< 2) أو طويلاً جداً (> 6 كلمات)
+            if any(fa in anchor_low for fa in forbidden_anchors) or words_cnt < 2 or words_cnt > 6:
                 a_tag.unwrap()
                 continue
 
-            # 2. التحقق فقط من أن الرابط ينتمي لنفس موقعك وله مسار حقيقي، والاكتفاء برابط واحد
+            # 2. التحقق من صحة الرابط (يبدأ بـ http أو / وينتمي لنفس الموقع)
             parsed_path = urllib.parse.urlparse(href).path.strip("/")
-            if not parsed_path or not link_domain or (site_domain and site_domain not in link_domain) or valid_links_count >= 1:
+            is_same_site = (not link_domain) or (site_domain and (site_domain in link_domain or link_domain in site_domain))
+            if not parsed_path or not is_same_site or valid_links_count >= 1:
                 a_tag.unwrap()
                 continue
 
-            # 3. جعله Bold (عريض)
-            if a_tag.parent and a_tag.parent.name != "strong":
+            # 3. جعله Bold (عريض) بشكل سليم
+            if not a_tag.find_parent("strong") and not a_tag.find("strong"):
                 strong_tag = soup_links.new_tag("strong")
                 a_tag.wrap(strong_tag)
 
@@ -1339,6 +1340,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             print(f"تم التأكد من وصول المقال ونشره بنجاح: {confirmed_link}")
             return confirmed_link
         raise
+
 def resume_pending_article():
     state = load_pipeline_state()
     stage = state.get("stage", "")
