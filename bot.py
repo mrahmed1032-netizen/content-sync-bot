@@ -998,10 +998,19 @@ def validate_and_fix_seo(ai_data):
                         new_p.string = p2
                         p.insert_after(new_p)
 
-        final_html = str(soup_split)
-        final_html = final_html.replace('<details class="tb-riddle-reveal">', '\n\n<details class="tb-riddle-reveal">\n')
-        final_html = final_html.replace('</summary>', '</summary>\n\n')
-        final_html = final_html.replace('</details>', '\n</details>\n\n')
+        # حفظ كتلة اللغز بعيداً عن BeautifulSoup ثم إعادتها نظيفة في النهاية
+        riddle_block = ""
+        m_riddle = re.search(r'(<details[^>]*>.*?</details>)', str(soup_split), re.DOTALL | re.IGNORECASE)
+        if m_riddle:
+            riddle_block = m_riddle.group(1)
+            riddle_block = re.sub(r'<details[^>]*>', '<details class="tb-riddle-reveal">', riddle_block, flags=re.IGNORECASE)
+            riddle_block = re.sub(r'\s*\n\s*', '', riddle_block)
+
+        clean_body = re.sub(r'<details[^>]*>.*?</details>', '', str(soup_split), flags=re.DOTALL | re.IGNORECASE).strip()
+        if riddle_block:
+            final_html = f"{clean_body}\n\n<!-- wp:html -->\n{riddle_block}\n<!-- /wp:html -->"
+        else:
+            final_html = clean_body
         ai_data["html_content"] = final_html
 
     word_count = len(re.sub(r"<[^>]+>", " ", ai_data["html_content"]).split())
