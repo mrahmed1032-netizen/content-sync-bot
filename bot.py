@@ -545,9 +545,9 @@ GEMINI_CLIENT = genai.Client(
 ) if GEMINI_API_KEY else None
 
 GEMINI_MODELS_CHAIN = [
-    "gemini-3-flash-preview",
+    "gemini-3.5-flash-lite",
     "gemini-2.5-flash",
-    "gemini-3.5-flash-lite"
+    "gemini-3-flash-preview"
 ]
 def fetch_image_bytes_for_vision(url):
     if not url or is_bad_logo_url(url):
