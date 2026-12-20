@@ -50,11 +50,11 @@ CATEGORIES_CONFIG = [
         "id": 985,
         "use_stock_photo": True,
         "feeds": [
-            make_url("skynews.com", "/feeds/rss/home.xml"),
-            make_url("france24.com", "/en/rss"),
-            make_url("aljazeera.com", "/xml/rss/all.xml"),
-            make_url("dw.com", "/rdf/rss-en-top"),
-            make_url("euronews.com", "/rss")
+            make_url("https://cnn.com", "/rss/edition.rss"),
+            make_url("cbsnews.com", "/latest/rss/main"),
+            make_url("feeds.npr.org", "/1001/rss.xml"),
+            make_url("cnbc.com", "/id/100727362/device/rss/rss.html"),
+            make_url("time.com", "/feed/")
         ],
         "style": "أسلوب خبري عاجل ومباشر وسريع الإيقاع يبدأ بأهم تطور في الحدث دون مقدمات."
     },
@@ -420,6 +420,9 @@ def extract_source_name(entry, final_url):
     known_sources = {
         "bbc": "هيئة الإذاعة البريطانية BBC",
         "cnn": "شبكة CNN",
+        "cbsnews": "شبكة CBS News",
+        "npr": "إذاعة NPR الأمريكية",
+        "time": "مجلة Time",
         "skynews": "سكاي نيوز البريطانية",
         "skysports": "سكاي سبورتس",
         "france24": "فرانس 24 الإنجليزية",
@@ -1412,6 +1415,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         soup_links = BeautifulSoup(ai_data["html_content"], "html.parser")
         forbidden_anchors = {
             "bbc", "بي بي سي", "هيئة الإذاعة البريطانية", "cnn", "سي إن إن",
+            "cbsnews", "cbs news", "شبكة cbs", "npr", "إذاعة npr", "time", "مجلة time", "تايم",
             "الجزيرة", "الجزيرة الإنجليزية", "فرانس 24", "فرانس 24 الإنجليزية",
             "سكاي نيوز", "سكاي نيوز البريطانية", "سكاي سبورتس",
             "الغارديان", "صحيفة الغارديان", "نيويورك تايمز", "صحيفة نيويورك تايمز",
