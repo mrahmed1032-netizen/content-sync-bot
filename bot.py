@@ -578,12 +578,12 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
             "2. اذكر جميع المعطيات والأدلة والتفاصيل الزمنية والمكانية بوضوح داخل النص حتى يستطيع القارئ استنتاج الحل بنفسه من قراءة النص وحده.\n"
             "3. يُمنع منعاً باتاً الإشارة إلى أي صورة أو رسم بصري غير موجود في النص.\n"
             "4. لا تكشف الإجابة في الفقرات العادية، وضع الحل والتفسير المنطقي الكامل في نهاية المقال داخل هذا الوسم حصراً:\n"
-            "<details class=\"tb-riddle-reveal\"><summary>اضغط هنا لكشف الحل والتفسير</summary><p>اشرح الحل المنطقي بالتفصيل هنا...</p></details>\n\n"
+            "<details class=\"tb-riddle-reveal\"><summary>اضغط هنا لكشف الحل والتفسير</summary><p>اكتب الحل النهائي والخطوات المنطقية المباشرة بوضوح وثقة وحسم، ويُمنع منعاً باتاً سرد محاولات التخمين أو التردد أو التراجع أثناء الشرح...</p></details>\n\n"
             "أرجع النتيجة بصيغة JSON فقط:\n"
             "{\n"
             "    \"skip\": false,\n"
             "    \"about_person\": false,\n"
-            "    \"new_title\": \"عنوان عربي مشوق ومباشر (45-60 حرفاً)\",\n"
+            "    \"new_title\": \"عنوان عربي جذاب ومباشر وكامل المعنى (لا يتجاوز 60 حرفاً أبداً) مع ذكر الرقم الحقيقي إن وجد\",\n"
             "    \"custom_slug\": \"4 إلى 6 كلمات عربية مفتاحية مفصولة بشرطة تعبر بدقة عن اللغز دون كلمات مبتورة\",\n"
             "    \"focus_keyword\": \"عبارة مفتاحية من 3 إلى 4 كلمات تعبر عن اللغز\",\n"
             "    \"key_takeaways\": [],\n"
@@ -797,8 +797,13 @@ def validate_and_fix_seo(ai_data):
 
     ai_data["custom_slug"] = build_contextual_slug(ai_data.get("custom_slug", ""), title)
 
-    if len(title) > 68:
-        title = title[:66].rsplit(" ", 1)[0]
+    # <--- هذا هو السطر المقصود (استبدل 68 و 66 بـ 75 و 73) --->
+    if len(title) > 75:
+        title = title[:73].rsplit(" ", 1)[0]
+    ai_data["new_title"] = title.strip()
+
+    if len(title) > 75:
+        title = title[:73].rsplit(" ", 1)[0]
     ai_data["new_title"] = title.strip()
 
     if len(meta) > 160:
