@@ -358,7 +358,7 @@ def extract_source_name(entry, final_url):
         "people": "مجلة People",
         "sayidaty": "مجلة سيدتي",
         "arabnews": "صحيفة عرب نيوز",
-        "youm7": "اليوم السابع"
+        "youm7": "اليوم السابع",
         "apnews": "وكالة أسوشيتد برس",
         "washingtonpost": "صحيفة واشنطن بوست",
         "independent": "صحيفة إندبندنت البريطانية",
