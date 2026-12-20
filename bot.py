@@ -584,15 +584,15 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
             "    \"skip\": false,\n"
             "    \"about_person\": false,\n"
             "    \"new_title\": \"عنوان عربي جذاب ومباشر وكامل المعنى (لا يتجاوز 60 حرفاً أبداً) مع ذكر الرقم الحقيقي إن وجد\",\n"
-            "    \"custom_slug\": \"4 إلى 6 كلمات عربية مفتاحية مفصولة بشرطة تعبر بدقة عن اللغز دون كلمات مبتورة\",\n"
-            "    \"focus_keyword\": \"عبارة مفتاحية من 3 إلى 4 كلمات تعبر عن اللغز\",\n"
-            "    \"key_takeaways\": [],\n"
-            "    \"html_content\": \"محتوى اللغز بوسوم <h2> و <p> وينتهي بوسم <details class=\"tb-riddle-reveal\">\",\n"
-            "    \"meta_description\": \"وصف قصير وجذاب للغز (130-155 حرفاً)\",\n"
-            "    \"tags\": [\"وسم 1\", \"وسم 2\", \"وسم 3\", \"وسم 4\"],\n"
-            "    \"poll_question\": \"سؤال استطلاع رأي قصير للقراء؟\",\n"
+            "    \"custom_slug\": \"4 إلى 6 كلمات عربية مفتاحية ذات سياق ومعنى واضح تعبر عن الحدث بالكامل (مفصولة بشرطة -)\",\n"
+            "    \"focus_keyword\": \"كلمتان محوريتان أساسيتان من العنوان الجديد (مثال: صفقة أسلحة، ميكل أرتيتا، قصة شعر)\",\n"
+            "    \"key_takeaways\": [\"نقطة تلخيصية أولى سريعة ومشوقة\", \"نقطة تلخيصية ثانية مركزة\", \"نقطة تلخيصية ثالثة بأهم نتيجة أو تفصيل\"],\n"
+            "    \"html_content\": \"محتوى المقال الكامل المنسق بوسوم <h2> و <p> بأسلوب صحفي طبيعي دون حذف أي جزء من المصدر، مع تضمين عبارة focus_keyword بشكل طبيعي 3 إلى 4 مرات في الفقرة الأولى وفي أحد العناوين الفرعية <h2> وداخل النص\",\n"
+            "    \"meta_description\": \"ملخص جذاب للخبر في 135-155 حرفاً يتضمن focus_keyword\",\n"
+            "    \"tags\": [\"وسم 1\", \"وسم 2\", \"وسم 3\", \"وسم 4\", \"وسم 5\"],\n"
+            "    \"poll_question\": \"سؤال استطلاع رأي قصير مرتبط بالخبر؟\",\n"
             "    \"poll_options\": [\"الخيار الأول\", \"الخيار الثاني\", \"الخيار الثالث\"],\n"
-            "    \"image_alt\": \"وصف بصري عربي للصورة\",\n"
+            "    \"image_alt\": \"وصف بصري عربي دقيق لما يظهر في الصورة مع ربطه بعبارة focus_keyword بشكل طبيعي\",\n"
             "    \"image_query_primary\": \"2-3 concrete english keywords for stock photo\",\n"
             "    \"image_query_fallback\": \"2 broader english keywords\"\n"
             "}"
@@ -790,10 +790,11 @@ def validate_and_fix_seo(ai_data):
     html = (ai_data.get("html_content") or "").strip()
     alt = (ai_data.get("image_alt") or "").strip()
 
-    if len(kw.split()) < 3 and title:
+    if len(kw.split()) < 2 and title:
         words = [w for w in title.split() if len(w) > 2]
-        kw = " ".join(words[:4])
+        kw = " ".join(words[:2])
         ai_data["focus_keyword"] = kw
+
 
     ai_data["custom_slug"] = build_contextual_slug(ai_data.get("custom_slug", ""), title)
 
