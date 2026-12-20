@@ -604,7 +604,7 @@ def is_topic_relevant(category_id, title, text):
         return True, "لا توجد قيود مسبقة"
     combined = f"{title} {text[:1500]}".lower()
     for ex in rules.get("exclude", []):
-        if ex in combined:
+        if re.search(r"\b" + re.escape(ex.lower()) + r"\b", combined):
             return False, f"تطابق كلمة مستبعدة ({ex})"
     inc = rules.get("include", [])
     if inc and not any(k in combined for k in inc):
@@ -862,7 +862,7 @@ def has_foreign_letters(ai_data):
         return True
     if re.search(r"[A-Za-z]", strict):
         return True
-    return len(re.findall(r"[A-Za-z][A-Za-z0-9'’\-]*", body)) > 8
+    return len(re.findall(r"[A-Za-z][A-Za-z0-9'’\-]*", body)) > 40
 
 def proofread_with_gemini(ai_data):
     keys = ("new_title", "html_content", "meta_description", "poll_question")
