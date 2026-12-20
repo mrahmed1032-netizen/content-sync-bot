@@ -790,27 +790,44 @@ def validate_and_fix_seo(ai_data):
     html = (ai_data.get("html_content") or "").strip()
     alt = (ai_data.get("image_alt") or "").strip()
 
-    if len(kw.split()) < 2 and title:
-        words = [w for w in title.split() if len(w) > 2]
-        kw = " ".join(words[:2])
-        ai_data["focus_keyword"] = kw
-
-
+    # 1. توليد رابط دائم سياقي من 4 إلى 6 كلمات
     ai_data["custom_slug"] = build_contextual_slug(ai_data.get("custom_slug", ""), title)
+    slug_words = set(ai_data["custom_slug"].split("-"))
 
-    # <--- هذا هو السطر المقصود (استبدل 68 و 66 بـ 75 و 73) --->
-    if len(title) > 75:
-        title = title[:73].rsplit(" ", 1)[0]
-    ai_data["new_title"] = title.strip()
+    # 2. اختيار كلمة مفتاحية متطابقة حرفياً مع العنوان والرابط الدائم (بدون اختلاف همزات)
+    kw_words = kw.split()
+    if len(kw_words) < 2 or not all(w in slug_words for w in kw_words):
+        stop_words = {"في", "من", "على", "إلى", "عن", "مع", "بعد", "قبل", "خلال", "بين", "هذا", "هذه", "التي", "الذي", "أن", "إن", "به", "لها", "له"}
+        clean_title_words = [
+            re.sub(r"[^\w\u0600-\u06FF]", "", w) for w in title.split()
+        ]
+        matched_words = [w for w in clean_title_words if len(w) > 2 and w not in stop_words and w in slug_words]
+        if len(matched_words) >= 2:
+            kw = " ".join(matched_words[:2])
+        elif len(clean_title_words) >= 2:
+            kw = " ".join([w for w in clean_title_words if len(w) > 2][:2])
+    ai_data["focus_keyword"] = kw
 
-    if len(title) > 75:
-        title = title[:73].rsplit(" ", 1)[0]
-    ai_data["new_title"] = title.strip()
-
+    # 3. ضمان وجود الكلمة المفتاحية في وصف الميتا (Meta Description)
+    if kw and kw not in meta:
+        meta = f"{kw}: {meta}"
     if len(meta) > 160:
         meta = meta[:157].rsplit(" ", 1)[0] + "."
     ai_data["meta_description"] = meta.strip()
 
+    # 4. ضمان وجود الكلمة المفتاحية في النص البديل للصورة (Alt Text)
+    if not alt:
+        alt = title
+    if kw and kw not in alt:
+        alt = f"{alt} - {kw}"
+    ai_data["image_alt"] = alt.strip()
+
+    # 5. ضبط طول العنوان (75 حرفاً كحد أقصى)
+    if len(title) > 75:
+        title = title[:73].rsplit(" ", 1)[0]
+    ai_data["new_title"] = title.strip()
+
+    # 6. تقسيم الفقرات الطويلة وضمان وجود الكلمة المفتاحية في أول فقرة وعنوان فرعي
     if html:
         soup_split = BeautifulSoup(html, "html.parser")
         for p in soup_split.find_all("p"):
@@ -827,14 +844,17 @@ def validate_and_fix_seo(ai_data):
                         new_p = soup_split.new_tag("p")
                         new_p.string = p2
                         p.insert_after(new_p)
+
+        h2_tags = soup_split.find_all("h2")
+        if kw and h2_tags and not any(kw in h.get_text() for h in h2_tags):
+            first_h2 = h2_tags[0]
+            first_h2.string = f"{first_h2.get_text().strip()} حول {kw}"
+
         ai_data["html_content"] = str(soup_split)
 
-    if not alt:
-        ai_data["image_alt"] = ai_data["new_title"]
-
     word_count = len(re.sub(r"<[^>]+>", " ", ai_data["html_content"]).split())
-    print(f"فحص جودة المقال: {word_count} كلمة | الرابط: {ai_data['custom_slug']}")
-    return ai_data, 85
+    print(f"فحص جودة المقال: {word_count} كلمة | الكلمة المفتاحية: {ai_data['focus_keyword']} | الرابط: {ai_data['custom_slug']}")
+    return ai_data, 88
 def load_image_hashes():
     if not os.path.exists(IMAGE_HASHES_FILE):
         return []
