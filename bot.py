@@ -844,7 +844,12 @@ def validate_and_fix_seo(ai_data):
                         new_p = soup_split.new_tag("p")
                         new_p.string = p2
                         p.insert_after(new_p)
-        ai_data["html_content"] = str(soup_split)
+
+        final_html = str(soup_split)
+        final_html = final_html.replace('<details class="tb-riddle-reveal">', '\n\n<details class="tb-riddle-reveal">\n')
+        final_html = final_html.replace('</summary>', '</summary>\n\n')
+        final_html = final_html.replace('</details>', '\n</details>\n\n')
+        ai_data["html_content"] = final_html
 
     word_count = len(re.sub(r"<[^>]+>", " ", ai_data["html_content"]).split())
     print(f"فحص جودة المقال: {word_count} كلمة | الكلمة المفتاحية: {ai_data['focus_keyword']} | الرابط: {ai_data['custom_slug']}")
