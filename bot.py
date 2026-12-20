@@ -55,12 +55,12 @@ CATEGORIES_CONFIG = [
             make_url("https://skynews.com", "/feeds/rss/world.xml"),
             make_url("apnews.com", "/hub/world-news.rss"),
             make_url("abcnews.com", "/abcnews/internationalheadlines"),
-            make_url("https://dw.com", "/rdf/rss-en-top"),
+            make_url("dw.com", "/rdf/rss-en-top"),
             make_url("euronews.com", "/rss"),
             make_url("rfi.fr", "/en/international/rss"),
-            make_url("https://upi.com", "/news/tn_int.rss"),
-            make_url("https://nytimes.com", "/services/xml/rss/nyt/World.xml"),
-            make_url("https://washingtonpost.com", "/rss/world"),
+            make_url("upi.com", "/news/tn_int.rss"),
+            make_url("nytimes.com", "/services/xml/rss/nyt/World.xml"),
+            make_url("washingtonpost.com", "/rss/world"),
             make_url("independent.co.uk", "/news/world/rss")
         ],
         "style": "أسلوب صحفي إخباري مباشر ورشيق يبدأ بأهم واقعة في الخبر دون مقدمات إنشائية."
@@ -375,6 +375,7 @@ def extract_source_name(entry, final_url):
         "androidauthority": "موقع Android Authority",
         "harpersbazaar": "مجلة هاربرز بازار",
         "cosmopolitan": "مجلة كوزموبوليتان",
+        "justjared": "موقع جست جاريد",
 
     }
     domain = urllib.parse.urlparse(final_url).netloc.replace("www.", "").lower()
@@ -1326,7 +1327,8 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             "يورونيوز", "دويتشه فيله", "dw", "espn", "goal",
             "variety", "people", "سيدتي", "عرب نيوز", "اليوم السابع",
             "abcnews", "abc news", "إيه بي سي نيوز", "شبكة إيه بي سي نيوز",
-            "هنا", "هذا الرابط", "المصدر"
+            "هنا", "هذا الرابط", "المصدر",
+            "justjared", "جست جاريد", "موقع جست جاريد", "شبكة إعلامية بارزة",
         }
         if source_name:
             forbidden_anchors.add(source_name.lower())
