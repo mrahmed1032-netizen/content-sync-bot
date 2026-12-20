@@ -1784,7 +1784,7 @@ def main():
                         image_mime=vision_mime
                     )
 
-                    for _ in range(2):
+                    for _ in range(1):
                         if ai_data.get("skip") or not has_foreign_letters(ai_data):
                             break
                         print("ظهرت حروف غير عربية، إعادة الكتابة...")
@@ -1812,28 +1812,8 @@ def main():
                         continue
                     update_pipeline_state("rewritten", title=ai_data.get("new_title", ""))
 
-                    print("جاري التدقيق اللغوي وفحص الحقائق وتنوع البنية وضبط السيو...")
+                    print("جاري التدقيق اللغوي وتنوع البنية وضبط السيو...")
                     ai_data = proofread_with_gemini(ai_data)
-                    facts_ok = verify_facts_against_source(raw_text, ai_data.get("html_content", ""))
-                    if not facts_ok:
-                        print("إعادة الكتابة بسبب أرقام غير مطابقة للمصدر...")
-                        retry = rewrite_with_gemini(
-                            entry_title,
-                            raw_text,
-                            category["style"],
-                            category["name"],
-                            category_id=category["id"],
-                            source_name=source_name,
-                            internal_links=internal_links_text,
-                            is_riddle=False,
-                            image_bytes=vision_bytes,
-                            image_mime=vision_mime
-                        )
-                        if not retry.get("skip") and not has_foreign_letters(retry):
-                            retry = proofread_with_gemini(retry)
-                            if verify_facts_against_source(raw_text, retry.get("html_content", "")):
-                                ai_data = retry
-                                facts_ok = True
                     if not validate_structure_and_style(ai_data.get("html_content", "")):
                         print("تنبيه: البنية أقل تنوعاً من المطلوب، سيستمر النشر مع التحسين التلقائي.")
                     ai_data, seo_score = validate_and_fix_seo(ai_data)
