@@ -621,8 +621,9 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         if internal_links:
             news_extra_instructions += (
                 "15. الروابط الداخلية الذكية: ابحث في قائمة مقالات الموقع التالية عن مقال يرتبط موضوعياً بالخبر الحالي، "
-                "وأدرج رابطاً داخلياً واحداً فقط بصيغة <strong><a href=\"URL\">كلمتين أو ثلاث كلمات من سياق الجملة</a></strong>. "
-                "تحذير صارم: يُمنع منعاً باتاً نسخ عنوان المقال الكامل ووضعه داخل النص، ويُمنع وضع الرابط مكان اسم المصدر الإخباري، ويجب نسخ الرابط URL حرفياً من القائمة أدناه دون أي تغيير، وإذا لم تجد كلمة طبيعية مناسبة في النص لا تضف أي رابط:\n"
+                "وأدرج رابطاً داخلياً واحداً فقط في الفقرة الثانية أو الثالثة (يُمنع وضعه في الفقرة الأولى) بصيغة "
+                "<strong><a href=\"URL\">كلمتين إلى 4 كلمات من سياق الجملة</a></strong>. "
+                "تحذير صارم: يُمنع وضع الرابط مكان اسم المصدر الإخباري، ويجب نسخ الرابط URL حرفياً من القائمة أدناه دون أي تغيير:\n"
                 f"{internal_links}\n"
             )
     else:
@@ -1250,26 +1251,18 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             words_cnt = len(anchor_txt.split())
             link_domain = urllib.parse.urlparse(href).netloc.replace("www.", "").lower()
 
-            # 1. رفض الرابط إذا كان فوق اسم مصدر أو قصيراً جداً (< 2) أو طويلاً كعنوان مقحم (> 4 كلمات)
-            if any(fa in anchor_low for fa in forbidden_anchors) or words_cnt < 2 or words_cnt > 4:
+            # 1. رفض الرابط إذا كان فوق اسم مصدر أو قصيراً جداً (< 2) أو طويلاً (> 5 كلمات)
+            if any(fa in anchor_low for fa in forbidden_anchors) or words_cnt < 2 or words_cnt > 5:
                 a_tag.unwrap()
                 continue
 
-            # 2. رفض الرابط إذا لم يكن من نفس الموقع أو كان مكسوراً (بدون مسار حقيقي)
+            # 2. التحقق فقط من أن الرابط ينتمي لنفس موقعك وله مسار حقيقي، والاكتفاء برابط واحد
             parsed_path = urllib.parse.urlparse(href).path.strip("/")
-            if not parsed_path or (site_domain and link_domain and site_domain not in link_domain) or valid_links_count >= 1:
+            if not parsed_path or not link_domain or (site_domain and site_domain not in link_domain) or valid_links_count >= 1:
                 a_tag.unwrap()
                 continue
 
-            # 3. التحقق من تطابق جذر الكلمات بين نص الرابط والرابط الفعلي (لتفادي الحذف بسبب اختلاف التصريف)
-            decoded_slug = urllib.parse.unquote(parsed_path).replace("-", " ")
-            anchor_words = [re.sub(r"^(ال|وال|بال|كال|لل)", "", re.sub(r"[^\w\u0600-\u06FF]", "", w)) for w in anchor_txt.split()]
-            anchor_words = [w[:4] for w in anchor_words if len(w) >= 3]
-            if decoded_slug and anchor_words and not any(stem in decoded_slug for stem in anchor_words):
-                a_tag.unwrap()
-                continue
-
-            # 4. جعله Bold (عريض)
+            # 3. جعله Bold (عريض)
             if a_tag.parent and a_tag.parent.name != "strong":
                 strong_tag = soup_links.new_tag("strong")
                 a_tag.wrap(strong_tag)
