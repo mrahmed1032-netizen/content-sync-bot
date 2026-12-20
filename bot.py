@@ -672,6 +672,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "أرجع النتيجة بصيغة JSON فقط:\n"
         "{\n"
         "    \"skip\": false,\n"
+        f"   \"suggested_category_id\": {category_id},\n"
         "    \"about_person\": false,\n"
         "    \"logo_position\": \"none\",\n"
         "    \"new_title\": \"عنوان عربي جذاب ومباشر يعكس جوهر الخبر (48-65 حرفاً) مع ذكر الرقم الحقيقي إن وجد\",\n"
