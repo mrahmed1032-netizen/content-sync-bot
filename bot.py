@@ -664,6 +664,11 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "- إذا كانت هناك صورة مرفقة من المصدر، تفحّصها بدقة: حدد في حقل logo_position مكان أي شعار قناة أو علامة مائية أو شريط نصي مطبوع على الصورة (اختر بدقة واحدة من القيم: \"none\" إذا كانت الصورة نظيفة تماماً، \"bottom\" إذا كان الشعار أو النص في الأسفل، \"top\" إذا كان في الأعلى، أو \"corners\" إذا كان في الزوايا).\n"
         "- ادمج وصف الصورة مع موضوع المقال لصياغة image_query_primary و image_query_fallback بحيث تجلب صورة بديلة قريبة جداً في الشكل والمعنى من الصورة الأصلية.\n"
         "- إذا أظهرت الصورة الأصلية أو تضمن العنوان شخصية حقيقية معروفة (فنان، لاعب، سياسي، ملياردير)، اجعل about_person: true وضع اسم تلك الشخصية بالإنجليزية في image_query_primary للبحث عنها في Wikimedia Commons.\n\n"
+        "تعليمات التحقق من دقة التصنيف بعد فهم النص:\n"
+        f"- القسم الأصلي للخلاصة هو ({category_name} - رقم {category_id}).\n"
+        f"- إذا كان المقال مناسباً لهذا القسم، ضع الرقم ({category_id}) في حقل suggested_category_id.\n"
+        "- أما إذا اكتشفت بعد قراءة النص كاملاً أن الخبر ينتمي بوضوح لقسم آخر، فضع رقم القسم الصحيح من القائمة التالية في suggested_category_id:\n"
+        "  (128: أخبار عالمية، 129: أخبار عربية، 130: أخبار الرياضة، 5: أخبار المشاهير، 1: ترند الآن، 4: عجائب وغرائب، 6: قصص وحكايات، 2: حيل ذكية، 9: أزياء وموضة، 123: منوعات).\n\n"
         "أرجع النتيجة بصيغة JSON فقط:\n"
         "{\n"
         "    \"skip\": false,\n"
@@ -1269,7 +1274,7 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
     except Exception as e:
         print(f"ملاحظة عند الحقن البرمجي للرابط: {e}")
 
-def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url=""):
+def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url="", cat_changed=False):
     existing_link = check_duplicate_post_in_wp(ai_data["new_title"])
     if existing_link:
         print(f"تم اكتشاف المقال منشوراً مسبقاً في ووردبريس، تخطي النشر المكرر: {existing_link}")
@@ -1308,7 +1313,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             # 2. التحقق من صحة الرابط (يبدأ بـ http أو / وينتمي لنفس الموقع)
             parsed_path = urllib.parse.urlparse(href).path.strip("/")
             is_same_site = (not link_domain) or (site_domain and (site_domain in link_domain or link_domain in site_domain))
-            if not parsed_path or not is_same_site or valid_links_count >= 1:
+            if cat_changed or not parsed_path or not is_same_site or valid_links_count >= 1:
                 a_tag.unwrap()
                 continue
 
@@ -1704,8 +1709,17 @@ def main():
                     tag_ids = get_or_create_tags(ai_data.get("tags", []))
 
                     print("جاري نشر المقال مباشرة مع بيانات السيو والرابط الدائم...")
-                    final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
-                    post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url)
+valid_cat_ids = {c["id"] for c in CATEGORIES_CONFIG if c["id"] != 11}
+ai_suggested_cat = ai_data.get("suggested_category_id")
+if isinstance(ai_suggested_cat, int) and ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
+    new_cat_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == ai_suggested_cat), "")
+    print(f"تصنيف ذكي من Gemini: نقل المقال من ({category['name']}) إلى ({new_cat_name}) لتطابق الموضوع.")
+    final_cat_id = ai_suggested_cat
+else:
+    final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
+
+cat_was_changed = (final_cat_id != category["id"])
+post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url, cat_changed=cat_was_changed)
                     save_posted_url(link)
                     print(f"رابط المصدر للمراجعة: {final_url}")
                     if not target_cat and not IS_MANUAL_RUN:
