@@ -349,6 +349,7 @@ def extract_source_name(entry, final_url):
         "skysports": "سكاي سبورتس",
         "france24": "فرانس 24 الإنجليزية",
         "aljazeera": "الجزيرة الإنجليزية",
+        "abcnews": "شبكة ABC News",
         "theguardian": "صحيفة الغارديان",
         "nytimes": "صحيفة نيويورك تايمز",
         "euronews": "يورونيوز",
@@ -1324,6 +1325,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             "ماركا", "هوليوود ريبورتر", "بيلبورد", "هاربرز بازار", "كوزموبوليتان",
             "يورونيوز", "دويتشه فيله", "dw", "espn", "goal",
             "variety", "people", "سيدتي", "عرب نيوز", "اليوم السابع",
+            "abcnews", "abc news", "إيه بي سي نيوز", "شبكة إيه بي سي نيوز",
             "هنا", "هذا الرابط", "المصدر"
         }
         if source_name:
