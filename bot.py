@@ -619,9 +619,8 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         if internal_links:
             news_extra_instructions += (
                 "15. الروابط الداخلية الذكية: ابحث في قائمة مقالات الموقع التالية عن مقال يرتبط موضوعياً بالخبر الحالي، "
-                "وأدرج رابطاً داخلياً واحداً أو رابطين كحد أقصى فوق العبارة الموضوعية المطابقة تماماً لموضوع ذلك المقال (مثل: صفقة أسلحة، حرب أوكرانيا) "
-                "بصيغة <strong><a href=\"URL\">العبارة الموضوعية</a></strong>. "
-                "يُمنع منعاً باتاً وضع الرابط فوق اسم المصدر الإخباري (مثل BBC أو الجزيرة) أو فوق كلمات عامة، وإذا لم تجد تطابقاً موضوعياً حقيقياً لا تضف أي رابط نهائياً:\n"
+                "وأدرج رابطاً داخلياً واحداً فقط بصيغة <strong><a href=\"URL\">كلمتين أو ثلاث كلمات من سياق الجملة</a></strong>. "
+                "تحذير صارم: يُمنع منعاً باتاً نسخ عنوان المقال الكامل ووضعه داخل النص، ويُمنع وضع الرابط مكان اسم المصدر الإخباري، ويجب نسخ الرابط URL حرفياً من القائمة أدناه دون أي تغيير، وإذا لم تجد كلمة طبيعية مناسبة في النص لا تضف أي رابط:\n"
                 f"{internal_links}\n"
             )
     else:
@@ -1228,12 +1227,12 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
 
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
 
-    # فلتر حماية الروابط الداخلية: ضمان تطابق النص مع الرابط وجعله Bold ومنع ربط أسماء المصادر
+    # فلتر حماية الروابط الداخلية: التحقق من صحة الرابط وطول النص (كلمتين إلى 4 كلمات فقط) وجعله Bold
     if ai_data.get("html_content"):
         soup_links = BeautifulSoup(ai_data["html_content"], "html.parser")
         forbidden_anchors = {
             "bbc", "بي بي سي", "cnn", "سي إن إن", "الجزيرة", "فرانس 24",
-            "سكاي نيوز", "الغارديان", "نيويورك تايمز", "هنا", "هذا الرابط", "المصدر"
+            "سكاي نيوز", "سكاي سبورتس", "الغارديان", "نيويورك تايمز", "هنا", "هذا الرابط", "المصدر"
         }
         if source_name:
             forbidden_anchors.add(source_name.lower())
@@ -1245,22 +1244,28 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             href = (a_tag.get("href") or "").strip()
             anchor_txt = a_tag.get_text().strip()
             anchor_low = anchor_txt.lower()
+            words_cnt = len(anchor_txt.split())
             link_domain = urllib.parse.urlparse(href).netloc.replace("www.", "").lower()
 
-            if any(fa in anchor_low for fa in forbidden_anchors) or len(anchor_txt.split()) < 2:
+            # 1. رفض الرابط إذا كان فوق اسم مصدر أو قصيراً جداً (< 2) أو طويلاً كعنوان مقحم (> 4 كلمات)
+            if any(fa in anchor_low for fa in forbidden_anchors) or words_cnt < 2 or words_cnt > 4:
                 a_tag.unwrap()
                 continue
 
-            decoded_slug = urllib.parse.unquote(urllib.parse.urlparse(href).path).replace("-", " ")
+            # 2. رفض الرابط إذا لم يكن من نفس الموقع أو كان مكسوراً (بدون مسار حقيقي)
+            parsed_path = urllib.parse.urlparse(href).path.strip("/")
+            if not parsed_path or (site_domain and link_domain and site_domain not in link_domain) or valid_links_count >= 1:
+                a_tag.unwrap()
+                continue
+
+            # 3. التحقق من أن نص الرابط يطابق كلمات الرابط الفعلي
+            decoded_slug = urllib.parse.unquote(parsed_path).replace("-", " ")
             anchor_words = [w for w in re.sub(r"[^\w\u0600-\u06FF\s]", "", anchor_txt).split() if len(w) > 2]
             if decoded_slug and anchor_words and not any(w in decoded_slug for w in anchor_words):
                 a_tag.unwrap()
                 continue
 
-            if (site_domain and link_domain and site_domain not in link_domain) or valid_links_count >= 2:
-                a_tag.unwrap()
-                continue
-
+            # 4. جعله Bold (عريض)
             if a_tag.parent and a_tag.parent.name != "strong":
                 strong_tag = soup_links.new_tag("strong")
                 a_tag.wrap(strong_tag)
@@ -1268,33 +1273,6 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             valid_links_count += 1
 
         ai_data["html_content"] = str(soup_links)
-
-    # شبكة أمان: ضمان ذكر أي مصدر إخباري داخل المتن في الأقسام الإخبارية الـ 4 فقط
-    if category_id in NEWS_CATEGORY_IDS and source_name:
-        ar_aliases = {
-            "BBC": "بي بي سي",
-            "CNN": "سي إن إن",
-            "Sky News": "سكاي نيوز",
-            "Sky Sports": "سكاي سبورتس",
-            "ESPN": "إي إس بي إن",
-            "DW": "دويتشه فيله"
-        }
-        ar_name = ar_aliases.get(source_name, source_name)
-        plain_body = re.sub(r"<[^>]+>", " ", ai_data["html_content"])
-        if source_name.lower() not in plain_body.lower() and ar_name not in plain_body:
-            soup_src = BeautifulSoup(ai_data["html_content"], "html.parser")
-            p_tags = soup_src.find_all("p")
-            if len(p_tags) >= 2:
-                second_p = p_tags[1]
-                txt = second_p.get_text().strip()
-                if txt:
-                    lead_phrase = random.choice([
-                        f"ووفقاً لتقارير {source_name}، ",
-                        f"وبحسب ما نقلته {source_name}، ",
-                        f"وأفادت {source_name} في تقريرها أن "
-                    ])
-                    second_p.string = lead_phrase + txt
-                    ai_data["html_content"] = str(soup_src)
 
     # 1. إضافة مربع النقاط التلخيصية في بداية المقال (لجميع التصنيفات باستثناء الألغاز)
     takeaways_html = build_takeaways_box_html(ai_data, category_id)
