@@ -277,7 +277,11 @@ CATEGORY_KEYWORDS_FILTER = {
     },
     1: {
         "include": [],
-        "exclude": ["recipe", "ingredients", "tablespoon", "teaspoon", "bake", "preheat", "oven", "horoscope", "zodiac", "crossword"]
+        "exclude": ["recipe", "ingredients", "tablespoon", "teaspoon", "bake", "preheat", "oven", "horoscope", "zodiac", "crossword", "gift", "gifts", "advent calendar", "under $"]
+    },
+    123: {
+        "include": [],
+        "exclude": ["prince william", "kate middleton", "meghan markle", "prince harry", "king charles", "royal family", "gift", "gifts", "under $"]
     },
     4: {
         "include": [],
@@ -1238,8 +1242,8 @@ def download_and_process_image(url, logo_position="none", image_id="", raw_bytes
         print("تم رصد شعار/نص في أعلى الصورة: جاري القص من الأعلى فقط...")
         raw_img = raw_img.crop((0, int(h * 0.12), w, h))
     elif pos == "corners":
-        print("تم رصد شعار في الزوايا: جاري عمل زوم خفيف 6%...")
-        raw_img = raw_img.crop((int(w * 0.06), int(h * 0.06), int(w * 0.94), int(h * 0.94)))
+        print("تم رصد شعار في الزوايا: جاري عمل زوم 11% لإزالة الشعار...")
+        raw_img = raw_img.crop((int(w * 0.11), int(h * 0.11), int(w * 0.89), int(h * 0.89)))
 
     img = ImageOps.fit(raw_img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.22))
     img = ImageEnhance.Contrast(img).enhance(1.03)
