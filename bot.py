@@ -1376,6 +1376,16 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         if valid_links_count == 0:
             inject_fallback_internal_link(soup_links, category_id, ai_data["new_title"], forbidden_anchors)
 
+        # تغليظ أول ظهور لاسم المصدر داخل المتن تلقائياً لإبراز الموثوقية
+        if category_id in NEWS_CATEGORY_IDS and source_name:
+            for p in soup_links.find_all("p"):
+                if source_name in p.get_text():
+                    already_bold = any(source_name in s.get_text() for s in p.find_all("strong"))
+                    if not already_bold:
+                        p_html = str(p).replace(source_name, f"<strong>{source_name}</strong>", 1)
+                        p.replace_with(BeautifulSoup(p_html, "html.parser"))
+                    break
+
         ai_data["html_content"] = str(soup_links)
 
     # 1. إضافة مربع النقاط التلخيصية في بداية المقال (لجميع التصنيفات باستثناء الألغاز)
