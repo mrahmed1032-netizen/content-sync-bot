@@ -88,7 +88,6 @@ CATEGORIES_CONFIG = [
             make_url("aljazeera.com", "/xml/rss/middleeast.xml"),
             make_url("france24.com", "/en/middle-east/rss"),
             make_url("arabnews.com", "/rss.xml"),
-            make_url("thearabdailynews.com", "/feed"),
             make_url("middleeasteye.net", "/rss"),
             make_url("al-monitor.com", "/rss")
         ],
@@ -461,7 +460,6 @@ def extract_source_name(entry, final_url):
         "cbc": "شبكة CBC News",
         "rfi": "إذاعة فرنسا الدولية RFI",
         "upi": "وكالة يونايتد برس",
-        "thearabdailynews": "صحيفة ذا أراب ديلي نيوز",
         "talksport": "شبكة توك سبورت",
         "cnbc": "شبكة CNBC الاقتصادية",
         "techcrunch": "موقع TechCrunch",
