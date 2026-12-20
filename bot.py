@@ -1710,17 +1710,18 @@ def main():
                     tag_ids = get_or_create_tags(ai_data.get("tags", []))
 
                     print("جاري نشر المقال مباشرة مع بيانات السيو والرابط الدائم...")
-valid_cat_ids = {c["id"] for c in CATEGORIES_CONFIG if c["id"] != 11}
-ai_suggested_cat = ai_data.get("suggested_category_id")
-if isinstance(ai_suggested_cat, int) and ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
-    new_cat_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == ai_suggested_cat), "")
-    print(f"تصنيف ذكي من Gemini: نقل المقال من ({category['name']}) إلى ({new_cat_name}) لتطابق الموضوع.")
-    final_cat_id = ai_suggested_cat
-else:
-    final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
+                    valid_cat_ids = {c["id"] for c in CATEGORIES_CONFIG if c["id"] != 11}
+                    ai_suggested_cat = ai_data.get("suggested_category_id")
+                    if isinstance(ai_suggested_cat, int) and ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
+                        new_cat_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == ai_suggested_cat), "")
+                        print(f"تصنيف ذكي من Gemini: نقل المقال من ({category['name']}) إلى ({new_cat_name}) لتطابق الموضوع.")
+                        final_cat_id = ai_suggested_cat
+                    else:
+                        final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
 
-cat_was_changed = (final_cat_id != category["id"])
-post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url, cat_changed=cat_was_changed)
+                    cat_was_changed = (final_cat_id != category["id"])
+                    post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url, cat_changed=cat_was_changed)
+                    save_posted_url(link)
                     save_posted_url(link)
                     print(f"رابط المصدر للمراجعة: {final_url}")
                     if not target_cat and not IS_MANUAL_RUN:
