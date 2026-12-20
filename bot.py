@@ -1222,6 +1222,52 @@ def build_takeaways_box_html(ai_data, category_id):
         f'<ul>{items_html}</ul>\n'
         '</div>\n\n'
     )
+def inject_fallback_internal_link(soup, category_id, current_title, forbidden_anchors=None):
+    """حقن رابط داخلي برمجياً من آخر 50 مقالاً مع الالتزام الصارم بتجنب الفقرة الأولى وأسماء المصادر"""
+    if category_id not in NEWS_CATEGORY_IDS or not WP_URL:
+        return
+    forbidden = forbidden_anchors or set()
+    try:
+        target_cats = "128,129" if category_id in {128, 129} else str(category_id)
+        res = requests.get(
+            f"{WP_URL}/wp-json/wp/v2/posts",
+            params={"categories": target_cats, "per_page": 50, "status": "publish", "_fields": "title,link"},
+            headers=WP_HEADERS,
+            timeout=10
+        )
+        if res.status_code != 200:
+            return
+
+        stop_words = {"في", "من", "على", "إلى", "عن", "مع", "بعد", "قبل", "خلال", "بين", "هذا", "هذه", "التي", "الذي", "أن", "إن", "حول", "ضد", "أمام", "وسط"}
+        paragraphs = soup.find_all("p")
+        if len(paragraphs) < 2:
+            return
+        # الشرط الصارم 1: البدء من الفقرة الثانية وتجاهل الفقرة الأولى تماماً
+        target_paragraphs = paragraphs[1:]
+
+        for post in res.json():
+            old_title = BeautifulSoup(post.get("title", {}).get("rendered", ""), "html.parser").get_text().strip()
+            old_link = (post.get("link") or "").strip()
+            if not old_title or not old_link or old_title == current_title:
+                continue
+
+            keywords = [w for w in re.sub(r"[^\w\u0600-\u06FF\s]", "", old_title).split() if len(w) >= 4 and w not in stop_words]
+            for i in range(len(keywords) - 1):
+                phrase = f"{keywords[i]} {keywords[i+1]}"
+                # الشرط الصارم 2: منع وضع الرابط فوق أي اسم مصدر إخباري
+                if any(fa in phrase.lower() for fa in forbidden):
+                    continue
+
+                for p in target_paragraphs:
+                    if p.find("a") or p.find_parent("details"):
+                        continue
+                    if phrase in p.get_text():
+                        new_html = str(p).replace(phrase, f'<strong><a href="{old_link}">{phrase}</a></strong>', 1)
+                        p.replace_with(BeautifulSoup(new_html, "html.parser"))
+                        print(f"تم حقن رابط داخلي برمجياً بنجاح: ({phrase}) -> {old_link}")
+                        return
+    except Exception as e:
+        print(f"ملاحظة عند الحقن البرمجي للرابط: {e}")
 
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url=""):
     existing_link = check_duplicate_post_in_wp(ai_data["new_title"])
@@ -1272,6 +1318,8 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
                 a_tag.wrap(strong_tag)
 
             valid_links_count += 1
+        if valid_links_count == 0:
+            inject_fallback_internal_link(soup_links, category_id, ai_data["new_title"], forbidden_anchors)
 
         ai_data["html_content"] = str(soup_links)
 
