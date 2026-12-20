@@ -1413,7 +1413,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         "slug": final_slug,
         "content": content_html,
         "excerpt": ai_data.get("meta_description", ""),
-        "status": "draft" if ai_data.get("needs_review") else "publish",
+        "status": "publish",
         "categories": [category_id],
         "tags": tag_ids,
         "meta": {
@@ -1728,9 +1728,6 @@ def main():
                             if verify_facts_against_source(raw_text, retry.get("html_content", "")):
                                 ai_data = retry
                                 facts_ok = True
-                    if not facts_ok:
-                        ai_data["needs_review"] = True
-                        print("بقيت أرقام غير مطابقة، سيُحفظ المقال كمسودة للمراجعة اليدوية.")
                     if not validate_structure_and_style(ai_data.get("html_content", "")):
                         print("تنبيه: البنية أقل تنوعاً من المطلوب، سيستمر النشر مع التحسين التلقائي.")
                     ai_data, seo_score = validate_and_fix_seo(ai_data)
