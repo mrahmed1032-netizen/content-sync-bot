@@ -190,7 +190,7 @@ CATEGORIES_CONFIG = [
 
 CATEGORY_KEYWORDS_FILTER = {
     130: {
-        "include": ["football", "soccer", "goal", "match", "league", "champions", "player", "coach", "club", "cup", "fifa", "uefa", "premier", "madrid", "barcelona", "liverpool", "arsenal", "city", "messi", "ronaldo", "salah", "mbappe", "haaland", "transfer", "stadium", "tournament", "كرة", "مباراة", "دوري", "هدف", "نادي", "مدرب", "بطولة", "منتخب", "لاعب", "ملعب"],
+        "include": ["football", "soccer", "goal", "match", "league", "champions", "player", "coach", "club", "cup", "fifa", "uefa", "premier", "madrid", "barcelona", "liverpool", "arsenal", "manchester city", "man city", "messi", "ronaldo", "salah", "mbappe", "haaland", "transfer", "stadium", "tournament", "كرة", "مباراة", "دوري", "هدف", "نادي", "مدرب", "بطولة", "منتخب", "لاعب", "ملعب"],
         "exclude": ["recipe", "makeup", "horoscope", "skincare", "coupon", "promo code"]
     },
     5: {
@@ -222,9 +222,14 @@ def load_lines(filepath):
         return [line.strip() for line in f if line.strip()]
 
 def save_posted_url(url):
-    if url:
-        with open(POSTED_FILE, "a", encoding="utf-8") as f:
-            f.write(url + "\n")
+    if not url:
+        return
+    lines = load_lines(POSTED_FILE)
+    if url not in lines:
+        lines.append(url)
+    lines = lines[-3000:]
+    with open(POSTED_FILE, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 def get_next_category_index():
     if not os.path.exists(STATE_FILE):
@@ -296,7 +301,7 @@ def check_duplicate_post_in_wp(title):
 
 INTERNAL_LINKS_CACHE = {}
 
-def fetch_cached_category_posts(category_id, limit=50):
+def fetch_cached_category_posts(category_id, limit=20):
     """جلب آخر المقالات المنشورة وتخزينها في الذاكرة المؤقتة لمنع تكرار الاتصال بووردبريس"""
     if not WP_URL or category_id not in NEWS_CATEGORY_IDS:
         return []
@@ -730,7 +735,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "}\n\n"
         f"### بيانات الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:14000]}"
     )
-    raw_json = generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=image_bytes, image_mime=image_mime)
+    raw_json = generate_json_with_fallback(prompt, temperature=0.45, top_p=0.95, image_bytes=image_bytes, image_mime=image_mime)
     data = json.loads(raw_json)
     if not data.get("skip"):
         word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
@@ -1688,9 +1693,12 @@ def main():
                             image_mime=vision_mime
                         )
 
+                    # --- هنا مكان التعديل الخامس ---
                     if not ai_data.get("skip") and has_foreign_letters(ai_data):
-                        print("بقيت حروف غير عربية، تم تخطي المقال.")
+                        print("بقيت حروف غير عربية، تم تخطي المقال وحفظه لمنع التكرار.")
+                        save_posted_url(link)
                         continue
+                    # ------------------------------
 
                     if ai_data.get("skip"):
                         print("تم تخطي المقال لعدم ملاءمته للجمهور العربي.")
