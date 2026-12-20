@@ -789,25 +789,36 @@ def build_contextual_slug(custom_slug, title):
     return "-".join(words[:6])
 
 def validate_and_fix_seo(ai_data):
-    kw = (ai_data.get("focus_keyword") or "").strip()
     title = (ai_data.get("new_title") or "").strip()
     meta = (ai_data.get("meta_description") or "").strip()
     html = (ai_data.get("html_content") or "").strip()
     alt = (ai_data.get("image_alt") or "").strip()
 
-    ai_data["custom_slug"] = build_contextual_slug(ai_data.get("custom_slug", ""), title)
-    slug_words = set(ai_data["custom_slug"].split("-"))
+    if len(title) > 75:
+        title = title[:73].rsplit(" ", 1)[0].strip()
+    ai_data["new_title"] = title
 
-    kw_words = kw.split()
-    if len(kw_words) < 2 or not all(w in slug_words for w in kw_words):
-        stop_words = {"في", "من", "على", "إلى", "عن", "مع", "بعد", "قبل", "خلال", "بين", "هذا", "هذه", "التي", "الذي", "أن", "إن", "به", "لها", "له"}
-        clean_title_words = [re.sub(r"[^\w\u0600-\u06FF]", "", w) for w in title.split()]
-        matched_words = [w for w in clean_title_words if len(w) > 2 and w not in stop_words and w in slug_words]
-        if len(matched_words) >= 2:
-            kw = " ".join(matched_words[:2])
-        elif len(clean_title_words) >= 2:
-            kw = " ".join([w for w in clean_title_words if len(w) > 2][:2])
+    clean_title_words = [
+        re.sub(r"[^\w\u0600-\u06FF]", "", w)
+        for w in title.split()
+        if re.sub(r"[^\w\u0600-\u06FF]", "", w)
+    ]
+
+    if len(clean_title_words) >= 2:
+        kw = f"{clean_title_words[0]} {clean_title_words[1]}"
+    elif clean_title_words:
+        kw = clean_title_words[0]
+    else:
+        kw = (ai_data.get("focus_keyword") or "").strip()
     ai_data["focus_keyword"] = kw
+
+    base_slug = build_contextual_slug(ai_data.get("custom_slug", ""), title)
+    if len(clean_title_words) >= 2:
+        prefix_slug = f"{clean_title_words[0]}-{clean_title_words[1]}"
+        if not base_slug.startswith(prefix_slug):
+            remaining = [w for w in base_slug.split("-") if w not in clean_title_words[:2]]
+            base_slug = "-".join(clean_title_words[:2] + remaining[:4])
+    ai_data["custom_slug"] = base_slug
 
     if kw and kw not in meta:
         meta = f"{kw}: {meta}"
@@ -816,10 +827,6 @@ def validate_and_fix_seo(ai_data):
     ai_data["meta_description"] = meta.strip()
 
     ai_data["image_alt"] = alt.strip() if alt else title
-
-    if len(title) > 75:
-        title = title[:73].rsplit(" ", 1)[0]
-    ai_data["new_title"] = title.strip()
 
     if html:
         soup_split = BeautifulSoup(html, "html.parser")
@@ -841,7 +848,7 @@ def validate_and_fix_seo(ai_data):
 
     word_count = len(re.sub(r"<[^>]+>", " ", ai_data["html_content"]).split())
     print(f"فحص جودة المقال: {word_count} كلمة | الكلمة المفتاحية: {ai_data['focus_keyword']} | الرابط: {ai_data['custom_slug']}")
-    return ai_data, 75
+    return ai_data, 80
 def load_image_hashes():
     if not os.path.exists(IMAGE_HASHES_FILE):
         return []
