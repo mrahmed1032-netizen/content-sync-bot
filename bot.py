@@ -996,22 +996,12 @@ def validate_and_fix_seo(ai_data):
                         new_p.string = p2
                         p.insert_after(new_p)
 
-        # تحويل حل اللغز إلى زر Pure CSS مضمون لا يحذفه فلتر ووردبريس
-        riddle_block = ""
-        m_riddle = re.search(r'<details[^>]*>.*?<summary[^>]*>(.*?)</summary>(.*?)</details>', str(soup_split), re.DOTALL | re.IGNORECASE)
-        if m_riddle:
-            sum_txt = BeautifulSoup(m_riddle.group(1), "html.parser").get_text().strip() or "اضغط هنا لكشف الحل والتفسير"
-            ans_html = m_riddle.group(2).strip()
-            riddle_block = (
-                '<div class="tb-riddle-box">'
-                '<input type="checkbox" id="tb-riddle-chk" class="tb-riddle-chk">'
-                f'<label for="tb-riddle-chk" class="tb-riddle-btn">{sum_txt}</label>'
-                f'<div class="tb-riddle-ans">{ans_html}</div>'
-                '</div>'
-            )
-
-        clean_body = re.sub(r'<details[^>]*>.*?</details>', '', str(soup_split), flags=re.DOTALL | re.IGNORECASE).strip()
-        ai_data["html_content"] = f"{clean_body}\n\n{riddle_block}".strip()
+        # حماية زر كشف الحل في الألغاز من فلتر wpautop في ووردبريس
+        final_html = str(soup_split)
+        final_html = final_html.replace('<details class="tb-riddle-reveal">', '\n\n<details class="tb-riddle-reveal">\n')
+        final_html = final_html.replace('</summary>', '</summary>\n\n')
+        final_html = final_html.replace('</details>', '\n</details>\n\n')
+        ai_data["html_content"] = final_html
 
     word_count = len(re.sub(r"<[^>]+>", " ", ai_data["html_content"]).split())
     print(f"فحص جودة المقال: {word_count} كلمة | الكلمة المفتاحية: {ai_data['focus_keyword']} | الرابط: {ai_data['custom_slug']}")
