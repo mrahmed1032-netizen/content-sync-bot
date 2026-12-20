@@ -1506,20 +1506,27 @@ def resume_pending_article():
         return False
 
 def resolve_final_category(category_id, title, text):
-    if category_id != 129:
+    if category_id not in (128, 129):
         return category_id
     combined = f"{title} {text[:1200]}".lower()
     arab_countries = [
         "egypt", "saudi", "uae", "emirates", "qatar", "kuwait", "bahrain", "oman",
-        "jordan", "lebanon", "syria", "iraq", "palestine", "gaza", "yemen",
-        "morocco", "algeria", "tunisia", "libya", "sudan", "arab",
-        "مصر", "السعودية", "الإمارات", "قطر", "الكويت", "البحرين", "عمان",
-        "الأردن", "لبنان", "سوريا", "العراق", "فلسطين", "غزة", "اليمن",
-        "المغرب", "الجزائر", "تونس", "ليبيا", "السودان", "عربي", "العرب"
+        "jordan", "lebanon", "beirut", "syria", "damascus", "iraq", "baghdad",
+        "palestine", "gaza", "yemen", "morocco", "algeria", "tunisia", "libya", "sudan", "arab",
+        "مصر", "القاهرة", "السعودية", "الرياض", "الإمارات", "أبوظبي", "دبي",
+        "قطر", "الدوحة", "الكويت", "البحرين", "عمان", "مسقط",
+        "الأردن", "عمّان", "لبنان", "بيروت", "سوريا", "دمشق", "العراق", "بغداد",
+        "فلسطين", "غزة", "القدس", "اليمن", "صنعاء", "عدن",
+        "المغرب", "الرباط", "الجزائر", "تونس", "ليبيا", "طرابلس", "السودان", "الخرطوم", "عربي", "العرب"
     ]
-    if not any(c in combined for c in arab_countries):
+    has_arab_topic = any(c in combined for c in arab_countries)
+
+    if category_id == 129 and not has_arab_topic:
         print("توجيه ذكي: الخبر دولي عام، سيتم نشره في قسم (أخبار عالمية) بدلاً من (أخبار عربية).")
         return 128
+    if category_id == 128 and has_arab_topic:
+        print("توجيه ذكي: الخبر يخص دولة عربية، سيتم نشره في قسم (أخبار عربية) بدلاً من (أخبار عالمية).")
+        return 129
     return category_id
 
 MANUAL_SKIP_CATS = {11}
