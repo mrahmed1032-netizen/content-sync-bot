@@ -1405,12 +1405,16 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
 
     # فلتر حماية الروابط الداخلية: ضمان تطابق النص مع الرابط وجعله Bold ومنع ربط أسماء المصادر
+    # فلتر حماية الروابط الداخلية: ضمان تطابق النص مع الرابط وجعله Bold ومنع ربط أسماء المصادر
     if ai_data.get("html_content"):
         soup_links = BeautifulSoup(ai_data["html_content"], "html.parser")
         forbidden_anchors = {
             "bbc", "بي بي سي", "cnn", "سي إن إن", "الجزيرة", "فرانس 24",
             "سكاي نيوز", "الغارديان", "نيويورك تايمز", "هنا", "هذا الرابط", "المصدر"
         }
+        if source_name:
+            forbidden_anchors.add(source_name.lower())
+
         site_domain = urllib.parse.urlparse(WP_URL).netloc.replace("www.", "").lower() if WP_URL else ""
         valid_links_count = 0
 
