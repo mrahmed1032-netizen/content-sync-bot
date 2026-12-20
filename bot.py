@@ -376,7 +376,11 @@ def extract_source_name(entry, final_url):
         "harpersbazaar": "مجلة هاربرز بازار",
         "cosmopolitan": "مجلة كوزموبوليتان",
         "justjared": "موقع جست جاريد",
-
+        "cbc": "شبكة CBC News",
+        "rfi": "إذاعة فرنسا الدولية RFI",
+        "upi": "وكالة يونايتد برس",
+        "thearabdailynews": "صحيفة ذا أراب ديلي نيوز",
+        "talksport": "شبكة توك سبورت",
     }
     domain = urllib.parse.urlparse(final_url).netloc.replace("www.", "").lower()
     for key, label in known_sources.items():
@@ -1329,6 +1333,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             "abcnews", "abc news", "إيه بي سي نيوز", "شبكة إيه بي سي نيوز",
             "هنا", "هذا الرابط", "المصدر",
             "justjared", "جست جاريد", "موقع جست جاريد", "شبكة إعلامية بارزة",
+            "cbc", "rfi", "upi", "يونايتد برس", "توك سبورت", "إذاعة فرنسا الدولية",
         }
         if source_name:
             forbidden_anchors.add(source_name.lower())
