@@ -279,15 +279,17 @@ def check_duplicate_post_in_wp(title):
         pass
     return None
 
-def get_related_internal_links(category_id, limit=40):
-    """جلب آخر المقالات المنشورة في نفس التصنيف للربط الداخلي الذكي للأقسام الإخبارية فقط"""
+def get_related_internal_links(category_id, limit=50):
+    """جلب آخر المقالات المنشورة في نفس المجال للربط الداخلي الذكي"""
     if not WP_URL or category_id not in NEWS_CATEGORY_IDS:
         return ""
     try:
+        # دمج العالمية والعربية لتداخلهما السياسي، وإبقاء الرياضة والمشاهير مستقلين تماماً
+        target_cats = "128,129" if category_id in {128, 129} else str(category_id)
         res = requests.get(
             f"{WP_URL}/wp-json/wp/v2/posts",
             params={
-                "categories": category_id,
+                "categories": target_cats,
                 "per_page": limit,
                 "status": "publish",
                 "_fields": "title,link"
@@ -317,22 +319,22 @@ def parse_rss_safely(feed_url):
 
 def extract_source_name(entry, final_url):
     known_sources = {
-        "bbc": "BBC",
-        "cnn": "CNN",
-        "skynews": "Sky News",
-        "skysports": "Sky Sports",
-        "france24": "فرانس 24",
-        "aljazeera": "الجزيرة",
-        "theguardian": "الغارديان",
-        "nytimes": "نيويورك تايمز",
-        "abcnews": "ABC News",
+        "bbc": "هيئة الإذاعة البريطانية BBC",
+        "cnn": "شبكة CNN",
+        "skynews": "سكاي نيوز البريطانية",
+        "skysports": "سكاي سبورتس",
+        "france24": "فرانس 24 الإنجليزية",
+        "aljazeera": "الجزيرة الإنجليزية",
+        "theguardian": "صحيفة الغارديان",
+        "nytimes": "صحيفة نيويورك تايمز",
+        "abcnews": "شبكة ABC News",
         "euronews": "يورونيوز",
-        "dw": "DW",
-        "espn": "ESPN",
-        "variety": "Variety",
-        "people": "People",
-        "sayidaty": "سيدتي",
-        "arabnews": "عرب نيوز",
+        "dw": "دويتشه فيله DW",
+        "espn": "شبكة ESPN",
+        "variety": "مجلة Variety",
+        "people": "مجلة People",
+        "sayidaty": "مجلة سيدتي",
+        "arabnews": "صحيفة عرب نيوز",
         "youm7": "اليوم السابع"
     }
     domain = urllib.parse.urlparse(final_url).netloc.replace("www.", "").lower()
@@ -497,12 +499,13 @@ NARRATIVE_MODES = [
     "اروِ القصة بتسلسل زمني أو سببي طبيعي كما يكتب محرر صحفي محترف في غرفة أخبار، مع التنقل السلس بين الوقائع والتصريحات دون مقدمات تعريفية أو فقرة ختامية تلخيصية."
 ]
 
-GEMINI_MODELS_CHAIN = [
-    "gemini-3-flash-preview",
-    "gemini-2.5-flash",
-    "gemini-3.5-flash-lite"
-]
+GEMINI_CLIENT = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
+GEMINI_MODELS_CHAIN = [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-3-flash-preview"
+]
 def fetch_image_bytes_for_vision(url):
     if not url or is_bad_logo_url(url):
         return None, None
@@ -520,7 +523,6 @@ def fetch_image_bytes_for_vision(url):
         return None, None
 
 def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=None, image_mime="image/jpeg"):
-    client = genai.Client(api_key=GEMINI_API_KEY)
     last_err = None
     for model_name in GEMINI_MODELS_CHAIN:
         for attempt in range(2):
@@ -539,7 +541,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                 else:
                     contents = prompt
 
-                response = client.models.generate_content(
+                response = GEMINI_CLIENT.models.generate_content(
                     model=model_name,
                     contents=contents,
                     config=cfg
@@ -804,20 +806,17 @@ def validate_and_fix_seo(ai_data):
         if re.sub(r"[^\w\u0600-\u06FF]", "", w)
     ]
 
-    if len(clean_title_words) >= 2:
+    ai_kw = (ai_data.get("focus_keyword") or "").strip()
+    ai_kw_words = [w for w in ai_kw.split() if len(w) > 1]
+    if 2 <= len(ai_kw_words) <= 4:
+        kw = " ".join(ai_kw_words)
+    elif len(clean_title_words) >= 2:
         kw = f"{clean_title_words[0]} {clean_title_words[1]}"
-    elif clean_title_words:
-        kw = clean_title_words[0]
     else:
-        kw = (ai_data.get("focus_keyword") or "").strip()
+        kw = clean_title_words[0] if clean_title_words else ai_kw
     ai_data["focus_keyword"] = kw
 
     base_slug = build_contextual_slug(ai_data.get("custom_slug", ""), title)
-    if len(clean_title_words) >= 2:
-        prefix_slug = f"{clean_title_words[0]}-{clean_title_words[1]}"
-        if not base_slug.startswith(prefix_slug):
-            remaining = [w for w in base_slug.split("-") if w not in clean_title_words[:2]]
-            base_slug = "-".join(clean_title_words[:2] + remaining[:4])
     ai_data["custom_slug"] = base_slug
 
     if kw and kw not in meta:
@@ -854,6 +853,7 @@ def validate_and_fix_seo(ai_data):
     word_count = len(re.sub(r"<[^>]+>", " ", ai_data["html_content"]).split())
     print(f"فحص جودة المقال: {word_count} كلمة | الكلمة المفتاحية: {ai_data['focus_keyword']} | الرابط: {ai_data['custom_slug']}")
     return ai_data, 80
+
 def load_image_hashes():
     if not os.path.exists(IMAGE_HASHES_FILE):
         return []
@@ -1231,8 +1231,11 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
     if ai_data.get("html_content"):
         soup_links = BeautifulSoup(ai_data["html_content"], "html.parser")
         forbidden_anchors = {
-            "bbc", "بي بي سي", "cnn", "سي إن إن", "الجزيرة", "فرانس 24",
-            "سكاي نيوز", "سكاي سبورتس", "الغارديان", "نيويورك تايمز", "هنا", "هذا الرابط", "المصدر"
+            "bbc", "بي بي سي", "هيئة الإذاعة البريطانية", "cnn", "سي إن إن",
+            "الجزيرة", "الجزيرة الإنجليزية", "فرانس 24", "فرانس 24 الإنجليزية",
+            "سكاي نيوز", "سكاي نيوز البريطانية", "سكاي سبورتس",
+            "الغارديان", "نيويورك تايمز", "يورونيوز", "دويتشه فيله",
+            "هنا", "هذا الرابط", "المصدر"
         }
         if source_name:
             forbidden_anchors.add(source_name.lower())
@@ -1258,10 +1261,11 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
                 a_tag.unwrap()
                 continue
 
-            # 3. التحقق من أن نص الرابط يطابق كلمات الرابط الفعلي
+            # 3. التحقق من تطابق جذر الكلمات بين نص الرابط والرابط الفعلي (لتفادي الحذف بسبب اختلاف التصريف)
             decoded_slug = urllib.parse.unquote(parsed_path).replace("-", " ")
-            anchor_words = [w for w in re.sub(r"[^\w\u0600-\u06FF\s]", "", anchor_txt).split() if len(w) > 2]
-            if decoded_slug and anchor_words and not any(w in decoded_slug for w in anchor_words):
+            anchor_words = [re.sub(r"^(ال|وال|بال|كال|لل)", "", re.sub(r"[^\w\u0600-\u06FF]", "", w)) for w in anchor_txt.split()]
+            anchor_words = [w[:4] for w in anchor_words if len(w) >= 3]
+            if decoded_slug and anchor_words and not any(stem in decoded_slug for stem in anchor_words):
                 a_tag.unwrap()
                 continue
 
@@ -1287,7 +1291,8 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             cat_link_html = f' | قسم: <a href="{cat_slug_url}">{cat_obj["name"]}</a>'
 
         if final_url and final_url.startswith("http"):
-            source_html = f'<a href="{final_url}" target="_blank" rel="noopener">{source_name}</a>'
+            clean_final_url = final_url.split("?")[0].strip()
+            source_html = f'<a href="{clean_final_url}" target="_blank" rel="noopener nofollow">{source_name}</a>'
         else:
             source_html = source_name
         content_html += f'\n<p class="article-source"><small>المصدر: {source_html}{cat_link_html}</small></p>'
