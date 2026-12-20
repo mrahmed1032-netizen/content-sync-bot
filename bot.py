@@ -778,11 +778,12 @@ def proofread_with_gemini(ai_data):
     keys = ("new_title", "html_content", "meta_description", "poll_question")
     try:
         original = {k: ai_data.get(k, "") for k in keys}
+        original["key_takeaways"] = ai_data.get("key_takeaways", [])
         prompt = (
-            "أنت مدقق لغوي عربي. صحّح فقط الأخطاء الإملائية والنحوية، وتذكير وتأنيث الضمائر، "
-            "والكلمات المختلّة أو الدخيلة على السياق.\n"
+            "أنت مدقق لغوي عربي. صحّح فقط الأخطاء الإملائية والنحوية (خاصة تمييز الأعداد مثل: ستة أهداف وليس ستة هدفا)، "
+            "وتذكير وتأنيث الضمائر، والكلمات المختلّة أو الدخيلة على السياق.\n"
             "لا تغيّر المعنى ولا الأسماء ولا الأرقام ولا وسوم HTML، ولا تضف أي معلومة.\n"
-            "أرجع JSON بالمفاتيح نفسها: new_title و html_content و meta_description و poll_question.\n\n"
+            "أرجع JSON بالمفاتيح نفسها: new_title و html_content و meta_description و poll_question و key_takeaways.\n\n"
             + json.dumps(original, ensure_ascii=False)
         )
         raw_fixed = generate_json_with_fallback(prompt, temperature=0.1, top_p=0.95)
@@ -794,7 +795,11 @@ def proofread_with_gemini(ai_data):
                 raise ValueError(k)
             if re.findall(r"\d+", old) != re.findall(r"\d+", new) or re.findall(r"<[^>]+>", old) != re.findall(r"<[^>]+>", new):
                 raise ValueError(k)
+
         result = {**ai_data, **{k: fixed[k] for k in keys}}
+        if isinstance(fixed.get("key_takeaways"), list) and len(fixed["key_takeaways"]) == len(original["key_takeaways"]):
+            result["key_takeaways"] = [str(item).strip() for item in fixed["key_takeaways"]]
+
         if has_foreign_letters(result):
             raise ValueError("foreign letters")
         return result
