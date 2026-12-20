@@ -618,9 +618,10 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
             )
         if internal_links:
             news_extra_instructions += (
-                "15. الروابط الداخلية الذكية: ابحث في قائمة مقالات الموقع التالية عن موضوع مرتبط فعلياً بموضوع الخبر، "
-                "وأدرج رابطاً داخلياً واحداً أو رابطين كحد أقصى داخل فقرات المقال بصيغة <a href=\"URL\">نص طبيعي من سياق الجملة</a>. "
-                "إذا لم تجد رابطاً وثيق الصلة لا تضف أي رابط نهائياً ولا تضع روابط عشوائية:\n"
+                "15. الروابط الداخلية الذكية: ابحث في قائمة مقالات الموقع التالية عن مقال يرتبط موضوعياً بالخبر الحالي، "
+                "وأدرج رابطاً داخلياً واحداً أو رابطين كحد أقصى فوق العبارة الموضوعية المطابقة تماماً لموضوع ذلك المقال (مثل: صفقة أسلحة، حرب أوكرانيا) "
+                "بصيغة <strong><a href=\"URL\">العبارة الموضوعية</a></strong>. "
+                "يُمنع منعاً باتاً وضع الرابط فوق اسم المصدر الإخباري (مثل BBC أو الجزيرة) أو فوق كلمات عامة، وإذا لم تجد تطابقاً موضوعياً حقيقياً لا تضف أي رابط نهائياً:\n"
                 f"{internal_links}\n"
             )
     else:
@@ -1401,13 +1402,45 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         print(f"تم اكتشاف المقال منشوراً مسبقاً في ووردبريس، تخطي النشر المكرر: {existing_link}")
         return existing_link
 
-def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url=""):
-    existing_link = check_duplicate_post_in_wp(ai_data["new_title"])
-    if existing_link:
-        print(f"تم اكتشاف المقال منشوراً مسبقاً في ووردبريس، تخطي النشر المكرر: {existing_link}")
-        return existing_link
-
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
+
+    # فلتر حماية الروابط الداخلية: ضمان تطابق النص مع الرابط وجعله Bold ومنع ربط أسماء المصادر
+    if ai_data.get("html_content"):
+        soup_links = BeautifulSoup(ai_data["html_content"], "html.parser")
+        forbidden_anchors = {
+            "bbc", "بي بي سي", "cnn", "سي إن إن", "الجزيرة", "فرانس 24",
+            "سكاي نيوز", "الغارديان", "نيويورك تايمز", "هنا", "هذا الرابط", "المصدر"
+        }
+        site_domain = urllib.parse.urlparse(WP_URL).netloc.replace("www.", "").lower() if WP_URL else ""
+        valid_links_count = 0
+
+        for a_tag in soup_links.find_all("a"):
+            href = (a_tag.get("href") or "").strip()
+            anchor_txt = a_tag.get_text().strip()
+            anchor_low = anchor_txt.lower()
+            link_domain = urllib.parse.urlparse(href).netloc.replace("www.", "").lower()
+
+            if any(fa in anchor_low for fa in forbidden_anchors) or len(anchor_txt.split()) < 2:
+                a_tag.unwrap()
+                continue
+
+            decoded_slug = urllib.parse.unquote(urllib.parse.urlparse(href).path).replace("-", " ")
+            anchor_words = [w for w in re.sub(r"[^\w\u0600-\u06FF\s]", "", anchor_txt).split() if len(w) > 2]
+            if decoded_slug and anchor_words and not any(w in decoded_slug for w in anchor_words):
+                a_tag.unwrap()
+                continue
+
+            if (site_domain and link_domain and site_domain not in link_domain) or valid_links_count >= 2:
+                a_tag.unwrap()
+                continue
+
+            if a_tag.parent and a_tag.parent.name != "strong":
+                strong_tag = soup_links.new_tag("strong")
+                a_tag.wrap(strong_tag)
+
+            valid_links_count += 1
+
+        ai_data["html_content"] = str(soup_links)
 
     # شبكة أمان: ضمان ذكر أي مصدر إخباري داخل المتن في الأقسام الإخبارية الـ 4 فقط
     if category_id in NEWS_CATEGORY_IDS and source_name:
