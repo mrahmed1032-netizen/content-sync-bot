@@ -53,13 +53,15 @@ CATEGORIES_CONFIG = [
             make_url("france24.com", "/en/rss"),
             make_url("theguardian.com", "/world/rss"),
             make_url("https://skynews.com", "/feeds/rss/world.xml"),
-            make_url("cbc.ca", "/webfeed/rss/rss-world"),
+            make_url("apnews.com", "/hub/world-news.rss"),
             make_url("abcnews.com", "/abcnews/internationalheadlines"),
             make_url("https://dw.com", "/rdf/rss-en-top"),
             make_url("euronews.com", "/rss"),
             make_url("rfi.fr", "/en/international/rss"),
             make_url("https://upi.com", "/news/tn_int.rss"),
-            make_url("https://nytimes.com", "/services/xml/rss/nyt/World.xml")
+            make_url("https://nytimes.com", "/services/xml/rss/nyt/World.xml"),
+            make_url("https://washingtonpost.com", "/rss/world"),
+            make_url("independent.co.uk", "/news/world/rss")
         ],
         "style": "أسلوب صحفي إخباري مباشر ورشيق يبدأ بأهم واقعة في الخبر دون مقدمات إنشائية."
     },
@@ -71,7 +73,9 @@ CATEGORIES_CONFIG = [
             make_url("aljazeera.com", "/xml/rss/middleeast.xml"),
             make_url("france24.com", "/en/middle-east/rss"),
             make_url("arabnews.com", "/rss.xml"),
-            make_url("thearabdailynews.com", "/feed")
+            make_url("thearabdailynews.com", "/feed"),
+            make_url("middleeasteye.net", "/rss"),
+            make_url("al-monitor.com", "/rss")
         ],
         "style": "أسلوب صحفي عربي رفيع يغطي تطورات المنطقة بوضوح ومباشرة دون حشو."
     },
@@ -83,7 +87,10 @@ CATEGORIES_CONFIG = [
             make_url("feeds.bbci.co.uk", "/sport/football/rss.xml"),
             make_url("espn.com", "/espn/rss/soccer/news"),
             make_url("skysports.com", "/rss/12040"),
-            make_url("talksport.com", "/football/premier-league/feed")
+            make_url("talksport.com", "/football/premier-league/feed"),
+            make_url("goal.com", "/feeds/en/news"),
+            make_url("e00-marca.uecdn.es", "/rss/en/football.xml"),
+            make_url("theguardian.com", "/football/rss")
         ],
         "style": "أسلوب رياضي حيوي وسريع يركز على الوقائع والأرقام وتصريحات اللاعبين والمدربين."
     },
@@ -95,7 +102,10 @@ CATEGORIES_CONFIG = [
             make_url("justjared.com", "/feed"),
             make_url("sayidaty.net", "/rss.xml"),
             make_url("people.com", "/feed/"),
-            make_url("variety.com", "/feed/")
+            make_url("variety.com", "/feed/"),
+            make_url("hollywoodreporter.com", "/feed/"),
+            make_url("eonline.com", "/syndication/feeds/rssfeeds/topstories.xml"),
+            make_url("billboard.com", "/feed/")
         ],
         "style": "أسلوب صحافة الفن والمنوعات الجذاب الذي يروي القصة والكواليس بسلاسة."
     },
@@ -119,7 +129,8 @@ CATEGORIES_CONFIG = [
             make_url("odditycentral.com", "/feed"),
             make_url("livescience.com", "/feeds/all"),
             make_url("atlasobscura.com", "/feeds/latest"),
-            make_url("mentalfloss.com", "/feed")
+            make_url("mentalfloss.com", "/feed"),
+            make_url("sciencedaily.com", "/rss/strange_offbeat.xml")
         ],
         "style": "أسلوب سردي مشوق يدخل في تفاصيل الظاهرة أو القصة الغريبة مباشرة بلغة حية."
     },
@@ -139,7 +150,9 @@ CATEGORIES_CONFIG = [
         "use_stock_photo": True,
         "feeds": [
             make_url("lifehacker.com", "/feed/rss"),
-            make_url("makeuseof.com", "/feed/")
+            make_url("makeuseof.com", "/feed/"),
+            make_url("howtogeek.com", "/feed/"),
+            make_url("androidauthority.com", "/feed/")
         ],
         "style": "أسلوب عملي مباشر يشرح المشكلة والحل بخطوات واضحة وتجربة واقعية."
     },
@@ -157,7 +170,9 @@ CATEGORIES_CONFIG = [
         "feeds": [
             make_url("vogue.com", "/feed/rss"),
             make_url("elle.com", "/rss/all.xml/"),
-            make_url("whowhatwear.com", "/rss")
+            make_url("whowhatwear.com", "/rss"),
+            make_url("harpersbazaar.com", "/rss/all.xml/"),
+            make_url("cosmopolitan.com", "/rss/all.xml/")
         ],
         "style": "أسلوب مجلات الموضة العصري الذي يصف الصيحات وتنسيق الإطلالات بلغة طبيعية."
     },
@@ -345,6 +360,22 @@ def extract_source_name(entry, final_url):
         "sayidaty": "مجلة سيدتي",
         "arabnews": "صحيفة عرب نيوز",
         "youm7": "اليوم السابع"
+        "apnews": "وكالة أسوشيتد برس",
+        "washingtonpost": "صحيفة واشنطن بوست",
+        "independent": "صحيفة إندبندنت البريطانية",
+        "middleeasteye": "موقع ميدل إيست آي",
+        "al-monitor": "موقع المونيتور",
+        "goal": "موقع Goal العالمي",
+        "marca": "صحيفة ماركا الإسبانية",
+        "hollywoodreporter": "مجلة هوليوود ريبورتر",
+        "eonline": "شبكة E! Online",
+        "billboard": "مجلة بيلبورد",
+        "sciencedaily": "موقع ScienceDaily",
+        "howtogeek": "موقع How-To Geek",
+        "androidauthority": "موقع Android Authority",
+        "harpersbazaar": "مجلة هاربرز بازار",
+        "cosmopolitan": "مجلة كوزموبوليتان",
+
     }
     domain = urllib.parse.urlparse(final_url).netloc.replace("www.", "").lower()
     for key, label in known_sources.items():
@@ -1289,7 +1320,11 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             "bbc", "بي بي سي", "هيئة الإذاعة البريطانية", "cnn", "سي إن إن",
             "الجزيرة", "الجزيرة الإنجليزية", "فرانس 24", "فرانس 24 الإنجليزية",
             "سكاي نيوز", "سكاي نيوز البريطانية", "سكاي سبورتس",
-            "الغارديان", "نيويورك تايمز", "يورونيوز", "دويتشه فيله",
+            "الغارديان", "صحيفة الغارديان", "نيويورك تايمز", "صحيفة نيويورك تايمز",
+            "واشنطن بوست", "إندبندنت", "أسوشيتد برس", "ميدل إيست آي", "المونيتور",
+            "ماركا", "هوليوود ريبورتر", "بيلبورد", "هاربرز بازار", "كوزموبوليتان",
+            "abc news", "يورونيوز", "دويتشه فيله", "dw", "espn", "goal",
+            "variety", "people", "سيدتي", "عرب نيوز", "اليوم السابع",
             "هنا", "هذا الرابط", "المصدر"
         }
         if source_name:
