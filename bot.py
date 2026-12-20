@@ -279,13 +279,16 @@ def check_duplicate_post_in_wp(title):
         pass
     return None
 
-def get_related_internal_links(category_id, limit=50):
-    """جلب آخر المقالات المنشورة في نفس المجال للربط الداخلي الذكي"""
+INTERNAL_LINKS_CACHE = {}
+
+def fetch_cached_category_posts(category_id, limit=50):
+    """جلب آخر المقالات المنشورة وتخزينها في الذاكرة المؤقتة لمنع تكرار الاتصال بووردبريس"""
     if not WP_URL or category_id not in NEWS_CATEGORY_IDS:
-        return ""
+        return []
+    target_cats = "128,129" if category_id in {128, 129} else str(category_id)
+    if target_cats in INTERNAL_LINKS_CACHE:
+        return INTERNAL_LINKS_CACHE[target_cats]
     try:
-        # دمج العالمية والعربية لتداخلهما السياسي، وإبقاء الرياضة والمشاهير مستقلين تماماً
-        target_cats = "128,129" if category_id in {128, 129} else str(category_id)
         res = requests.get(
             f"{WP_URL}/wp-json/wp/v2/posts",
             params={
@@ -298,16 +301,22 @@ def get_related_internal_links(category_id, limit=50):
             timeout=10
         )
         if res.status_code == 200:
-            items = []
+            posts_list = []
             for post in res.json():
                 t = BeautifulSoup(post.get("title", {}).get("rendered", ""), "html.parser").get_text().strip()
                 u = (post.get("link") or "").strip()
                 if t and u:
-                    items.append(f"- {t} | {u}")
-            return "\n".join(items)
+                    posts_list.append((t, u))
+            INTERNAL_LINKS_CACHE[target_cats] = posts_list
+            return posts_list
     except Exception as e:
         print(f"ملاحظة عند جلب الروابط الداخلية: {e}")
-    return ""
+    return []
+
+def get_related_internal_links(category_id, limit=50):
+    """تنسيق قائمة الروابط الداخلية المخزنة لإرسالها إلى Gemini"""
+    posts_list = fetch_cached_category_posts(category_id, limit)
+    return "\n".join(f"- {t} | {u}" for t, u in posts_list)
 def parse_rss_safely(feed_url):
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     try:
@@ -1229,38 +1238,28 @@ def build_takeaways_box_html(ai_data, category_id):
         '</div>\n\n'
     )
 def inject_fallback_internal_link(soup, category_id, current_title, forbidden_anchors=None):
-    """حقن رابط داخلي برمجياً من آخر 50 مقالاً مع الالتزام الصارم بتجنب الفقرة الأولى وأسماء المصادر"""
+    """حقن رابط داخلي برمجياً من الذاكرة المؤقتة مع تجنب الفقرة الأولى وأسماء المصادر"""
     if category_id not in NEWS_CATEGORY_IDS or not WP_URL:
         return
     forbidden = forbidden_anchors or set()
     try:
-        target_cats = "128,129" if category_id in {128, 129} else str(category_id)
-        res = requests.get(
-            f"{WP_URL}/wp-json/wp/v2/posts",
-            params={"categories": target_cats, "per_page": 50, "status": "publish", "_fields": "title,link"},
-            headers=WP_HEADERS,
-            timeout=10
-        )
-        if res.status_code != 200:
+        cached_posts = fetch_cached_category_posts(category_id, limit=50)
+        if not cached_posts:
             return
 
         stop_words = {"في", "من", "على", "إلى", "عن", "مع", "بعد", "قبل", "خلال", "بين", "هذا", "هذه", "التي", "الذي", "أن", "إن", "حول", "ضد", "أمام", "وسط"}
         paragraphs = soup.find_all("p")
         if len(paragraphs) < 2:
             return
-        # الشرط الصارم 1: البدء من الفقرة الثانية وتجاهل الفقرة الأولى تماماً
         target_paragraphs = paragraphs[1:]
 
-        for post in res.json():
-            old_title = BeautifulSoup(post.get("title", {}).get("rendered", ""), "html.parser").get_text().strip()
-            old_link = (post.get("link") or "").strip()
+        for old_title, old_link in cached_posts:
             if not old_title or not old_link or old_title == current_title:
                 continue
 
             keywords = [w for w in re.sub(r"[^\w\u0600-\u06FF\s]", "", old_title).split() if len(w) >= 4 and w not in stop_words]
             for i in range(len(keywords) - 1):
                 phrase = f"{keywords[i]} {keywords[i+1]}"
-                # الشرط الصارم 2: منع وضع الرابط فوق أي اسم مصدر إخباري
                 if any(fa in phrase.lower() for fa in forbidden):
                     continue
 
@@ -1270,7 +1269,7 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
                     if phrase in p.get_text():
                         new_html = str(p).replace(phrase, f'<strong><a href="{old_link}">{phrase}</a></strong>', 1)
                         p.replace_with(BeautifulSoup(new_html, "html.parser"))
-                        print(f"تم حقن رابط داخلي برمجياً بنجاح: ({phrase}) -> {old_link}")
+                        print(f"تم حقن رابط داخلي برمجياً من الكاش بنجاح: ({phrase}) -> {old_link}")
                         return
     except Exception as e:
         print(f"ملاحظة عند الحقن البرمجي للرابط: {e}")
@@ -1721,7 +1720,6 @@ def main():
 
                     cat_was_changed = (final_cat_id != category["id"])
                     post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url, cat_changed=cat_was_changed)
-                    save_posted_url(link)
                     save_posted_url(link)
                     print(f"رابط المصدر للمراجعة: {final_url}")
                     if not target_cat and not IS_MANUAL_RUN:
