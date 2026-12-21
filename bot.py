@@ -576,6 +576,22 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                 raise
     if last_err:
         raise last_err
+def fetch_image_bytes_for_vision(url):
+    if not url or is_bad_logo_url(url):
+        return None, None
+    try:
+        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+        res = requests.get(url, headers=headers, timeout=10)
+        res.raise_for_status()
+        ctype = res.headers.get("Content-Type", "image/jpeg").split(";")[0].strip().lower()
+        if not ctype.startswith("image/") or "svg" in ctype or "gif" in ctype:
+            return None, None
+        if len(res.content) > 5 * 1024 * 1024:
+            return None, None
+        return res.content, ctype
+    except Exception:
+        return None, None
+
 
 def rewrite_with_gemini(title, content, style, category_name, category_id=0, source_name="", internal_links="", is_riddle=False, image_bytes=None, image_mime="image/jpeg"):
     chosen_structure = random.choice(NARRATIVE_MODES)
