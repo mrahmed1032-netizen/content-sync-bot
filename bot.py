@@ -486,7 +486,7 @@ def extract_source_name(entry, final_url):
         "delish": "مجلة Delish",
         "foodandwine": "مجلة Food & Wine",
         "apartmenttherapy": "موقع Apartment Therapy",
-        "thekitchn": "موقع The Kitchn"
+        "thekitchn": "موقع The Kitchn",
         "filgoal": "موقع في الجول",
         "aawsat": "صحيفة الشرق الأوسط",
         "hiamag": "مجلة هي",
