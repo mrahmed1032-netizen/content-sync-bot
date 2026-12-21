@@ -3,158 +3,158 @@
     "985": {
       "name": "أخبار عاجلة",
       "urls": [
-        "http://cnn.com",
-        "https://cbsnews.com",
-        "https://npr.org",
-        "https://cnbc.com",
-        "https://time.com"
+        ["http://cnn.com", "/rss/edition.rss"],
+        ["https://cbsnews.com", "/latest/rss/main"],
+        ["https://npr.org", "/1001/rss.xml"],
+        ["https://cnbc.com", "/id/100727362/device/rss/rss.html"],
+        ["https://time.com", "/feed/"]
       ]
     },
     "4": {
       "name": "عجائب وغرائب",
       "urls": [
-        "https://odditycentral.com",
-        "https://livescience.com",
-        "https://atlasobscura.com",
-        "https://mentalfloss.com",
-        "https://sciencedaily.com"
+        ["https://odditycentral.com", "/feed"],
+        ["https://livescience.com", "/feeds/all"],
+        ["https://atlasobscura.com", "/feeds/latest"],
+        ["https://mentalfloss.com", "/feed"],
+        ["https://sciencedaily.com", "/rss/strange_offbeat.xml"]
       ]
     },
     "128": {
       "name": "أخبار دولية",
       "urls": [
-        "https://bbci.co.uk",
-        "https://aljazeera.com",
-        "https://france24.com",
-        "https://theguardian.com",
-        "https://skynews.com",
-        "https://apnews.com",
-        "https://go.com",
-        "https://dw.com",
-        "https://euronews.com",
-        "https://rfi.fr",
-        "https://upi.com",
-        "https://nytimes.com",
-        "https://washingtonpost.com",
-        "https://independent.co.uk"
+        ["https://bbci.co.uk", "/news/world/rss.xml"],
+        ["https://aljazeera.com", "/xml/rss/all.xml"],
+        ["https://france24.com", "/en/rss"],
+        ["https://theguardian.com", "/world/rss"],
+        ["https://skynews.com", "/feeds/rss/world.xml"],
+        ["https://apnews.com", "/hub/world-news.rss"],
+        ["https://go.com", "/abcnews/internationalheadlines"],
+        ["https://dw.com", "/rdf/rss-en-top"],
+        ["https://euronews.com", "/rss"],
+        ["https://rfi.fr", "/en/international/rss"],
+        ["https://upi.com", "/news/tn_int.rss"],
+        ["https://nytimes.com", "/services/xml/rss/nyt/World.xml"],
+        ["https://washingtonpost.com", "/rss/world"],
+        ["https://independent.co.uk", "/news/world/rss"]
       ]
     },
     "1": {
       "name": "تغذية وجمال",
       "urls": [
-        "https://healthline.com",
-        "https://medicalnewstoday.com",
-        "https://byrdie.com",
-        "https://allure.com"
+        ["https://healthline.com", "/rss/nutrition"],
+        ["https://medicalnewstoday.com", "/rss"],
+        ["https://byrdie.com", "/rss"],
+        ["https://allure.com", "/feed/rss"]
       ]
     },
     "129": {
       "name": "أخبار عربية",
       "urls": [
-        "https://aljazeera.com",
-        "https://france24.com",
-        "https://arabnews.com",
-        "https://middleeasteye.net",
-        "https://al-monitor.com"
+        ["https://aljazeera.com", "/xml/rss/middleeast.xml"],
+        ["https://france24.com", "/en/middle-east/rss"],
+        ["https://arabnews.com", "/rss.xml"],
+        ["https://middleeasteye.net", "/rss"],
+        ["https://al-monitor.com", "/rss"]
       ]
     },
     "6": {
       "name": "قصص وحكايات",
       "urls": [
-        "https://rd.com",
-        "https://reddit.com"
+        ["https://rd.com", "/feed/"],
+        ["https://reddit.com", "/r/HumansBeingBros/top/.rss?t=day"]
       ]
     },
     "130": {
       "name": "رياضة ومباريات",
       "urls": [
-        "https://bbci.co.uk",
-        "https://espn.com",
-        "https://skysports.com",
-        "https://talksport.com",
-        "https://goal.com",
-        "https://uecdn.es",
-        "https://theguardian.com",
-        "https://filgoal.com",
-        "https://aawsat.com",
-        "https://youm7.com"
+        ["https://bbci.co.uk", "/sport/football/rss.xml"],
+        ["https://espn.com", "/espn/rss/soccer/news"],
+        ["https://skysports.com", "/rss/12040"],
+        ["https://talksport.com", "/football/premier-league/feed"],
+        ["https://goal.com", "/feeds/en/news"],
+        ["https://uecdn.es", "/rss/en/football.xml"],
+        ["https://theguardian.com", "/football/rss"],
+        ["https://filgoal.com", "/home/rss"],
+        ["https://aawsat.com", "/feed/sport"],
+        ["https://youm7.com", "/rss/SectionRss?SectionID=298"]
       ]
     },
     "2": {
       "name": "أفكار وحيل ذكية",
       "urls": [
-        "https://lifehacker.com",
-        "https://apartmenttherapy.com",
-        "https://thekitchn.com"
+        ["https://lifehacker.com", "/feed/rss"],
+        ["https://apartmenttherapy.com", "/main.rss"],
+        ["https://thekitchn.com", "/main.rss"]
       ]
     },
     "5": {
       "name": "الفن والمشاهير",
       "urls": [
-        "https://justjared.com",
-        "https://sayidaty.net",
-        "https://people.com",
-        "https://variety.com",
-        "https://hollywoodreporter.com",
-        "https://eonline.com",
-        "https://billboard.com",
-        "https://hiamag.com",
-        "https://almasryalyoum.com",
-        "https://youm7.com"
+        ["https://justjared.com", "/feed"],
+        ["https://sayidaty.net", "/rss.xml"],
+        ["https://people.com", "/feed/"],
+        ["https://variety.com", "/feed/"],
+        ["https://hollywoodreporter.com", "/feed/"],
+        ["https://eonline.com", "/syndication/feeds/rssfeeds/topstories.xml"],
+        ["https://billboard.com", "/feed/"],
+        ["https://hiamag.com", "/rss/term/4"],
+        ["https://almasryalyoum.com", "/rss/rssfeeds?sectionId=10"],
+        ["https://youm7.com", "/rss/SectionRss?SectionID=48"]
       ]
     },
     "988": {
       "name": "شروحات تقنية",
       "urls": [
-        "https://makeuseof.com",
-        "https://howtogeek.com",
-        "https://androidauthority.com",
-        "https://tomsguide.com"
+        ["https://makeuseof.com", "/feed/"],
+        ["https://howtogeek.com", "/feed/"],
+        ["https://androidauthority.com", "/feed/"],
+        ["https://tomsguide.com", "/feeds/all"]
       ]
     },
     "986": {
       "name": "اقتصاد وأعمال",
       "urls": [
-        "https://cnbc.com",
-        "https://bbci.co.uk",
-        "https://theguardian.com",
-        "https://france24.com"
+        ["https://cnbc.com", "/id/100003114/device/rss/rss.html"],
+        ["https://bbci.co.uk", "/news/business/rss.xml"],
+        ["https://theguardian.com", "/uk/business/rss"],
+        ["https://france24.com", "/en/business/rss"]
       ]
     },
     "989": {
       "name": "الطبخ والوصفات",
       "urls": [
-        "https://simplyrecipes.com",
-        "https://seriouseats.com",
-        "https://delish.com",
-        "https://foodandwine.com"
+        ["https://simplyrecipes.com", "/feed"],
+        ["https://seriouseats.com", "/feed"],
+        ["https://delish.com", "/rss/all.xml/"],
+        ["https://foodandwine.com", "/feeds/all"]
       ]
     },
     "987": {
       "name": "تكنولوجيا وعلوم",
       "urls": [
-        "https://techcrunch.com",
-        "https://theverge.com",
-        "https://engadget.com",
-        "https://arstechnica.com",
-        "https://sciencedaily.com"
+        ["https://techcrunch.com", "/feed/"],
+        ["https://theverge.com", "/rss/index.xml"],
+        ["https://engadget.com", "/rss.xml"],
+        ["https://arstechnica.com", "/feed/"],
+        ["https://sciencedaily.com", "/rss/top/technology.xml"]
       ]
     },
     "123": {
       "name": "نصائح ومنوعات",
       "urls": [
-        "https://goodhousekeeping.com",
-        "https://realsimple.com"
+        ["https://goodhousekeeping.com", "/rss/all.xml/"],
+        ["https://realsimple.com", "/feeds/all"]
       ]
     },
     "9": {
       "name": "أزياء وموضة",
       "urls": [
-        "https://vogue.com",
-        "https://elle.com",
-        "https://whowhatwear.com",
-        "https://harpersbazaar.com",
-        "https://cosmopolitan.com"
+        ["https://vogue.com", "/feed/rss"],
+        ["https://elle.com", "/rss/all.xml/"],
+        ["https://whowhatwear.com", "/rss"],
+        ["https://harpersbazaar.com", "/rss/all.xml/"],
+        ["https://cosmopolitan.com", "/rss/all.xml/"]
       ]
     },
     "11": {
