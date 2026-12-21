@@ -1594,8 +1594,8 @@ def main():
                     save_posted_url(link)
                     continue
                 if any(v in link.lower() for v in ("/video/", "/videos/", "/live-updates/", "/episode/", "/podcast/")):
-                     save_posted_url(link)
-                     continue
+                    save_posted_url(link)
+                    continue
                 if re.search(r"(^live[:\s]|recap|live blog|live-blog|liveblog|/live/)", (entry_title + " " + link).lower()):
                     save_posted_url(link)
                     continue
