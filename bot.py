@@ -643,8 +643,7 @@ NARRATIVE_MODES = [
 ]
 
 GEMINI_CLIENT = genai.Client(
-    api_key=GEMINI_API_KEY,
-    http_options={"api_version": "v1beta"}
+    api_key=GEMINI_API_KEY
 ) if GEMINI_API_KEY else None
 
 GEMINI_MODELS_CHAIN = [
