@@ -53,6 +53,7 @@ CATEGORIES_CONFIG = [
         "feeds": [
             make_url("https://cnn.com", "/rss/edition.rss"),
             make_url("cbsnews.com", "/latest/rss/main"),
+            make_url("feeds.npr.org", "/1001/rss.xml"),
             make_url("cnbc.com", "/id/100727362/device/rss/rss.html"),
             make_url("time.com", "/feed/")
         ],
