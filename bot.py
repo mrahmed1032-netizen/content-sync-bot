@@ -60,6 +60,19 @@ CATEGORIES_CONFIG = [
         "style": "أسلوب خبري عاجل ومباشر وسريع الإيقاع يبدأ بأهم تطور في الحدث دون مقدمات."
     },
     {
+        "name": "عجائب وغرائب",
+        "id": 4,
+        "use_stock_photo": True,
+        "feeds": [
+            make_url("odditycentral.com", "/feed"),
+            make_url("livescience.com", "/feeds/all"),
+            make_url("atlasobscura.com", "/feeds/latest"),
+            make_url("mentalfloss.com", "/feed"),
+            make_url("sciencedaily.com", "/rss/strange_offbeat.xml")
+        ],
+        "style": "أسلوب سردي مشوق يدخل في تفاصيل الظاهرة أو القصة الغريبة مباشرة بلغة حية."
+    },
+    {
         "name": "أخبار دولية",
         "id": 128,
         "use_stock_photo": True,
@@ -82,6 +95,18 @@ CATEGORIES_CONFIG = [
         "style": "أسلوب صحفي إخباري مباشر ورشيق يبدأ بأهم واقعة في الخبر دون مقدمات إنشائية."
     },
     {
+        "name": "تغذية وجمال",
+        "id": 1,
+        "use_stock_photo": True,
+        "feeds": [
+            make_url("healthline.com", "/rss/nutrition"),
+            make_url("medicalnewstoday.com", "/rss"),
+            make_url("byrdie.com", "/rss"),
+            make_url("allure.com", "/feed/rss")
+        ],
+        "style": "أسلوب صحي وجمالي موثوق يقدم نصائح التغذية والعناية بالبشرة بلغة بسيطة وعملية."
+    },
+    {
         "name": "أخبار عربية",
         "id": 129,
         "use_stock_photo": True,
@@ -93,6 +118,16 @@ CATEGORIES_CONFIG = [
             make_url("al-monitor.com", "/rss")
         ],
         "style": "أسلوب صحفي عربي رفيع يغطي تطورات المنطقة بوضوح ومباشرة دون حشو."
+    },
+    {
+        "name": "قصص وحكايات",
+        "id": 6,
+        "use_stock_photo": True,
+        "feeds": [
+            make_url("rd.com", "/feed/"),
+            make_url("reddit.com", "/r/HumansBeingBros/top/.rss?t=day")
+        ],
+        "style": "أسلوب حكائي إنساني قريب من القارئ يروي التفاصيل والمشاعر بصدق وبساطة."
     },
     {
         "name": "رياضة ومباريات",
@@ -110,6 +145,17 @@ CATEGORIES_CONFIG = [
         "style": "أسلوب رياضي حيوي وسريع يركز على الوقائع والأرقام وتصريحات اللاعبين والمدربين."
     },
     {
+        "name": "أفكار وحيل ذكية",
+        "id": 2,
+        "use_stock_photo": True,
+        "feeds": [
+            make_url("lifehacker.com", "/feed/rss"),
+            make_url("apartmenttherapy.com", "/main.rss"),
+            make_url("thekitchn.com", "/main.rss")
+        ],
+        "style": "أسلوب عملي مباشر يشرح المشكلة والحل بخطوات واضحة وتجربة واقعية."
+    },
+    {
         "name": "الفن والمشاهير",
         "id": 5,
         "use_stock_photo": True,
@@ -125,6 +171,18 @@ CATEGORIES_CONFIG = [
         "style": "أسلوب صحافة الفن والمنوعات الجذاب الذي يروي القصة والكواليس بسلاسة."
     },
     {
+        "name": "شروحات تقنية",
+        "id": 988,
+        "use_stock_photo": True,
+        "feeds": [
+            make_url("makeuseof.com", "/feed/"),
+            make_url("howtogeek.com", "/feed/"),
+            make_url("androidauthority.com", "/feed/"),
+            make_url("tomsguide.com", "/feeds/all")
+        ],
+        "style": "أسلوب تعليمي مبسط يشرح خطوات استخدام التطبيقات وحل مشاكل الهواتف والكمبيوتر بوضوح."
+    },
+    {
         "name": "اقتصاد وأعمال",
         "id": 986,
         "use_stock_photo": True,
@@ -135,6 +193,18 @@ CATEGORIES_CONFIG = [
             make_url("france24.com", "/en/business/rss")
         ],
         "style": "أسلوب اقتصادي واضح ومبسط يشرح حركة الأسواق والشركات وتأثيرها على القارئ."
+    },
+    {
+        "name": "الطبخ والوصفات",
+        "id": 989,
+        "use_stock_photo": True,
+        "feeds": [
+            make_url("simplyrecipes.com", "/feed"),
+            make_url("seriouseats.com", "/feed"),
+            make_url("delish.com", "/rss/all.xml/"),
+            make_url("foodandwine.com", "/feeds/all")
+        ],
+        "style": "أسلوب مطبخي شهي ومنظم يذكر المقادير بدقة ويشرح خطوات التحضير بسلاسة."
     },
     {
         "name": "تكنولوجيا وعلوم",
@@ -150,6 +220,16 @@ CATEGORIES_CONFIG = [
         "style": "أسلوب تقني وعلمي شيق يبسط الابتكارات والاكتشافات الحديثة للقارئ العام."
     },
     {
+        "name": "نصائح ومنوعات",
+        "id": 123,
+        "use_stock_photo": True,
+        "feeds": [
+            make_url("goodhousekeeping.com", "/rss/all.xml/"),
+            make_url("realsimple.com", "/feeds/all")
+        ],
+        "style": "أسلوب مجلات الأسرة والحياة اليومية بلغة دافئة وعملية ومباشرة."
+    },
+    {
         "name": "أزياء وموضة",
         "id": 9,
         "use_stock_photo": True,
@@ -163,86 +243,6 @@ CATEGORIES_CONFIG = [
         "style": "أسلوب مجلات الموضة العصري الذي يصف الصيحات وتنسيق الإطلالات بلغة طبيعية."
     },
     {
-        "name": "تغذية وجمال",
-        "id": 1,
-        "use_stock_photo": True,
-        "feeds": [
-            make_url("healthline.com", "/rss/nutrition"),
-            make_url("medicalnewstoday.com", "/rss"),
-            make_url("byrdie.com", "/rss"),
-            make_url("allure.com", "/feed/rss")
-        ],
-        "style": "أسلوب صحي وجمالي موثوق يقدم نصائح التغذية والعناية بالبشرة بلغة بسيطة وعملية."
-    },
-    {
-        "name": "عجائب وغرائب",
-        "id": 4,
-        "use_stock_photo": True,
-        "feeds": [
-            make_url("odditycentral.com", "/feed"),
-            make_url("livescience.com", "/feeds/all"),
-            make_url("atlasobscura.com", "/feeds/latest"),
-            make_url("mentalfloss.com", "/feed"),
-            make_url("sciencedaily.com", "/rss/strange_offbeat.xml")
-        ],
-        "style": "أسلوب سردي مشوق يدخل في تفاصيل الظاهرة أو القصة الغريبة مباشرة بلغة حية."
-    },
-    {
-        "name": "قصص وحكايات",
-        "id": 6,
-        "use_stock_photo": True,
-        "feeds": [
-            make_url("rd.com", "/feed/"),
-            make_url("reddit.com", "/r/HumansBeingBros/top/.rss?t=day")
-        ],
-        "style": "أسلوب حكائي إنساني قريب من القارئ يروي التفاصيل والمشاعر بصدق وبساطة."
-    },
-    {
-        "name": "أفكار وحيل ذكية",
-        "id": 2,
-        "use_stock_photo": True,
-        "feeds": [
-            make_url("lifehacker.com", "/feed/rss"),
-            make_url("apartmenttherapy.com", "/main.rss"),
-            make_url("thekitchn.com", "/main.rss")
-        ],
-        "style": "أسلوب عملي مباشر يشرح المشكلة والحل بخطوات واضحة وتجربة واقعية."
-    },
-    {
-        "name": "شروحات تقنية",
-        "id": 988,
-        "use_stock_photo": True,
-        "feeds": [
-            make_url("makeuseof.com", "/feed/"),
-            make_url("howtogeek.com", "/feed/"),
-            make_url("androidauthority.com", "/feed/"),
-            make_url("tomsguide.com", "/feeds/all")
-        ],
-        "style": "أسلوب تعليمي مبسط يشرح خطوات استخدام التطبيقات وحل مشاكل الهواتف والكمبيوتر بوضوح."
-    },
-    {
-        "name": "الطبخ والوصفات",
-        "id": 989,
-        "use_stock_photo": True,
-        "feeds": [
-            make_url("simplyrecipes.com", "/feed"),
-            make_url("seriouseats.com", "/feed"),
-            make_url("delish.com", "/rss/all.xml/"),
-            make_url("foodandwine.com", "/feeds/all")
-        ],
-        "style": "أسلوب مطبخي شهي ومنظم يذكر المقادير بدقة ويشرح خطوات التحضير بسلاسة."
-    },
-    {
-        "name": "نصائح ومنوعات",
-        "id": 123,
-        "use_stock_photo": True,
-        "feeds": [
-            make_url("goodhousekeeping.com", "/rss/all.xml/"),
-            make_url("realsimple.com", "/feeds/all")
-        ],
-        "style": "أسلوب مجلات الأسرة والحياة اليومية بلغة دافئة وعملية ومباشرة."
-    },
-    {
         "name": "اختبارات وألغاز",
         "id": 11,
         "use_stock_photo": True,
@@ -250,7 +250,8 @@ CATEGORIES_CONFIG = [
         "style": "أسلوب تفاعلي ذكي يطرح لغزاً منطقياً أو رياضياً أو استنتاجياً نصياً بالكامل دون أي إشارة لصور داخل النص."
     }
 ]
-CATEGORY_KEYWORDS_FILTER = {
+
+    CATEGORY_KEYWORDS_FILTER = {
     130: {
         "include": ["football", "soccer", "goal", "match", "league", "champions", "player", "coach", "club", "cup", "fifa", "uefa", "premier", "madrid", "barcelona", "liverpool", "arsenal", "manchester city", "man city", "messi", "ronaldo", "salah", "mbappe", "haaland", "transfer", "stadium", "tournament", "كرة", "مباراة", "دوري", "هدف", "نادي", "مدرب", "بطولة", "منتخب", "لاعب", "ملعب"],
         "exclude": ["recipe", "makeup", "horoscope", "skincare", "coupon", "promo code"]
