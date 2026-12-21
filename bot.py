@@ -28,6 +28,7 @@ POLL_STATE_FILE = "poll_state.txt"
 USED_IMAGES_FILE = "used_images.txt"
 IMAGE_HASHES_FILE = "image_hashes.json"
 PIPELINE_STATE_FILE = "pipeline_state.json"
+SOURCES_FILE = "sources.json"
 
 # القسم الأول (الأقسام الإخبارية: مصدر داخل المتن + سطر المصدر السفلي + روابط داخلية)
 SEC1_CATEGORY_IDS = {985, 128, 129, 5, 130, 986, 987, 9}
@@ -41,222 +42,148 @@ WP_HEADERS = {
     "Cache-Control": "no-cache"
 }
 
-def make_url(domain, path):
-    clean_domain = domain.replace("https://", "").replace("http://", "").strip("/")
-    return f"https://{clean_domain}{path}"
+def load_external_sources():
+    default_data = {"feeds": {}, "known_sources": {}, "forbidden_anchors": []}
+    if not os.path.exists(SOURCES_FILE):
+        print(f"تنبيه: ملف {SOURCES_FILE} غير موجود، سيتم الاعتماد على الإعدادات الافتراضية.")
+        return default_data
+    try:
+        with open(SOURCES_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            if isinstance(data, dict):
+                return {
+                    "feeds": data.get("feeds", {}),
+                    "known_sources": data.get("known_sources", {}),
+                    "forbidden_anchors": data.get("forbidden_anchors", [])
+                }
+    except Exception as e:
+        print(f"تعذر قراءة ملف {SOURCES_FILE}: {e}")
+    return default_data
+
+EXTERNAL_SOURCES = load_external_sources()
+
+def get_feeds_for_cat(cat_id, fallback_urls):
+    entry = EXTERNAL_SOURCES.get("feeds", {}).get(str(cat_id))
+    if isinstance(entry, dict) and isinstance(entry.get("urls"), list):
+        return entry["urls"]
+    if isinstance(entry, list):
+        return entry
+    return fallback_urls
 
 CATEGORIES_CONFIG = [
     {
         "name": "أخبار عاجلة",
         "id": 985,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("https://cnn.com", "/rss/edition.rss"),
-            make_url("cbsnews.com", "/latest/rss/main"),
-            make_url("feeds.npr.org", "/1001/rss.xml"),
-            make_url("cnbc.com", "/id/100727362/device/rss/rss.html"),
-            make_url("time.com", "/feed/")
-        ],
+        "feeds": get_feeds_for_cat(985, []),
         "style": "أسلوب خبري عاجل ومباشر وسريع الإيقاع يبدأ بأهم تطور في الحدث دون مقدمات."
     },
     {
         "name": "عجائب وغرائب",
         "id": 4,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("odditycentral.com", "/feed"),
-            make_url("livescience.com", "/feeds/all"),
-            make_url("atlasobscura.com", "/feeds/latest"),
-            make_url("mentalfloss.com", "/feed"),
-            make_url("sciencedaily.com", "/rss/strange_offbeat.xml")
-        ],
+        "feeds": get_feeds_for_cat(4, []),
         "style": "أسلوب سردي مشوق يدخل في تفاصيل الظاهرة أو القصة الغريبة مباشرة بلغة حية."
     },
     {
         "name": "أخبار دولية",
         "id": 128,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("feeds.bbci.co.uk", "/news/world/rss.xml"),
-            make_url("aljazeera.com", "/xml/rss/all.xml"),
-            make_url("france24.com", "/en/rss"),
-            make_url("theguardian.com", "/world/rss"),
-            make_url("skynews.com", "/feeds/rss/world.xml"),
-            make_url("apnews.com", "/hub/world-news.rss"),
-            make_url("abcnews.com", "/abcnews/internationalheadlines"),
-            make_url("dw.com", "/rdf/rss-en-top"),
-            make_url("euronews.com", "/rss"),
-            make_url("rfi.fr", "/en/international/rss"),
-            make_url("upi.com", "/news/tn_int.rss"),
-            make_url("nytimes.com", "/services/xml/rss/nyt/World.xml"),
-            make_url("washingtonpost.com", "/rss/world"),
-            make_url("independent.co.uk", "/news/world/rss")
-        ],
+        "feeds": get_feeds_for_cat(128, []),
         "style": "أسلوب صحفي إخباري مباشر ورشيق يبدأ بأهم واقعة في الخبر دون مقدمات إنشائية."
     },
     {
         "name": "تغذية وجمال",
         "id": 1,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("healthline.com", "/rss/nutrition"),
-            make_url("medicalnewstoday.com", "/rss"),
-            make_url("byrdie.com", "/rss"),
-            make_url("allure.com", "/feed/rss")
-        ],
+        "feeds": get_feeds_for_cat(1, []),
         "style": "أسلوب صحي وجمالي موثوق يقدم نصائح التغذية والعناية بالبشرة بلغة بسيطة وعملية."
     },
     {
         "name": "أخبار عربية",
         "id": 129,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("aljazeera.com", "/xml/rss/middleeast.xml"),
-            make_url("france24.com", "/en/middle-east/rss"),
-            make_url("arabnews.com", "/rss.xml"),
-            make_url("middleeasteye.net", "/rss"),
-            make_url("al-monitor.com", "/rss")
-        ],
+        "feeds": get_feeds_for_cat(129, []),
         "style": "أسلوب صحفي عربي رفيع يغطي تطورات المنطقة بوضوح ومباشرة دون حشو."
     },
     {
         "name": "قصص وحكايات",
         "id": 6,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("rd.com", "/feed/"),
-            make_url("reddit.com", "/r/HumansBeingBros/top/.rss?t=day")
-        ],
+        "feeds": get_feeds_for_cat(6, []),
         "style": "أسلوب حكائي إنساني قريب من القارئ يروي التفاصيل والمشاعر بصدق وبساطة."
     },
     {
         "name": "رياضة ومباريات",
         "id": 130,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("feeds.bbci.co.uk", "/sport/football/rss.xml"),
-            make_url("espn.com", "/espn/rss/soccer/news"),
-            make_url("skysports.com", "/rss/12040"),
-            make_url("talksport.com", "/football/premier-league/feed"),
-            make_url("goal.com", "/feeds/en/news"),
-            make_url("e00-marca.uecdn.es", "/rss/en/football.xml"),
-            make_url("theguardian.com", "/football/rss"),
-            make_url("filgoal.com", "/home/rss"),
-            make_url("aawsat.com", "/feed/sport"),
-            make_url("youm7.com", "/rss/SectionRss?SectionID=298")
-        ],
+        "feeds": get_feeds_for_cat(130, []),
         "style": "أسلوب رياضي حيوي وسريع يركز على الوقائع والأرقام وتصريحات اللاعبين والمدربين."
     },
     {
         "name": "أفكار وحيل ذكية",
         "id": 2,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("lifehacker.com", "/feed/rss"),
-            make_url("apartmenttherapy.com", "/main.rss"),
-            make_url("thekitchn.com", "/main.rss")
-        ],
+        "feeds": get_feeds_for_cat(2, []),
         "style": "أسلوب عملي مباشر يشرح المشكلة والحل بخطوات واضحة وتجربة واقعية."
     },
     {
         "name": "الفن والمشاهير",
         "id": 5,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("justjared.com", "/feed"),
-            make_url("sayidaty.net", "/rss.xml"),
-            make_url("people.com", "/feed/"),
-            make_url("variety.com", "/feed/"),
-            make_url("hollywoodreporter.com", "/feed/"),
-            make_url("eonline.com", "/syndication/feeds/rssfeeds/topstories.xml"),
-            make_url("billboard.com", "/feed/"),
-            make_url("hiamag.com", "/rss/term/4"),
-            make_url("almasryalyoum.com", "/rss/rssfeeds?sectionId=10"),
-            make_url("youm7.com", "/rss/SectionRss?SectionID=48")
-        ],
+        "feeds": get_feeds_for_cat(5, []),
         "style": "أسلوب صحافة الفن والمنوعات الجذاب الذي يروي القصة والكواليس بسلاسة."
     },
     {
         "name": "شروحات تقنية",
         "id": 988,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("makeuseof.com", "/feed/"),
-            make_url("howtogeek.com", "/feed/"),
-            make_url("androidauthority.com", "/feed/"),
-            make_url("tomsguide.com", "/feeds/all")
-        ],
+        "feeds": get_feeds_for_cat(988, []),
         "style": "أسلوب تعليمي مبسط يشرح خطوات استخدام التطبيقات وحل مشاكل الهواتف والكمبيوتر بوضوح."
     },
     {
         "name": "اقتصاد وأعمال",
         "id": 986,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("cnbc.com", "/id/100003114/device/rss/rss.html"),
-            make_url("feeds.bbci.co.uk", "/news/business/rss.xml"),
-            make_url("theguardian.com", "/uk/business/rss"),
-            make_url("france24.com", "/en/business/rss")
-        ],
+        "feeds": get_feeds_for_cat(986, []),
         "style": "أسلوب اقتصادي واضح ومبسط يشرح حركة الأسواق والشركات وتأثيرها على القارئ."
     },
     {
         "name": "الطبخ والوصفات",
         "id": 989,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("simplyrecipes.com", "/feed"),
-            make_url("seriouseats.com", "/feed"),
-            make_url("delish.com", "/rss/all.xml/"),
-            make_url("foodandwine.com", "/feeds/all")
-        ],
+        "feeds": get_feeds_for_cat(989, []),
         "style": "أسلوب مطبخي شهي ومنظم يذكر المقادير بدقة ويشرح خطوات التحضير بسلاسة."
     },
     {
         "name": "تكنولوجيا وعلوم",
         "id": 987,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("techcrunch.com", "/feed/"),
-            make_url("theverge.com", "/rss/index.xml"),
-            make_url("engadget.com", "/rss.xml"),
-            make_url("arstechnica.com", "/feed/"),
-            make_url("sciencedaily.com", "/rss/top/technology.xml")
-        ],
-        "style": "أسلوب تقني وعلمي شيق يبسط الابتكارات والاكتشافات الحديثة للقارئ العام."
+        "feeds": get_feeds_for_cat(987, []),
+        "style": "أسلوب تقني وعلمي شيق يبسط الابتקارات والاكتشافات الحديثة للقارئ العام."
     },
     {
         "name": "نصائح ومنوعات",
         "id": 123,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("goodhousekeeping.com", "/rss/all.xml/"),
-            make_url("realsimple.com", "/feeds/all")
-        ],
+        "feeds": get_feeds_for_cat(123, []),
         "style": "أسلوب مجلات الأسرة والحياة اليومية بلغة دافئة وعملية ومباشرة."
     },
     {
         "name": "أزياء وموضة",
         "id": 9,
         "use_stock_photo": True,
-        "feeds": [
-            make_url("vogue.com", "/feed/rss"),
-            make_url("elle.com", "/rss/all.xml/"),
-            make_url("whowhatwear.com", "/rss"),
-            make_url("harpersbazaar.com", "/rss/all.xml/"),
-            make_url("cosmopolitan.com", "/rss/all.xml/")
-        ],
+        "feeds": get_feeds_for_cat(9, []),
         "style": "أسلوب مجلات الموضة العصري الذي يصف الصيحات وتنسيق الإطلالات بلغة طبيعية."
     },
     {
         "name": "اختبارات وألغاز",
         "id": 11,
         "use_stock_photo": True,
-        "feeds": [],
+        "feeds": get_feeds_for_cat(11, []),
         "style": "أسلوب تفاعلي ذكي يطرح لغزاً منطقياً أو رياضياً أو استنتاجياً نصياً بالكامل دون أي إشارة لصور داخل النص."
     }
 ]
-    
 CATEGORY_KEYWORDS_FILTER = {
     130: {
         "include": ["football", "soccer", "goal", "match", "league", "champions", "player", "coach", "club", "cup", "fifa", "uefa", "premier", "madrid", "barcelona", "liverpool", "arsenal", "manchester city", "man city", "messi", "ronaldo", "salah", "mbappe", "haaland", "transfer", "stadium", "tournament", "كرة", "مباراة", "دوري", "هدف", "نادي", "مدرب", "بطولة", "منتخب", "لاعب", "ملعب"],
@@ -295,6 +222,7 @@ CATEGORY_KEYWORDS_FILTER = {
         "exclude": ["recipe", "coupon", "promo code", "discount", "election"]
     }
 }
+
 def load_lines(filepath):
     if not os.path.exists(filepath):
         return []
@@ -380,6 +308,7 @@ def check_duplicate_post_in_wp(title, return_full=False):
     except Exception:
         pass
     return None
+
 INTERNAL_LINKS_CACHE = {}
 
 def fetch_cached_category_posts(category_id, limit=20):
@@ -429,69 +358,7 @@ def parse_rss_safely(feed_url):
         return feedparser.parse(feed_url)
 
 def extract_source_name(entry, final_url):
-    known_sources = {
-        "bbc": "هيئة الإذاعة البريطانية BBC",
-        "cnn": "شبكة CNN",
-        "cbsnews": "شبكة CBS News",
-        "npr": "إذاعة NPR الأمريكية",
-        "time": "مجلة Time",
-        "skynews": "سكاي نيوز البريطانية",
-        "skysports": "سكاي سبورتس",
-        "france24": "فرانس 24 الإنجليزية",
-        "aljazeera": "الجزيرة الإنجليزية",
-        "abcnews": "شبكة ABC News",
-        "theguardian": "صحيفة الغارديان",
-        "nytimes": "صحيفة نيويورك تايمز",
-        "euronews": "يورونيوز",
-        "dw": "دويتشه فيله DW",
-        "espn": "شبكة ESPN",
-        "variety": "مجلة Variety",
-        "people": "مجلة People",
-        "sayidaty": "مجلة سيدتي",
-        "arabnews": "صحيفة عرب نيوز",
-        "youm7": "اليوم السابع",
-        "apnews": "وكالة أسوشيتد برس",
-        "washingtonpost": "صحيفة واشنطن بوست",
-        "independent": "صحيفة إندبندنت البريطانية",
-        "middleeasteye": "موقع ميدل إيست آي",
-        "al-monitor": "موقع المونيتور",
-        "goal": "موقع Goal العالمي",
-        "marca": "صحيفة ماركا الإسبانية",
-        "hollywoodreporter": "مجلة هوليوود ريبورتر",
-        "eonline": "شبكة E! Online",
-        "billboard": "مجلة بيلبورد",
-        "sciencedaily": "موقع ScienceDaily",
-        "howtogeek": "موقع How-To Geek",
-        "androidauthority": "موقع Android Authority",
-        "harpersbazaar": "مجلة هاربرز بازار",
-        "cosmopolitan": "مجلة كوزموبوليتان",
-        "justjared": "موقع جست جاريد",
-        "cbc": "شبكة CBC News",
-        "rfi": "إذاعة فرنسا الدولية RFI",
-        "upi": "وكالة يونايتد برس",
-        "talksport": "شبكة توك سبورت",
-        "cnbc": "شبكة CNBC الاقتصادية",
-        "techcrunch": "موقع TechCrunch",
-        "theverge": "موقع The Verge",
-        "engadget": "موقع Engadget",
-        "arstechnica": "موقع Ars Technica",
-        "makeuseof": "موقع MakeUseOf",
-        "tomsguide": "موقع Tom's Guide",
-        "healthline": "موقع Healthline",
-        "medicalnewstoday": "موقع Medical News Today",
-        "byrdie": "مجلة Byrdie",
-        "allure": "مجلة Allure",
-        "simplyrecipes": "موقع Simply Recipes",
-        "seriouseats": "موقع Serious Eats",
-        "delish": "مجلة Delish",
-        "foodandwine": "مجلة Food & Wine",
-        "apartmenttherapy": "موقع Apartment Therapy",
-        "thekitchn": "موقع The Kitchn",
-        "filgoal": "موقع في الجول",
-        "aawsat": "صحيفة الشرق الأوسط",
-        "hiamag": "مجلة هي",
-        "almasryalyoum": "صحيفة المصري اليوم"
-    }
+    known_sources = EXTERNAL_SOURCES.get("known_sources", {})
     domain = urllib.parse.urlparse(final_url).netloc.replace("www.", "").lower()
     for key, label in known_sources.items():
         if key in domain:
@@ -612,6 +479,7 @@ def fetch_article_data(url, summary):
         if len(clean_summary) > len(full_text):
             full_text = clean_summary
     return full_text, final_url, orig_image_url
+
 def is_topic_relevant(category_id, title, text):
     rules = CATEGORY_KEYWORDS_FILTER.get(category_id)
     if not rules:
@@ -765,8 +633,6 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         if word_cnt < 200:
             data = json.loads(generate_json_with_fallback(prompt + "\n\nاكتب القصة والأدلة وتفسير الحل بتفصيل أوفى (250-340 كلمة).", temperature=0.88, top_p=0.95))
         return data
-
-    # تعليمات المصدر والروابط الداخلية حسب القسم
     extra_instructions = ""
     if is_sec1_news:
         if source_name:
@@ -793,7 +659,6 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         f"القسم الحالي: {category_name} (رقم {category_id})\n"
         f"الأسلوب التحريري: {style}\n"
         f"بنية السرد: {chosen_structure}\n\n"
-
         "### المرحلة 1: الفلترة والرفض الفوري (Skip Rules)\n"
         "افحص النص أولاً؛ إذا انطبق عليه أي شرط من التالي، أرجع الكائن التالي فقط دون أي إضافات: {\"skip\": true}\n"
         "- إذا كان النص عرضاً تجارياً، تخفيضات أسعار، أو قائمة تسوق لمنتجات.\n"
@@ -801,7 +666,6 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "- إذا كان الخبر عن حياة شخصية أو أخبار فنية لفنان أجنبي مغمور لا يعرفه الجمهور العربي العادي.\n"
         "- إذا كان القسم (تغذية وجمال) وكان المحتوى وصفة طبخ دسمة أو حلويات غير متعلقة بالتغذية الصحية.\n"
         "*(ملاحظة: اقبل المقال فوراً إذا كان عن مشاهير عرب، ترندات عربية، مواقف إنسانية، غرائب، علوم، شروحات تقنية، وصفات طبخ، صحة وتغذية، حيل، موضة، قادة عالميين، نجوم كرة قدم عالميين، أو مشاهير هوليوود الصف الأول)*.\n\n"
-
         "### المرحلة 2: قواعد التحرير والالتزام بالوقائع\n"
         f"{lead_source_rule}\n"
         "1. **الشمولية وعدم الاختصار:** أعد صياغة النص بأسلوبك الصحفي الخاص بالكامل من أول كلمة لآخر كلمة دون ترجمة حرفية أو حذف أي جزء مهما طال المصدر. انقل جميع الوقائع، الأسماء (السفن، الشركات، الشخصيات)، الأرقام، والتصريحات.\n"
@@ -811,12 +675,10 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "5. **الاقتباسات والخاتمة:** انسب التصريحات صراحة لأصحابها ولا تقسّم الاقتباس على فقرتين. لا تنقل تشبيهات الكاتب ونكاته الخاصة. أنهِ المقال بآخر معلومة واقعية دون فقرة تلخيصية أو سؤال للقارئ (وإذا كان العنوان سؤالاً، أجب عنه في الخاتمة من واقع المصدر).\n"
         "6. **ممنوعات الأسلوب:** استخدم مفردات صحفية يومية بسيطة. يُمنع منعاً باتاً استخدام صفات المبالغة (مذهلة، فائقة، مثالية، ساحرة، رائدة، متكاملة، جبارة، مبتكرة، استثنائية) أو القوالب الجاهزة (في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه).\n"
         f"{extra_instructions}\n\n"
-
         "### المرحلة 3: تحليل الصورة والتصنيف\n"
         "- **الصورة المرفقة (إن وُجدت):** حدد في `logo_position` مكان أي شعار قناة أو علامة مائية أو شريط نصي مطبوع عليها بدقة من هذه القيم فقط: (\"none\"، \"bottom\"، \"top\"، \"corners\"). صف في `image_alt` ما يظهر فعلاً في الصورة دون تخمين.\n"
         "- **كلمات البحث البصرية:** ادمج وصف الصورة مع موضوع المقال لصياغة `image_query_primary` و `image_query_fallback` بالإنجليزية لجلب صورة بديلة مطابقة. إذا كان الخبر أو الصورة عن شخصية حقيقية معروفة، اجعل `about_person: true` وضع اسمها بالإنجليزية في `image_query_primary`.\n"
         "- **التصنيف الإلزامي الدقيق (مراجعة شاملة):** اقرأ موضوع المقال الأساسي بعناية وحدد التصنيف الأنسب له بنسبة 100% من القائمة التالية، ولا تُبقِ المقال في قسم عام (مثل أخبار عاجلة 985 أو أخبار دولية 128) إذا كان ينتمي بوضوح لقسم متخصص (مثلاً: أي خبر عن كرة القدم أو البطولات أو المدربين يُنقل فوراً إلى 130، الشركات والأسواق والعملات إلى 986، الذكاء الاصطناعي والفضاء والعلوم إلى 987، السينما والموسيقى والمشاهير إلى 5، الصحة والغذاء والبشرة إلى 1، الموضة إلى 9، الغرائب إلى 4، وأخبار الدول العربية إلى 129). اختر الرقم الدقيق من: (985: أخبار عاجلة، 128: أخبار دولية، 129: أخبار عربية، 130: رياضة ومباريات، 5: الفن والمشاهير، 986: اقتصاد وأعمال، 987: تكنولوجيا وعلوم، 9: أزياء وموضة، 1: تغذية وجمال، 4: عجائب وغرائب، 6: قصص وحكايات، 2: أفكار وحيل ذكية، 988: شروحات تقنية، 989: الطبخ والوصفات، 123: نصائح ومنوعات).\n\n"
-
         "### تنسيق المخرجات (JSON فقط)\n"
         "أرجع كائن JSON صالحاً فقط دون أي نص قبله أو بعده، والتزم باستخدام علامات التنصيص المفردة (') داخل النصوص ووسوم HTML لتجنب كسر بنية JSON:\n"
         "{\n"
@@ -944,7 +806,6 @@ def validate_structure_and_style(ai_html):
     return True
 
 def build_contextual_slug(custom_slug, title):
-    """توليد رابط دائم من 4 إلى 6 كلمات عربية مفتاحية معبرة عن السياق لجميع الأقسام"""
     raw = (custom_slug or "").replace("-", " ").strip()
     words = [re.sub(r"[^\w\u0600-\u06FF]", "", w) for w in raw.split()]
     words = [w for w in words if len(w) > 1]
@@ -1008,7 +869,6 @@ def validate_and_fix_seo(ai_data):
                         new_p.string = p2
                         p.insert_after(new_p)
 
-        # حماية زر كشف الحل في الألغاز من فلتر wpautop في ووردبريس
         final_html = str(soup_split)
         final_html = final_html.replace('<details class="tb-riddle-reveal">', '\n\n<details class="tb-riddle-reveal">\n')
         final_html = final_html.replace('</summary>', '</summary>\n\n')
@@ -1018,6 +878,7 @@ def validate_and_fix_seo(ai_data):
     word_count = len(re.sub(r"<[^>]+>", " ", ai_data["html_content"]).split())
     print(f"فحص جودة المقال: {word_count} كلمة | الكلمة المفتاحية: {ai_data['focus_keyword']} | الرابط: {ai_data['custom_slug']}")
     return ai_data, 80
+
 def load_image_hashes():
     if not os.path.exists(IMAGE_HASHES_FILE):
         return []
@@ -1099,7 +960,6 @@ def save_used_image(url, image_id=""):
     if url:
         with open(USED_IMAGES_FILE, "a", encoding="utf-8") as f:
             f.write(url.split("?")[0].strip() + "\n")
-
 def search_pixabay_image(query, is_sports=False):
     if not PIXABAY_API_KEY or not query:
         return None, ""
@@ -1174,6 +1034,7 @@ def search_wikimedia_image(query):
     except Exception as e:
         print(f"ملاحظة في Wikimedia API: {type(e).__name__}")
     return None
+
 def find_candidate_images(ai_data, use_stock_photo, is_sports=False):
     q_primary = (ai_data.get("image_query_primary") or ai_data.get("image_query") or "").strip()
     q_fallback = (ai_data.get("image_query_fallback") or "").strip()
@@ -1364,7 +1225,6 @@ def get_or_create_tags(tag_names):
     return tag_ids
 
 def build_takeaways_box_html(ai_data, category_id):
-    """بناء مربع النقاط التلخيصية الأنيق في بداية المقال لجميع التصنيفات باستثناء الألغاز"""
     if category_id == PUZZLE_CATEGORY_ID:
         return ""
     points = ai_data.get("key_takeaways")
@@ -1382,7 +1242,6 @@ def build_takeaways_box_html(ai_data, category_id):
     )
 
 def inject_fallback_internal_link(soup, category_id, current_title, forbidden_anchors=None):
-    """حقن رابط داخلي برمجياً من الذاكرة المؤقتة للقسمين الأول والثاني مع تجنب الفقرة الأولى وأسماء المصادر"""
     if category_id == PUZZLE_CATEGORY_ID or not WP_URL:
         return
     forbidden = forbidden_anchors or set()
@@ -1390,23 +1249,19 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
         cached_posts = fetch_cached_category_posts(category_id, limit=50)
         if not cached_posts:
             return
-
         stop_words = {"في", "من", "على", "إلى", "عن", "مع", "بعد", "قبل", "خلال", "بين", "هذا", "هذه", "التي", "الذي", "أن", "إن", "حول", "ضد", "أمام", "وسط"}
         paragraphs = soup.find_all("p")
         if len(paragraphs) < 2:
             return
         target_paragraphs = paragraphs[1:]
-
         for old_title, old_link in cached_posts:
             if not old_title or not old_link or old_title == current_title:
                 continue
-
             keywords = [w for w in re.sub(r"[^\w\u0600-\u06FF\s]", "", old_title).split() if len(w) >= 4 and w not in stop_words]
             for i in range(len(keywords) - 1):
                 phrase = f"{keywords[i]} {keywords[i+1]}"
                 if any(fa in phrase.lower() for fa in forbidden):
                     continue
-
                 for p in target_paragraphs:
                     if p.find("a") or p.find_parent("details"):
                         continue
@@ -1417,37 +1272,18 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
                         return
     except Exception as e:
         print(f"ملاحظة عند الحقن البرمجي للرابط: {e}")
+
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url="", cat_changed=False):
+    existing_link = check_duplicate_post_in_wp(ai_data.get("new_title", ""))
     if existing_link:
         print(f"تم اكتشاف المقال منشوراً مسبقاً في ووردبريس، تخطي النشر المكرر: {existing_link}")
         return existing_link
 
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
 
-    # فلتر حماية الروابط الداخلية وحظر وضع أي رابط فوق اسم المصدر
     if ai_data.get("html_content"):
         soup_links = BeautifulSoup(ai_data["html_content"], "html.parser")
-        forbidden_anchors = {
-            "bbc", "بي بي سي", "هيئة الإذاعة البريطانية", "cnn", "سي إن إن",
-            "cbsnews", "cbs news", "شبكة cbs", "npr", "إذاعة npr", "time", "مجلة time", "تايم",
-            "الجزيرة", "الجزيرة الإنجليزية", "فرانس 24", "فرانس 24 الإنجليزية",
-            "سكاي نيوز", "سكاي نيوز البريطانية", "سكاي سبورتس",
-            "الغارديان", "صحيفة الغارديان", "نيويورك تايمز", "صحيفة نيويورك تايمز",
-            "واشنطن بوست", "إندبندنت", "أسوشيتد برس", "ميدل إيست آي", "المونيتور",
-            "ماركا", "هوليوود ريبورتر", "بيلبورد", "هاربرز بازار", "كوزموبوليتان",
-            "يورونيوز", "دويتشه فيله", "dw", "espn", "goal",
-            "variety", "people", "سيدتي", "عرب نيوز", "اليوم السابع",
-            "abcnews", "abc news", "إيه بي سي نيوز", "شبكة إيه بي سي نيوز",
-            "هنا", "هذا الرابط", "المصدر",
-            "justjared", "جست جاريد", "موقع جست جاريد", "شبكة إعلامية بارزة",
-            "cbc", "rfi", "upi", "يونايتد برس", "توك سبورت", "إذاعة فرنسا الدولية",
-            "cnbc", "techcrunch", "theverge", "the verge", "engadget", "arstechnica", "ars technica",
-            "makeuseof", "tomsguide", "tom's guide", "healthline", "medicalnewstoday",
-            "byrdie", "allure", "simplyrecipes", "seriouseats", "delish", "foodandwine",
-            "apartmenttherapy", "thekitchn", "goodhousekeeping", "realsimple", "odditycentral", "livescience",
-            "filgoal", "في الجول", "موقع في الجول", "aawsat", "الشرق الأوسط", "صحيفة الشرق الأوسط",
-            "hiamag", "مجلة هي", "almasryalyoum", "المصري اليوم", "صحيفة المصري اليوم"
-        }
+        forbidden_anchors = {str(item).lower().strip() for item in EXTERNAL_SOURCES.get("forbidden_anchors", []) if str(item).strip()}
         if source_name:
             forbidden_anchors.add(source_name.lower())
 
@@ -1480,13 +1316,11 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             if not a_tag.find_parent("strong") and not a_tag.find("strong"):
                 strong_tag = soup_links.new_tag("strong")
                 a_tag.wrap(strong_tag)
-
             valid_links_count += 1
 
         if valid_links_count == 0 and category_id != PUZZLE_CATEGORY_ID:
             inject_fallback_internal_link(soup_links, category_id, ai_data["new_title"], forbidden_anchors)
 
-        # تغليظ أول ظهور لاسم المصدر داخل المتن لأقسام القسم الأول فقط (نص فقط بدون أي رابط)
         if category_id in SEC1_CATEGORY_IDS and source_name:
             for p in soup_links.find_all("p"):
                 if source_name in p.get_text():
@@ -1498,18 +1332,12 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
 
         ai_data["html_content"] = str(soup_links)
 
-    # 1. إضافة مربع النقاط التلخيصية في بداية المقال
     takeaways_html = build_takeaways_box_html(ai_data, category_id)
     content_html = takeaways_html + ai_data["html_content"]
 
-    # 2. إضافة سطر المصدر السفلي لأقسام القسم الأول فقط وحذفه تماماً من القسم الثاني
     if category_id in SEC1_CATEGORY_IDS and source_name:
         cat_obj = next((c for c in CATEGORIES_CONFIG if c["id"] == category_id), None)
-        cat_link_html = ""
-        if cat_obj and WP_URL:
-            cat_slug_url = f"{WP_URL}/?cat={category_id}"
-            cat_link_html = f' | قسم : {cat_obj["name"]}'
-
+        cat_link_html = f' | قسم : {cat_obj["name"]}' if (cat_obj and WP_URL) else ""
         if final_url and final_url.startswith("http"):
             clean_final_url = final_url.split("?")[0].strip()
             source_html = f'<a href="{clean_final_url}" target="_blank" rel="noopener nofollow">{source_name}</a>'
@@ -1521,13 +1349,9 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
     if ai_data.get("poll_question") and isinstance(ai_data.get("poll_options"), list) and len(ai_data["poll_options"]) >= 2:
         opts = [str(o).strip() for o in ai_data["poll_options"][:3] if str(o).strip()]
         if len(opts) >= 2:
-            poll_payload = json.dumps({
-                "question": str(ai_data["poll_question"]).strip(),
-                "options": opts
-            }, ensure_ascii=False)
+            poll_payload = json.dumps({"question": str(ai_data["poll_question"]).strip(), "options": opts}, ensure_ascii=False)
 
     final_slug = ai_data.get("custom_slug") or build_contextual_slug("", ai_data["new_title"])
-
     payload = {
         "title": ai_data["new_title"],
         "slug": final_slug,
@@ -1546,13 +1370,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         payload["featured_media"] = media_id
 
     try:
-        res = requests.post(
-            post_endpoint,
-            headers=WP_HEADERS,
-            json=payload,
-            auth=(WP_USER, WP_APP_PASS),
-            timeout=25
-        )
+        res = requests.post(post_endpoint, headers=WP_HEADERS, json=payload, auth=(WP_USER, WP_APP_PASS), timeout=25)
         res.raise_for_status()
         post_data = res.json()
         post_id = post_data.get("id")
@@ -1654,6 +1472,7 @@ def resolve_final_category(category_id, title, text):
 
 MANUAL_SKIP_CATS = {11}
 IS_MANUAL_RUN = os.environ.get("GITHUB_EVENT_NAME", "") == "workflow_dispatch"
+
 def main():
     if resume_pending_article():
         return
