@@ -65,11 +65,14 @@ EXTERNAL_SOURCES = load_external_sources()
 
 def get_feeds_for_cat(cat_id, fallback_urls):
     entry = EXTERNAL_SOURCES.get("feeds", {}).get(str(cat_id))
-    if isinstance(entry, dict) and isinstance(entry.get("urls"), list):
-        return entry["urls"]
-    if isinstance(entry, list):
-        return entry
-    return fallback_urls
+    raw_urls = entry.get("urls", []) if isinstance(entry, dict) else (entry if isinstance(entry, list) else fallback_urls)
+    resolved = []
+    for item in raw_urls:
+        if isinstance(item, list) and len(item) == 2:
+            resolved.append(item[0].rstrip("/") + "/" + item[1].lstrip("/"))
+        elif isinstance(item, str) and item.strip():
+            resolved.append(item.strip())
+    return resolved
 
 CATEGORIES_CONFIG = [
     {
