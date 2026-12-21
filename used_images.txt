@@ -264,3 +264,4 @@ https://image.cnbcfm.com/api/v1/image/108569221-1797003796542-Untitled-1.jpg
 https://techcrunch.com/wp-content/uploads/2026/12/IMG_5289.jpeg
 https://assets3.cbsnewsstatic.com/hub/i/r/2026/12/19/088b0436-257e-4673-916e-5520ad07cc31/thumbnail/1200x630/51d0e8c72f29514f324d10cf08436581/gettyimages-2296670684.jpg
 https://image.cnbcfm.com/api/v1/image/108565201-1796477991724-gettyimages-2307085204-AFP_D93J39G.jpeg
+https://techcrunch.com/wp-content/uploads/2026/12/chalamet-screenshot.jpg
