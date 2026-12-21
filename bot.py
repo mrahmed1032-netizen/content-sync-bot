@@ -919,83 +919,6 @@ def verify_facts_against_source(source_text, ai_html):
         print(f"تحذير تدقيق الحقائق: أرقام أو سنوات غير موجودة في المصدر ({', '.join(hallucinated[:5])})")
         return False
     return True
-def has_foreign_letters(ai_data):
-    def clean(s):
-        return re.sub(r"<[^>]+>|&\w+;", " ", str(s))
-
-    strict = " ".join(
-        [
-            clean(ai_data.get("new_title", "")),
-            clean(ai_data.get("focus_keyword", "")),
-            clean(ai_data.get("custom_slug", ""))
-        ]
-        + [clean(t) for t in ai_data.get("tags", [])]
-    )
-    body = clean(ai_data.get("html_content", "")) + " " + clean(ai_data.get("meta_description", ""))
-
-    def other_script(c):
-        if not c.isalpha():
-            return False
-        n = unicodedata.name(c, "")
-        return "ARABIC" not in n and "LATIN" not in n
-
-    if any(other_script(c) for c in strict + body):
-        return True
-    if re.search(r"[A-Za-z]", strict):
-        return True
-    return len(re.findall(r"[A-Za-z][A-Za-z0-9'’\-]*", body)) > 40
-
-def proofread_with_gemini(ai_data):
-    keys = ("new_title", "html_content", "meta_description", "poll_question")
-    try:
-        original = {k: ai_data.get(k, "") for k in keys}
-        original["key_takeaways"] = ai_data.get("key_takeaways", [])
-        prompt = (
-            "أنت مدقق لغوي عربي. صحّح فقط الأخطاء الإملائية والنحوية (خاصة تمييز الأعداد مثل: ستة أهداف وليس ستة هدفا)، "
-            "وتذكير وتأنيث الضمائر، والكلمات المختلّة أو الدخيلة على السياق.\n"
-            "لا تغيّر المعنى ولا الأسماء ولا الأرقام ولا وسوم HTML، ولا تضف أي معلومة.\n"
-            "أرجع JSON بالمفاتيح نفسها: new_title و html_content و meta_description و poll_question و key_takeaways.\n\n"
-            + json.dumps(original, ensure_ascii=False)
-        )
-        raw_fixed = generate_json_with_fallback(prompt, temperature=0.1, top_p=0.95)
-        fixed = json.loads(raw_fixed)
-
-        for k in keys:
-            old, new = original[k], fixed[k]
-            if not isinstance(new, str) or not 0.85 * len(old) <= len(new) <= 1.15 * len(old):
-                raise ValueError(k)
-            if re.findall(r"\d+", old) != re.findall(r"\d+", new) or re.findall(r"<[^>]+>", old) != re.findall(r"<[^>]+>", new):
-                raise ValueError(k)
-
-        result = {**ai_data, **{k: fixed[k] for k in keys}}
-        if isinstance(fixed.get("key_takeaways"), list) and len(fixed["key_takeaways"]) == len(original["key_takeaways"]):
-            result["key_takeaways"] = [str(item).strip() for item in fixed["key_takeaways"]]
-
-        if has_foreign_letters(result):
-            raise ValueError("foreign letters")
-        return result
-    except Exception as e:
-        print(f"تعذر التدقيق اللغوي، سيُنشر النص الأصلي: {type(e).__name__}")
-        return ai_data
-
-_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
-
-def _numbers_in(text):
-    t = (text or "").translate(_AR_DIGITS)
-    t = re.sub(r"(?<=\d)[,،٬](?=\d{3})", "", t)
-    return set(re.findall(r"\d{2,}", t))
-
-def verify_facts_against_source(source_text, ai_html):
-    src_nums = _numbers_in(source_text)
-    gen_nums = _numbers_in(re.sub(r"<[^>]+>", " ", ai_html or ""))
-    cur_y = int(time.strftime("%Y"))
-    allowed_years = {str(cur_y - 1), str(cur_y), str(cur_y + 1)}
-    hallucinated = [n for n in gen_nums if n not in src_nums and n not in allowed_years]
-    bad_years = [n for n in hallucinated if re.fullmatch(r"(19|20)\d{2}", n)]
-    if bad_years or len(hallucinated) >= 3:
-        print(f"تحذير تدقيق الحقائق: أرقام أو سنوات غير موجودة في المصدر ({', '.join(hallucinated[:5])})")
-        return False
-    return True
 
 def validate_structure_and_style(ai_html):
     soup = BeautifulSoup(ai_html or "", "html.parser")
@@ -1947,11 +1870,15 @@ def main():
 
                     print("جاري نشر المقال مباشرة مع بيانات السيو والرابط الدائم...")
                     valid_cat_ids = {c["id"] for c in CATEGORIES_CONFIG if c["id"] != 11}
-                    ai_suggested_cat = ai_data.get("suggested_category_id")
-                    if isinstance(ai_suggested_cat, int) and ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
+                    raw_suggested = ai_data.get("suggested_category_id")
+                    ai_suggested_cat = int(raw_suggested) if str(raw_suggested).isdigit() else None
+                    if ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
                         new_cat_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == ai_suggested_cat), "")
                         print(f"تصنيف ذكي من Gemini: نقل المقال من ({category['name']}) إلى ({new_cat_name}) لتطابق الموضوع.")
                         final_cat_id = ai_suggested_cat
+                    elif category["id"] == 985 and is_topic_relevant(130, ai_data["new_title"], ai_data["html_content"])[0]:
+                        print("تصنيف ذكي تلقائي: الخبر رياضي، تم نقله من (أخبار عاجلة) إلى (رياضة ومباريات).")
+                        final_cat_id = 130
                     else:
                         final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
 
