@@ -140,7 +140,10 @@ CATEGORIES_CONFIG = [
             make_url("talksport.com", "/football/premier-league/feed"),
             make_url("goal.com", "/feeds/en/news"),
             make_url("e00-marca.uecdn.es", "/rss/en/football.xml"),
-            make_url("theguardian.com", "/football/rss")
+            make_url("theguardian.com", "/football/rss"),
+            make_url("filgoal.com", "/home/rss"),
+            make_url("aawsat.com", "/feed/sport"),
+            make_url("youm7.com", "/rss/SectionRss?SectionID=298")
         ],
         "style": "أسلوب رياضي حيوي وسريع يركز على الوقائع والأرقام وتصريحات اللاعبين والمدربين."
     },
@@ -166,7 +169,10 @@ CATEGORIES_CONFIG = [
             make_url("variety.com", "/feed/"),
             make_url("hollywoodreporter.com", "/feed/"),
             make_url("eonline.com", "/syndication/feeds/rssfeeds/topstories.xml"),
-            make_url("billboard.com", "/feed/")
+            make_url("billboard.com", "/feed/"),
+            make_url("hiamag.com", "/rss/term/4"),
+            make_url("almasryalyoum.com", "/rss/rssfeeds?sectionId=10"),
+            make_url("youm7.com", "/rss/SectionRss?SectionID=48")
         ],
         "style": "أسلوب صحافة الفن والمنوعات الجذاب الذي يروي القصة والكواليس بسلاسة."
     },
@@ -481,6 +487,10 @@ def extract_source_name(entry, final_url):
         "foodandwine": "مجلة Food & Wine",
         "apartmenttherapy": "موقع Apartment Therapy",
         "thekitchn": "موقع The Kitchn"
+        "filgoal": "موقع في الجول",
+        "aawsat": "صحيفة الشرق الأوسط",
+        "hiamag": "مجلة هي",
+        "almasryalyoum": "صحيفة المصري اليوم"
     }
     domain = urllib.parse.urlparse(final_url).netloc.replace("www.", "").lower()
     for key, label in known_sources.items():
@@ -1413,11 +1423,9 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         print(f"تم اكتشاف المقال منشوراً مسبقاً في ووردبريس، تخطي النشر المكرر: {existing_link}")
         return existing_link
 
-    post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
+  post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
 
-    # فلتر حماية الروابط الداخلية وحظر وضع أي رابط فوق اسم المصدر
-    if ai_data.get("html_content"):
-        soup_links = BeautifulSoup(ai_data["html_content"], "html.parser")
+      # فلتر حماية الروابط الداخلية وحظر وضع أي رابط فوق اسم المصدر
         forbidden_anchors = {
             "bbc", "بي بي سي", "هيئة الإذاعة البريطانية", "cnn", "سي إن إن",
             "cbsnews", "cbs news", "شبكة cbs", "npr", "إذاعة npr", "time", "مجلة time", "تايم",
@@ -1435,7 +1443,9 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             "cnbc", "techcrunch", "theverge", "the verge", "engadget", "arstechnica", "ars technica",
             "makeuseof", "tomsguide", "tom's guide", "healthline", "medicalnewstoday",
             "byrdie", "allure", "simplyrecipes", "seriouseats", "delish", "foodandwine",
-            "apartmenttherapy", "thekitchn", "goodhousekeeping", "realsimple", "odditycentral", "livescience"
+            "apartmenttherapy", "thekitchn", "goodhousekeeping", "realsimple", "odditycentral", "livescience",
+            "filgoal", "في الجول", "موقع في الجول", "aawsat", "الشرق الأوسط", "صحيفة الشرق الأوسط",
+            "hiamag", "مجلة هي", "almasryalyoum", "المصري اليوم", "صحيفة المصري اليوم"
         }
         if source_name:
             forbidden_anchors.add(source_name.lower())
