@@ -1,1 +1,202 @@
 
+{
+  "feeds": {
+    "985": [
+      "https://cnn.com",
+      "https://cbsnews.com",
+      "https://npr.org",
+      "https://cnbc.com",
+      "https://time.com"
+    ],
+    "4": [
+      "https://odditycentral.com",
+      "https://livescience.com",
+      "https://atlasobscura.com",
+      "https://mentalfloss.com",
+      "https://sciencedaily.com"
+    ],
+    "128": [
+      "https://bbci.co.uk",
+      "https://aljazeera.com",
+      "https://france24.com",
+      "https://theguardian.com",
+      "https://skynews.com",
+      "https://apnews.com",
+      "https://abcnews.com",
+      "https://dw.com",
+      "https://euronews.com",
+      "https://rfi.fr",
+      "https://upi.com",
+      "https://nytimes.com",
+      "https://washingtonpost.com",
+      "https://independent.co.uk"
+    ],
+    "1": [
+      "https://healthline.com",
+      "https://medicalnewstoday.com",
+      "https://byrdie.com",
+      "https://allure.com"
+    ],
+    "129": [
+      "https://aljazeera.com",
+      "https://france24.com",
+      "https://arabnews.com",
+      "https://middleeasteye.net",
+      "https://al-monitor.com"
+    ],
+    "6": [
+      "https://rd.com",
+      "https://reddit.com"
+    ],
+    "130": [
+      "https://bbci.co.uk",
+      "https://espn.com",
+      "https://skysports.com",
+      "https://talksport.com",
+      "https://goal.com",
+      "https://uecdn.es",
+      "https://theguardian.com",
+      "https://filgoal.com",
+      "https://aawsat.com",
+      "https://youm7.com"
+    ],
+    "2": [
+      "https://lifehacker.com",
+      "https://apartmenttherapy.com",
+      "https://thekitchn.com"
+    ],
+    "5": [
+      "https://justjared.com",
+      "https://sayidaty.net",
+      "https://people.com",
+      "https://variety.com",
+      "https://hollywoodreporter.com",
+      "https://eonline.com",
+      "https://billboard.com",
+      "https://hiamag.com",
+      "https://almasryalyoum.com",
+      "https://youm7.com"
+    ],
+    "988": [
+      "https://makeuseof.com",
+      "https://howtogeek.com",
+      "https://androidauthority.com",
+      "https://tomsguide.com"
+    ],
+    "986": [
+      "https://cnbc.com",
+      "https://bbci.co.uk",
+      "https://theguardian.com",
+      "https://france24.com"
+    ],
+    "989": [
+      "https://simplyrecipes.com",
+      "https://seriouseats.com",
+      "https://delish.com",
+      "https://foodandwine.com"
+    ],
+    "987": [
+      "https://techcrunch.com",
+      "https://theverge.com",
+      "https://engadget.com",
+      "https://arstechnica.com",
+      "https://sciencedaily.com"
+    ],
+    "123": [
+      "https://goodhousekeeping.com",
+      "https://realsimple.com"
+    ],
+    "9": [
+      "https://vogue.com",
+      "https://elle.com",
+      "https://whowhatwear.com",
+      "https://harpersbazaar.com",
+      "https://cosmopolitan.com"
+    ],
+    "11": []
+  },
+  "known_sources": {
+    "bbc": "هيئة الإذاعة البريطانية BBC",
+    "cnn": "شبكة CNN",
+    "cbsnews": "شبكة CBS News",
+    "npr": "إذاعة NPR الأمريكية",
+    "time": "مجلة Time",
+    "skynews": "سكاي نيوز البريطانية",
+    "skysports": "سكاي سبورتس",
+    "france24": "فرانس 24 الإنجليزية",
+    "aljazeera": "الجزيرة الإنجليزية",
+    "abcnews": "شبكة ABC News",
+    "theguardian": "صحيفة الغارديان",
+    "nytimes": "صحيفة نيويورك تايمز",
+    "euronews": "يورونيوز",
+    "dw": "دويتشه فيله DW",
+    "espn": "شبكة ESPN",
+    "variety": "مجلة Variety",
+    "people": "مجلة People",
+    "sayidaty": "مجلة سيدتي",
+    "arabnews": "صحيفة عرب نيوز",
+    "youm7": "اليوم السابع",
+    "apnews": "وكالة أسوشيتد برس",
+    "washingtonpost": "صحيفة واشنطن بوست",
+    "independent": "صحيفة إندبندنت البريطانية",
+    "middleeasteye": "موقع ميدل إيست آي",
+    "al-monitor": "موقع المونيتور",
+    "goal": "موقع Goal العالمي",
+    "marca": "صحيفة ماركا الإسبانية",
+    "hollywoodreporter": "مجلة هوليوود ريبورتر",
+    "eonline": "شبكة E! Online",
+    "billboard": "مجلة بيلبورد",
+    "sciencedaily": "موقع ScienceDaily",
+    "howtogeek": "موقع How-To Geek",
+    "androidauthority": "موقع Android Authority",
+    "harpersbazaar": "مجلة هاربرز بازار",
+    "cosmopolitan": "مجلة كوزموبوليتان",
+    "justjared": "موقع جست جاريد",
+    "cbc": "شبكة CBC News",
+    "rfi": "إذاعة فرنسا الدولية RFI",
+    "upi": "وكالة يونايتد برس",
+    "talksport": "شبكة توك سبورت",
+    "cnbc": "شبكة CNBC الاقتصادية",
+    "techcrunch": "موقع TechCrunch",
+    "theverge": "موقع The Verge",
+    "engadget": "موقع Engadget",
+    "arstechnica": "موقع Ars Technica",
+    "makeuseof": "موقع MakeUseOf",
+    "tomsguide": "موقع Tom's Guide",
+    "healthline": "موقع Healthline",
+    "medicalnewstoday": "موقع Medical News Today",
+    "byrdie": "مجلة Byrdie",
+    "allure": "مجلة Allure",
+    "simplyrecipes": "موقع Simply Recipes",
+    "seriouseats": "موقع Serious Eats",
+    "delish": "مجلة Delish",
+    "foodandwine": "مجلة Food & Wine",
+    "apartmenttherapy": "موقع Apartment Therapy",
+    "thekitchn": "موقع The Kitchn",
+    "filgoal": "موقع في الجول",
+    "aawsat": "صحيفة الشرق الأوسط",
+    "hiamag": "مجلة هي",
+    "almasryalyoum": "صحيفة المصري اليوم"
+  },
+  "forbidden_anchors": [
+    "bbc", "بي بي سي", "هيئة الإذاعة البريطانية", "cnn", "سي إن إن",
+    "cbsnews", "cbs news", "شبكة cbs", "npr", "إذاعة npr", "time", "مجلة time", "تايم",
+    "الجزيرة", "الجزيرة الإنجليزية", "فرانس 24", "فرانس 24 الإنجليزية",
+    "سكاي نيوز", "سكاي نيوز البريطانية", "سكاي سبورتس",
+    "الغارديان", "صحيفة الغارديان", "نيويورك تايمز", "صحيفة نيويورك تايمز",
+    "واشنطن بوست", "إندبندنت", "أسوشيتد برس", "ميدل إيست آي", "المونيتور",
+    "ماركا", "هوليوود ريبورتر", "بيلبورد", "هاربرز بازار", "كوزموبوليتان",
+    "يورونيوز", "دويتشه فيله", "dw", "espn", "goal",
+    "variety", "people", "سيدتي", "عرب نيوز", "اليوم السابع",
+    "abcnews", "abc news", "إيه بي سي نيوز", "شبكة إيه بي سي نيوز",
+    "هنا", "هذا الرابط", "المصدر",
+    "justjared", "جست جاريد", "موقع جست جاريد", "شبكة إعلامية بارزة",
+    "cbc", "rfi", "upi", "يونايتد برس", "توك سبورت", "إذاعة فرنسا الدولية",
+    "cnbc", "techcrunch", "theverge", "the verge", "engadget", "arstechnica", "ars technica",
+    "makeuseof", "tomsguide", "tom's guide", "healthline", "medicalnewstoday",
+    "byrdie", "allure", "simplyrecipes", "seriouseats", "delish", "foodandwine",
+    "apartmenttherapy", "thekitchn", "goodhousekeeping", "realsimple", "odditycentral", "livescience",
+    "filgoal", "في الجول", "موقع في الجول", "aawsat", "الشرق الأوسط", "صحيفة الشرق الأوسط",
+    "hiamag", "مجلة هي", "almasryalyoum", "المصري اليوم", "صحيفة المصري اليوم"
+  ]
+}
