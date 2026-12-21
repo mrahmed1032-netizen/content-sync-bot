@@ -250,7 +250,8 @@ CATEGORIES_CONFIG = [
         "style": "أسلوب تفاعلي ذكي يطرح لغزاً منطقياً أو رياضياً أو استنتاجياً نصياً بالكامل دون أي إشارة لصور داخل النص."
     }
 ]
-    CATEGORY_KEYWORDS_FILTER = {
+    
+CATEGORY_KEYWORDS_FILTER = {
     130: {
         "include": ["football", "soccer", "goal", "match", "league", "champions", "player", "coach", "club", "cup", "fifa", "uefa", "premier", "madrid", "barcelona", "liverpool", "arsenal", "manchester city", "man city", "messi", "ronaldo", "salah", "mbappe", "haaland", "transfer", "stadium", "tournament", "كرة", "مباراة", "دوري", "هدف", "نادي", "مدرب", "بطولة", "منتخب", "لاعب", "ملعب"],
         "exclude": ["recipe", "makeup", "horoscope", "skincare", "coupon", "promo code"]
