@@ -1418,13 +1418,16 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
     except Exception as e:
         print(f"ملاحظة عند الحقن البرمجي للرابط: {e}")
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url="", cat_changed=False):
-    existing_link = check_duplicate_post_in_wp(ai_data["new_title"])
+    if existing_link:
+        print(f"تم اكتشاف المقال منشوراً مسبقاً في ووردبريس، تخطي النشر المكرر: {existing_link}")
         return existing_link
 
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
 
     # فلتر حماية الروابط الداخلية وحظر وضع أي رابط فوق اسم المصدر
     if ai_data.get("html_content"):
+        soup_links = BeautifulSoup(ai_data["html_content"], "html.parser")
+        forbidden_anchors = {
             "bbc", "بي بي سي", "هيئة الإذاعة البريطانية", "cnn", "سي إن إن",
             "cbsnews", "cbs news", "شبكة cbs", "npr", "إذاعة npr", "time", "مجلة time", "تايم",
             "الجزيرة", "الجزيرة الإنجليزية", "فرانس 24", "فرانس 24 الإنجليزية",
