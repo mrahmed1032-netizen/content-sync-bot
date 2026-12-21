@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageOps
 from google import genai
 from google.genai import types
+sys.stdout.reconfigure(line_buffering=True)
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "").strip()
@@ -525,26 +526,8 @@ GEMINI_CLIENT = genai.Client(
 ) if GEMINI_API_KEY else None
 
 GEMINI_MODELS_CHAIN = [
-    "gemini-3.5-flash-lite",
-    "gemini-2.5-flash",
-    "gemini-3-flash-preview"
+    "gemini-3.5-flash-lite"
 ]
-
-def fetch_image_bytes_for_vision(url):
-    if not url or is_bad_logo_url(url):
-        return None, None
-    try:
-        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-        res = requests.get(url, headers=headers, timeout=10)
-        res.raise_for_status()
-        ctype = res.headers.get("Content-Type", "image/jpeg").split(";")[0].strip().lower()
-        if not ctype.startswith("image/") or "svg" in ctype or "gif" in ctype:
-            return None, None
-        if len(res.content) > 5 * 1024 * 1024:
-            return None, None
-        return res.content, ctype
-    except Exception:
-        return None, None
 
 def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=None, image_mime="image/jpeg"):
     last_err = None
@@ -570,23 +553,23 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                     contents=contents,
                     config=cfg
                 )
-                time.sleep(4.5)
+                time.sleep(4.2)
                 return response.text
             except Exception as e:
                 last_err = e
                 err_str = str(e)
                 if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                    if "PerDay" in err_str or "quota" in err_str.lower():
+                        raise RuntimeError("429_DAILY_QUOTA_EXHAUSTED")
                     m = re.search(r"retry in ([\d.]+)s", err_str)
-                    wait = min(float(m.group(1)) + 2, 65) if m else 25
-                    print(f"تجاوز حد الطلبات، انتظار {wait:.0f} ثانية ثم إعادة المحاولة...")
+                    wait = min(float(m.group(1)) + 2, 30) if m else 15
+                    print(f"تجاوز حد الطلبات في الدقيقة، انتظار {wait:.0f} ثانية ثم إعادة المحاولة...")
                     time.sleep(wait)
                     continue
                 if "503" in err_str or "UNAVAILABLE" in err_str:
                     print(f"النموذج ({model_name}) مزدحم مؤقتاً (محاولة {attempt + 1})...")
-                    time.sleep(5)
+                    time.sleep(3)
                     continue
-                if "NOT_FOUND" in err_str:
-                    break
                 raise
     if last_err:
         raise last_err
@@ -1505,7 +1488,7 @@ def main():
     if IS_MANUAL_RUN and not target_cat:
         categories_to_check = [(i, c) for i, c in categories_to_check if c["id"] not in MANUAL_SKIP_CATS]
         print("تشغيل يدوي: تم استثناء الأقسام الخاصة من هذه الدورة، ولن تتحرك الدورة التلقائية.")
-
+    consecutive_errors = 0
     for current_idx, category in categories_to_check:
         print(f"جاري فحص قسم: {category['name']} (ID: {category['id']})")
         if category["id"] == 11:
@@ -1725,6 +1708,10 @@ def main():
                         return
                     if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
                         print("حصة Gemini مستنفدة، يتوقف البوت وتُعاد المحاولة في الدورة القادمة.")
+                        return
+                    consecutive_errors += 1
+                    if consecutive_errors >= 3:
+                        print("تم إيقاف الدورة تلقائياً بعد 3 أخطاء متتالية لحماية حصة التوكن.")
                         return
                     time.sleep(1)
                     continue
