@@ -1,119 +1,166 @@
-
 {
   "feeds": {
-    "985": [
-      "https://cnn.com",
-      "https://cbsnews.com",
-      "https://npr.org",
-      "https://cnbc.com",
-      "https://time.com"
-    ],
-    "4": [
-      "https://odditycentral.com",
-      "https://livescience.com",
-      "https://atlasobscura.com",
-      "https://mentalfloss.com",
-      "https://sciencedaily.com"
-    ],
-    "128": [
-      "https://bbci.co.uk",
-      "https://aljazeera.com",
-      "https://france24.com",
-      "https://theguardian.com",
-      "https://skynews.com",
-      "https://apnews.com",
-      "https://abcnews.com",
-      "https://dw.com",
-      "https://euronews.com",
-      "https://rfi.fr",
-      "https://upi.com",
-      "https://nytimes.com",
-      "https://washingtonpost.com",
-      "https://independent.co.uk"
-    ],
-    "1": [
-      "https://healthline.com",
-      "https://medicalnewstoday.com",
-      "https://byrdie.com",
-      "https://allure.com"
-    ],
-    "129": [
-      "https://aljazeera.com",
-      "https://france24.com",
-      "https://arabnews.com",
-      "https://middleeasteye.net",
-      "https://al-monitor.com"
-    ],
-    "6": [
-      "https://rd.com",
-      "https://reddit.com"
-    ],
-    "130": [
-      "https://bbci.co.uk",
-      "https://espn.com",
-      "https://skysports.com",
-      "https://talksport.com",
-      "https://goal.com",
-      "https://uecdn.es",
-      "https://theguardian.com",
-      "https://filgoal.com",
-      "https://aawsat.com",
-      "https://youm7.com"
-    ],
-    "2": [
-      "https://lifehacker.com",
-      "https://apartmenttherapy.com",
-      "https://thekitchn.com"
-    ],
-    "5": [
-      "https://justjared.com",
-      "https://sayidaty.net",
-      "https://people.com",
-      "https://variety.com",
-      "https://hollywoodreporter.com",
-      "https://eonline.com",
-      "https://billboard.com",
-      "https://hiamag.com",
-      "https://almasryalyoum.com",
-      "https://youm7.com"
-    ],
-    "988": [
-      "https://makeuseof.com",
-      "https://howtogeek.com",
-      "https://androidauthority.com",
-      "https://tomsguide.com"
-    ],
-    "986": [
-      "https://cnbc.com",
-      "https://bbci.co.uk",
-      "https://theguardian.com",
-      "https://france24.com"
-    ],
-    "989": [
-      "https://simplyrecipes.com",
-      "https://seriouseats.com",
-      "https://delish.com",
-      "https://foodandwine.com"
-    ],
-    "987": [
-      "https://techcrunch.com",
-      "https://theverge.com",
-      "https://engadget.com",
-      "https://arstechnica.com",
-      "https://sciencedaily.com"
-    ],
-    "123": [
-      "https://goodhousekeeping.com",
-      "https://realsimple.com"
-    ],
-    "9": [
-      "https://vogue.com",
-      "https://elle.com",
-      "https://whowhatwear.com",
-      "https://harpersbazaar.com",
-      "https://cosmopolitan.com"
-    ],
-    "11": []
+    "985": {
+      "name": "أخبار عاجلة",
+      "urls": [
+        "http://cnn.com",
+        "https://cbsnews.com",
+        "https://npr.org",
+        "https://cnbc.com",
+        "https://time.com"
+      ]
+    },
+    "4": {
+      "name": "عجائب وغرائب",
+      "urls": [
+        "https://odditycentral.com",
+        "https://livescience.com",
+        "https://atlasobscura.com",
+        "https://mentalfloss.com",
+        "https://sciencedaily.com"
+      ]
+    },
+    "128": {
+      "name": "أخبار دولية",
+      "urls": [
+        "https://bbci.co.uk",
+        "https://aljazeera.com",
+        "https://france24.com",
+        "https://theguardian.com",
+        "https://skynews.com",
+        "https://apnews.com",
+        "https://go.com",
+        "https://dw.com",
+        "https://euronews.com",
+        "https://rfi.fr",
+        "https://upi.com",
+        "https://nytimes.com",
+        "https://washingtonpost.com",
+        "https://independent.co.uk"
+      ]
+    },
+    "1": {
+      "name": "تغذية وجمال",
+      "urls": [
+        "https://healthline.com",
+        "https://medicalnewstoday.com",
+        "https://byrdie.com",
+        "https://allure.com"
+      ]
+    },
+    "129": {
+      "name": "أخبار عربية",
+      "urls": [
+        "https://aljazeera.com",
+        "https://france24.com",
+        "https://arabnews.com",
+        "https://middleeasteye.net",
+        "https://al-monitor.com"
+      ]
+    },
+    "6": {
+      "name": "قصص وحكايات",
+      "urls": [
+        "https://rd.com",
+        "https://reddit.com"
+      ]
+    },
+    "130": {
+      "name": "رياضة ومباريات",
+      "urls": [
+        "https://bbci.co.uk",
+        "https://espn.com",
+        "https://skysports.com",
+        "https://talksport.com",
+        "https://goal.com",
+        "https://uecdn.es",
+        "https://theguardian.com",
+        "https://filgoal.com",
+        "https://aawsat.com",
+        "https://youm7.com"
+      ]
+    },
+    "2": {
+      "name": "أفكار وحيل ذكية",
+      "urls": [
+        "https://lifehacker.com",
+        "https://apartmenttherapy.com",
+        "https://thekitchn.com"
+      ]
+    },
+    "5": {
+      "name": "الفن والمشاهير",
+      "urls": [
+        "https://justjared.com",
+        "https://sayidaty.net",
+        "https://people.com",
+        "https://variety.com",
+        "https://hollywoodreporter.com",
+        "https://eonline.com",
+        "https://billboard.com",
+        "https://hiamag.com",
+        "https://almasryalyoum.com",
+        "https://youm7.com"
+      ]
+    },
+    "988": {
+      "name": "شروحات تقنية",
+      "urls": [
+        "https://makeuseof.com",
+        "https://howtogeek.com",
+        "https://androidauthority.com",
+        "https://tomsguide.com"
+      ]
+    },
+    "986": {
+      "name": "اقتصاد وأعمال",
+      "urls": [
+        "https://cnbc.com",
+        "https://bbci.co.uk",
+        "https://theguardian.com",
+        "https://france24.com"
+      ]
+    },
+    "989": {
+      "name": "الطبخ والوصفات",
+      "urls": [
+        "https://simplyrecipes.com",
+        "https://seriouseats.com",
+        "https://delish.com",
+        "https://foodandwine.com"
+      ]
+    },
+    "987": {
+      "name": "تكنولوجيا وعلوم",
+      "urls": [
+        "https://techcrunch.com",
+        "https://theverge.com",
+        "https://engadget.com",
+        "https://arstechnica.com",
+        "https://sciencedaily.com"
+      ]
+    },
+    "123": {
+      "name": "نصائح ومنوعات",
+      "urls": [
+        "https://goodhousekeeping.com",
+        "https://realsimple.com"
+      ]
+    },
+    "9": {
+      "name": "أزياء وموضة",
+      "urls": [
+        "https://vogue.com",
+        "https://elle.com",
+        "https://whowhatwear.com",
+        "https://harpersbazaar.com",
+        "https://cosmopolitan.com"
+      ]
+    },
+    "11": {
+      "name": "اختبارات وألغاز",
+      "urls": []
+    }
   },
   "known_sources": {
     "bbc": "هيئة الإذاعة البريطانية BBC",
