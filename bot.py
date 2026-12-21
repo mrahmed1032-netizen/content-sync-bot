@@ -37,7 +37,8 @@ PUZZLE_CATEGORY_ID = 11
 
 WP_HEADERS = {
     "User-Agent": "TrendaBuzzAutoPublisher/2.0",
-    "Accept": "application/json"
+    "Accept": "application/json",
+    "Cache-Control": "no-cache"
 }
 
 def make_url(domain, path):
@@ -286,7 +287,6 @@ CATEGORY_KEYWORDS_FILTER = {
         "exclude": ["recipe", "coupon", "promo code", "discount", "election"]
     }
 }
-
 def load_lines(filepath):
     if not os.path.exists(filepath):
         return []
@@ -350,13 +350,13 @@ def clear_pipeline_state(completed_link=""):
     except Exception:
         pass
 
-def check_duplicate_post_in_wp(title):
+def check_duplicate_post_in_wp(title, return_full=False):
     if not title or not WP_URL:
         return None
     try:
         search_q = urllib.parse.quote(title[:60])
         res = requests.get(
-            f"{WP_URL}/wp-json/wp/v2/posts?search={search_q}&per_page=3&_fields=id,title,link",
+            f"{WP_URL}/wp-json/wp/v2/posts?search={search_q}&per_page=3&_fields=id,title,link,categories,featured_media",
             headers=WP_HEADERS,
             timeout=10
         )
@@ -366,11 +366,12 @@ def check_duplicate_post_in_wp(title):
                 existing_title = BeautifulSoup(post.get("title", {}).get("rendered", ""), "html.parser").get_text()
                 clean_existing = re.sub(r"\W+", "", existing_title).lower()
                 if clean_target and clean_target == clean_existing:
+                    if return_full:
+                        return post
                     return post.get("link") or "EXISTS"
     except Exception:
         pass
     return None
-
 INTERNAL_LINKS_CACHE = {}
 
 def fetch_cached_category_posts(category_id, limit=20):
@@ -409,6 +410,7 @@ def get_related_internal_links(category_id, limit=50):
     """تنسيق قائمة الروابط الداخلية المخزنة لإرسالها إلى Gemini"""
     posts_list = fetch_cached_category_posts(category_id, limit)
     return "\n".join(f"- {t} | {u}" for t, u in posts_list)
+
 def parse_rss_safely(feed_url):
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
     try:
@@ -489,7 +491,6 @@ def extract_source_name(entry, final_url):
         return raw_src
     base = domain.split(".")[0] if domain else ""
     return base.upper() if len(base) <= 4 else (base.capitalize() if base else "مصادر إعلامية")
-
 def is_bad_logo_url(url):
     if not url:
         return True
@@ -710,6 +711,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                 raise
     if last_err:
         raise last_err
+
 def rewrite_with_gemini(title, content, style, category_name, category_id=0, source_name="", internal_links="", is_riddle=False, image_bytes=None, image_mime="image/jpeg"):
     chosen_structure = random.choice(NARRATIVE_MODES)
     is_sec1_news = category_id in SEC1_CATEGORY_IDS
@@ -839,6 +841,83 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
             )
             data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.85, top_p=0.95))
     return data
+def has_foreign_letters(ai_data):
+    def clean(s):
+        return re.sub(r"<[^>]+>|&\w+;", " ", str(s))
+
+    strict = " ".join(
+        [
+            clean(ai_data.get("new_title", "")),
+            clean(ai_data.get("focus_keyword", "")),
+            clean(ai_data.get("custom_slug", ""))
+        ]
+        + [clean(t) for t in ai_data.get("tags", [])]
+    )
+    body = clean(ai_data.get("html_content", "")) + " " + clean(ai_data.get("meta_description", ""))
+
+    def other_script(c):
+        if not c.isalpha():
+            return False
+        n = unicodedata.name(c, "")
+        return "ARABIC" not in n and "LATIN" not in n
+
+    if any(other_script(c) for c in strict + body):
+        return True
+    if re.search(r"[A-Za-z]", strict):
+        return True
+    return len(re.findall(r"[A-Za-z][A-Za-z0-9'’\-]*", body)) > 40
+
+def proofread_with_gemini(ai_data):
+    keys = ("new_title", "html_content", "meta_description", "poll_question")
+    try:
+        original = {k: ai_data.get(k, "") for k in keys}
+        original["key_takeaways"] = ai_data.get("key_takeaways", [])
+        prompt = (
+            "أنت مدقق لغوي عربي. صحّح فقط الأخطاء الإملائية والنحوية (خاصة تمييز الأعداد مثل: ستة أهداف وليس ستة هدفا)، "
+            "وتذكير وتأنيث الضمائر، والكلمات المختلّة أو الدخيلة على السياق.\n"
+            "لا تغيّر المعنى ولا الأسماء ولا الأرقام ولا وسوم HTML، ولا تضف أي معلومة.\n"
+            "أرجع JSON بالمفاتيح نفسها: new_title و html_content و meta_description و poll_question و key_takeaways.\n\n"
+            + json.dumps(original, ensure_ascii=False)
+        )
+        raw_fixed = generate_json_with_fallback(prompt, temperature=0.1, top_p=0.95)
+        fixed = json.loads(raw_fixed)
+
+        for k in keys:
+            old, new = original[k], fixed[k]
+            if not isinstance(new, str) or not 0.85 * len(old) <= len(new) <= 1.15 * len(old):
+                raise ValueError(k)
+            if re.findall(r"\d+", old) != re.findall(r"\d+", new) or re.findall(r"<[^>]+>", old) != re.findall(r"<[^>]+>", new):
+                raise ValueError(k)
+
+        result = {**ai_data, **{k: fixed[k] for k in keys}}
+        if isinstance(fixed.get("key_takeaways"), list) and len(fixed["key_takeaways"]) == len(original["key_takeaways"]):
+            result["key_takeaways"] = [str(item).strip() for item in fixed["key_takeaways"]]
+
+        if has_foreign_letters(result):
+            raise ValueError("foreign letters")
+        return result
+    except Exception as e:
+        print(f"تعذر التدقيق اللغوي، سيُنشر النص الأصلي: {type(e).__name__}")
+        return ai_data
+
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+def _numbers_in(text):
+    t = (text or "").translate(_AR_DIGITS)
+    t = re.sub(r"(?<=\d)[,،٬](?=\d{3})", "", t)
+    return set(re.findall(r"\d{2,}", t))
+
+def verify_facts_against_source(source_text, ai_html):
+    src_nums = _numbers_in(source_text)
+    gen_nums = _numbers_in(re.sub(r"<[^>]+>", " ", ai_html or ""))
+    cur_y = int(time.strftime("%Y"))
+    allowed_years = {str(cur_y - 1), str(cur_y), str(cur_y + 1)}
+    hallucinated = [n for n in gen_nums if n not in src_nums and n not in allowed_years]
+    bad_years = [n for n in hallucinated if re.fullmatch(r"(19|20)\d{2}", n)]
+    if bad_years or len(hallucinated) >= 3:
+        print(f"تحذير تدقيق الحقائق: أرقام أو سنوات غير موجودة في المصدر ({', '.join(hallucinated[:5])})")
+        return False
+    return True
 def has_foreign_letters(ai_data):
     def clean(s):
         return re.sub(r"<[^>]+>|&\w+;", " ", str(s))
@@ -1540,13 +1619,32 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             timeout=25
         )
         res.raise_for_status()
-        return res.json().get("link")
-    except requests.exceptions.Timeout:
-        print("حدث Timeout أثناء النشر، جاري التحقق مما إذا كان المقال قد وصل بالفعل إلى ووردبريس...")
+        post_data = res.json()
+        post_id = post_data.get("id")
+        post_link = post_data.get("link")
+        if post_id and (post_data.get("categories") != [category_id] or (media_id and media_id != "AUTH_ERROR" and post_data.get("featured_media") != media_id)):
+            fix_payload = {"categories": [category_id]}
+            if media_id and media_id != "AUTH_ERROR":
+                fix_payload["featured_media"] = media_id
+            requests.post(f"{post_endpoint}/{post_id}", headers=WP_HEADERS, json=fix_payload, auth=(WP_USER, WP_APP_PASS), timeout=15)
+        return post_link
+    except (requests.exceptions.Timeout, requests.exceptions.HTTPError) as e:
+        if isinstance(e, requests.exceptions.HTTPError) and getattr(e.response, "status_code", 0) not in (500, 502, 503, 504):
+            raise
+        print(f"حدث انقطاع مؤقت من السيرفر ({e})، جاري التحقق مما إذا كان المقال قد حُفظ في ووردبريس...")
         time.sleep(4)
-        confirmed_link = check_duplicate_post_in_wp(ai_data["new_title"])
-        if confirmed_link:
-            print(f"تم التأكد من وصول المقال ونشره بنجاح: {confirmed_link}")
+        confirmed_post = check_duplicate_post_in_wp(ai_data["new_title"], return_full=True)
+        if isinstance(confirmed_post, dict) and confirmed_post.get("id"):
+            post_id = confirmed_post["id"]
+            fix_payload = {"categories": [category_id], "tags": tag_ids}
+            if media_id and media_id != "AUTH_ERROR":
+                fix_payload["featured_media"] = media_id
+            try:
+                requests.post(f"{post_endpoint}/{post_id}", headers=WP_HEADERS, json=fix_payload, auth=(WP_USER, WP_APP_PASS), timeout=15)
+            except Exception:
+                pass
+            confirmed_link = confirmed_post.get("link") or f"{WP_URL}/?p={post_id}"
+            print(f"تم التأكد من وصول المقال وتأكيد ربط الصورة والتصنيف بنجاح: {confirmed_link}")
             return confirmed_link
         raise
 def resume_pending_article():
@@ -1731,7 +1829,7 @@ def main():
                 continue
         for feed_url in category["feeds"]:
             feed = parse_rss_safely(feed_url)
-            for entry in feed.entries[:6]:
+            for entry in feed.entries[:3]:
                 link = entry.get("link", "").strip()
                 entry_title = entry.get("title", "").strip()
                 if not link or link in posted_urls:
