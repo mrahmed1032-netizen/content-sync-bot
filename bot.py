@@ -1495,7 +1495,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         cat_link_html = ""
         if cat_obj and WP_URL:
             cat_slug_url = f"{WP_URL}/?cat={category_id}"
-            cat_link_html = f' | قسم: <a href="{cat_slug_url}">{cat_obj["name"]}</a>'
+            cat_link_html = f' | قسم : {cat_obj["name"]}'
 
         if final_url and final_url.startswith("http"):
             clean_final_url = final_url.split("?")[0].strip()
