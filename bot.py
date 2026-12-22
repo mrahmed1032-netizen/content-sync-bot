@@ -1284,11 +1284,12 @@ def notify_google_indexing(post_url):
         from google.auth.transport.requests import Request as GoogleAuthRequest
 
         creds_info = json.loads(GOOGLE_INDEXING_JSON)
-        scopes = ["https://www." + "https://googleapis.com"]
+        domain = "googleapis.com"
+        scopes = [f"https://www.{domain}/auth/indexing"]
         creds = service_account.Credentials.from_service_account_info(creds_info, scopes=scopes)
         creds.refresh(GoogleAuthRequest())
 
-        endpoint = "https://indexing." + "https://googleapis.com"
+        endpoint = f"https://indexing.{domain}/v3/urlNotifications:publish"
         headers = {
             "Authorization": f"Bearer {creds.token}",
             "Content-Type": "application/json"
