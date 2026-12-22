@@ -4,3 +4,4 @@ requests
 google-genai
 Pillow
 trafilatura
+google-auth
