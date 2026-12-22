@@ -20,6 +20,7 @@ PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "").strip()
 WP_URL = os.environ.get("WP_URL", "").strip().rstrip("/")
 WP_USER = os.environ.get("WP_USER", "").strip()
 WP_APP_PASS = os.environ.get("WP_APP_PASS", "").replace(" ", "").strip()
+GOOGLE_INDEXING_JSON = os.environ.get("GOOGLE_INDEXING_JSON", "").strip()
 
 POSTED_FILE = "posted.txt"
 STATE_FILE = "state.txt"
@@ -1275,6 +1276,35 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
     except Exception as e:
         print(f"ملاحظة عند الحقن البرمجي للرابط: {e}")
 
+def notify_google_indexing(post_url):
+    if not GOOGLE_INDEXING_JSON or not post_url or not post_url.startswith("http"):
+        return
+    try:
+        from google.oauth2 import service_account
+        from google.auth.transport.requests import Request as GoogleAuthRequest
+
+        creds_info = json.loads(GOOGLE_INDEXING_JSON)
+        scopes = ["https://googleapis.com" + "/auth/indexing"]
+        creds = service_account.Credentials.from_service_account_info(creds_info, scopes=scopes)
+        creds.refresh(GoogleAuthRequest())
+
+        endpoint = "https://googleapis.com" + "/v3/urlNotifications:publish"
+        headers = {
+            "Authorization": f"Bearer {creds.token}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "url": post_url,
+            "type": "URL_UPDATED"
+        }
+        res = requests.post(endpoint, headers=headers, json=payload, timeout=15)
+        if res.status_code == 200:
+            print(f"Google Indexing API: تم إرسال الرابط للأرشفة الفورية بنجاح (200 OK): {post_url}")
+        else:
+            print(f"Google Indexing API: استجابة غير متوقعة ({res.status_code}): {res.text[:250]}")
+    except Exception as e:
+        print(f"Google Indexing API: تعذر الإرسال ({e})")
+
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url="", cat_changed=False):
     existing_link = check_duplicate_post_in_wp(ai_data.get("new_title", ""))
     if existing_link:
@@ -1382,6 +1412,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             if media_id and media_id != "AUTH_ERROR":
                 fix_payload["featured_media"] = media_id
             requests.post(f"{post_endpoint}/{post_id}", headers=WP_HEADERS, json=fix_payload, auth=(WP_USER, WP_APP_PASS), timeout=15)
+        notify_google_indexing(post_link)
         return post_link
     except (requests.exceptions.Timeout, requests.exceptions.HTTPError) as e:
         if isinstance(e, requests.exceptions.HTTPError) and getattr(e.response, "status_code", 0) not in (500, 502, 503, 504):
@@ -1400,6 +1431,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
                 pass
             confirmed_link = confirmed_post.get("link") or f"{WP_URL}/?p={post_id}"
             print(f"تم التأكد من وصول المقال وتأكيد ربط الصورة والتصنيف بنجاح: {confirmed_link}")
+            notify_google_indexing(confirmed_link)
             return confirmed_link
         raise
 def resume_pending_article():
