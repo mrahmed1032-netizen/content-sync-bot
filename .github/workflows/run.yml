@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       target_cat:
-        description: 'رقم القسم أو اسمه (مثال: 1 لترند الآن - اتركه فارغاً للتناوب التلقائي)'
+        description: 'رقم القسم أو اسمه (مثال: 1 لتغذية وجمال - اتركه فارغاً للتناوب التلقائي)'
         required: false
         default: ''
   schedule:
