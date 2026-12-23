@@ -295,26 +295,36 @@ def check_duplicate_post_in_wp(title, return_full=False):
     if not title or not WP_URL:
         return None
     try:
-        search_q = urllib.parse.quote(title[:60])
-        res = requests.get(
-            f"{WP_URL}/wp-json/wp/v2/posts?search={search_q}&per_page=3&_fields=id,title,link,categories,featured_media",
-            headers=WP_HEADERS,
-            timeout=10
-        )
-        if res.status_code == 200:
-            clean_target = re.sub(r"\W+", "", title).lower()
+        stop_words = {"في", "من", "على", "إلى", "عن", "مع", "بعد", "قبل", "خلال", "بين", "هذا", "هذه", "التي", "الذي", "أن", "إن", "حول", "ضد", "وفقاً", "بحسب"}
+        def get_keywords(txt):
+            words = re.sub(r"[^\w\u0600-\u06FF\s]", "", txt).lower().split()
+            return {w for w in words if len(w) > 2 and w not in stop_words}
+
+        target_kw = get_keywords(title)
+        clean_target = re.sub(r"\W+", "", title).lower()
+
+        endpoints = [
+            f"{WP_URL}/wp-json/wp/v2/posts?per_page=25&_fields=id,title,link,categories,featured_media",
+            f"{WP_URL}/wp-json/wp/v2/posts?search={urllib.parse.quote(title[:50])}&per_page=5&_fields=id,title,link,categories,featured_media"
+        ]
+        for ep in endpoints:
+            res = requests.get(ep, headers=WP_HEADERS, timeout=10)
+            if res.status_code != 200:
+                continue
             for post in res.json():
                 existing_title = BeautifulSoup(post.get("title", {}).get("rendered", ""), "html.parser").get_text()
                 clean_existing = re.sub(r"\W+", "", existing_title).lower()
-                if clean_target and clean_target == clean_existing:
+                existing_kw = get_keywords(existing_title)
+
+                overlap = len(target_kw & existing_kw) / max(min(len(target_kw), len(existing_kw)), 1) if (target_kw and existing_kw) else 0
+
+                if (clean_target and clean_target == clean_existing) or overlap >= 0.65:
                     if return_full:
                         return post
                     return post.get("link") or "EXISTS"
     except Exception:
         pass
     return None
-
-INTERNAL_LINKS_CACHE = {}
 
 def fetch_cached_category_posts(category_id, limit=20):
     """جلب آخر المقالات المنشورة وتخزينها في الذاكرة المؤقتة لمنع تكرار الاتصال بووردبريس"""
@@ -530,7 +540,8 @@ GEMINI_CLIENT = genai.Client(
 ) if GEMINI_API_KEY else None
 
 GEMINI_MODELS_CHAIN = [
-    "gemini-3.5-flash-lite"
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash"
 ]
 
 def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=None, image_mime="image/jpeg"):
@@ -651,10 +662,10 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
 
     if internal_links:
         extra_instructions += (
-            "15. الروابط الداخلية الذكية: ابحث في قائمة مقالات الموقع التالية عن مقال يرتبط موضوعياً بالموضوع الحالي، "
-            "وأدرج رابطاً داخلياً واحداً فقط في الفقرة الثانية أو الثالثة (يُمنع وضعه في الفقرة الأولى) بصيغة "
+            "15. الروابط الداخلية الذكية: ابحث في قائمة مقالات الموقع التالية عن مقالات ترتبط موضوعياً بالموضوع الحالي، "
+            "وأدرج رابطاً داخلياً واحداً لكل 150 كلمة تقريباً (بحد أدنى رابط واحد وبحد أقصى 4 روابط في المقال الطويل، موزعة على الفقرات من الثانية فصاعداً، ويُمنع وضع أي رابط في الفقرة الأولى) بصيغة "
             "<strong><a href=\"URL\">كلمتين إلى 4 كلمات من سياق الجملة</a></strong>. "
-            "تحذير صارم: يُمنع إقحام جملة جديدة خارج موضوع المقال لمجرد وضع رابط، ويُمنع وضع الرابط فوق اسم مصدر، ويجب نسخ الرابط URL حرفياً:\n"
+            "تحذير صارم: يُمنع تكرار نفس الرابط أكثر من مرة، ويُمنع إقحام جملة جديدة خارج موضوع المقال لمجرد وضع رابط، ويُمنع وضع الرابط فوق اسم مصدر، ويجب نسخ الرابط URL حرفياً:\n"
             f"{internal_links}\n"
         )
     prompt = (
@@ -817,8 +828,27 @@ def build_contextual_slug(custom_slug, title):
         title_words = [re.sub(r"[^\w\u0600-\u06FF]", "", w) for w in title.split()]
         words = [w for w in title_words if len(w) > 1 and w not in stop_words]
     return "-".join(words[:6])
+_NON_ARABIC_CHARS = str.maketrans({
+    "گ": "غ", "ڭ": "غ", "پ": "ب", "چ": "ج",
+    "ژ": "ز", "ڤ": "ف", "ڨ": "ق", "ک": "ك", "ی": "ي", "ھ": "ه"
+})
+
+def sanitize_arabic_text_and_spacing(ai_data):
+    for key in ("new_title", "meta_description", "focus_keyword", "image_alt", "poll_question"):
+        if isinstance(ai_data.get(key), str):
+            ai_data[key] = ai_data[key].translate(_NON_ARABIC_CHARS)
+
+    html = ai_data.get("html_content", "")
+    if html:
+        html = html.translate(_NON_ARABIC_CHARS)
+        html = re.sub(r"([\u0600-\u06FF])(<(?:strong|a)\b)", r"\1 \2", html)
+        html = re.sub(r"(</(?:strong|a)>)([\u0600-\u06FF])", r"\1 \2", html)
+        ai_data["html_content"] = html
+    return ai_data
 
 def validate_and_fix_seo(ai_data):
+    ai_data = sanitize_arabic_text_and_spacing(ai_data)
+
     title = (ai_data.get("new_title") or "").strip()
     meta = (ai_data.get("meta_description") or "").strip()
     html = (ai_data.get("html_content") or "").strip()
@@ -1244,10 +1274,13 @@ def build_takeaways_box_html(ai_data, category_id):
         '</div>\n\n'
     )
 
-def inject_fallback_internal_link(soup, category_id, current_title, forbidden_anchors=None):
+def inject_fallback_internal_link(soup, category_id, current_title, forbidden_anchors=None, existing_hrefs=None, max_links=1):
     if category_id == PUZZLE_CATEGORY_ID or not WP_URL:
         return
     forbidden = forbidden_anchors or set()
+    used_hrefs = set(existing_hrefs or [])
+    if len(used_hrefs) >= max_links:
+        return
     try:
         cached_posts = fetch_cached_category_posts(category_id, limit=50)
         if not cached_posts:
@@ -1258,10 +1291,15 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
             return
         target_paragraphs = paragraphs[1:]
         for old_title, old_link in cached_posts:
-            if not old_title or not old_link or old_title == current_title:
+            if len(used_hrefs) >= max_links:
+                break
+            if not old_title or not old_link or old_title == current_title or old_link in used_hrefs:
                 continue
             keywords = [w for w in re.sub(r"[^\w\u0600-\u06FF\s]", "", old_title).split() if len(w) >= 4 and w not in stop_words]
+            injected_this_post = False
             for i in range(len(keywords) - 1):
+                if injected_this_post:
+                    break
                 phrase = f"{keywords[i]} {keywords[i+1]}"
                 if any(fa in phrase.lower() for fa in forbidden):
                     continue
@@ -1271,8 +1309,10 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
                     if phrase in p.get_text():
                         new_html = str(p).replace(phrase, f'<strong><a href="{old_link}">{phrase}</a></strong>', 1)
                         p.replace_with(BeautifulSoup(new_html, "html.parser"))
-                        print(f"تم حقن رابط داخلي برمجياً من الكاش بنجاح: ({phrase}) -> {old_link}")
-                        return
+                        used_hrefs.add(old_link)
+                        injected_this_post = True
+                        print(f"تم حقن رابط داخلي برمجياً من الكاش ({len(used_hrefs)}/{max_links}): ({phrase}) -> {old_link}")
+                        break
     except Exception as e:
         print(f"ملاحظة عند الحقن البرمجي للرابط: {e}")
 
@@ -1307,11 +1347,6 @@ def notify_google_indexing(post_url):
         print(f"Google Indexing API: تعذر الإرسال ({e})")
 
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url="", cat_changed=False):
-    existing_link = check_duplicate_post_in_wp(ai_data.get("new_title", ""))
-    if existing_link:
-        print(f"تم اكتشاف المقال منشوراً مسبقاً في ووردبريس، تخطي النشر المكرر: {existing_link}")
-        return existing_link
-
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
 
     if ai_data.get("html_content"):
@@ -1327,7 +1362,9 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
                 parent_strong.unwrap()
 
         site_domain = urllib.parse.urlparse(WP_URL).netloc.replace("www.", "").lower().strip() if WP_URL else ""
-        valid_links_count = 0
+        total_words = len(soup_links.get_text().split())
+        max_allowed_links = min(4, max(1, total_words // 150))
+        valid_hrefs = set()
 
         for a_tag in soup_links.find_all("a"):
             href = (a_tag.get("href") or "").strip()
@@ -1342,17 +1379,17 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
 
             parsed_path = urllib.parse.urlparse(href).path.strip("/")
             is_same_site = (not link_domain) or (site_domain and (site_domain in link_domain or link_domain in site_domain))
-            if cat_changed or not parsed_path or not is_same_site or valid_links_count >= 1:
+            if cat_changed or not parsed_path or not is_same_site or href in valid_hrefs or len(valid_hrefs) >= max_allowed_links:
                 remove_link_and_bold(a_tag)
                 continue
 
             if not a_tag.find_parent("strong") and not a_tag.find("strong"):
                 strong_tag = soup_links.new_tag("strong")
                 a_tag.wrap(strong_tag)
-            valid_links_count += 1
+            valid_hrefs.add(href)
 
-        if valid_links_count == 0 and category_id != PUZZLE_CATEGORY_ID:
-            inject_fallback_internal_link(soup_links, category_id, ai_data["new_title"], forbidden_anchors)
+        if len(valid_hrefs) < max_allowed_links and category_id != PUZZLE_CATEGORY_ID:
+            inject_fallback_internal_link(soup_links, category_id, ai_data["new_title"], forbidden_anchors, valid_hrefs, max_allowed_links)
 
         if category_id in SEC1_CATEGORY_IDS and source_name:
             for p in soup_links.find_all("p"):
@@ -1706,6 +1743,11 @@ def main():
 
                     print("جاري التدقيق اللغوي وتنوع البنية وضبط السيو...")
                     ai_data = proofread_with_gemini(ai_data)
+                    if not verify_facts_against_source(raw_text, ai_data.get("html_content", "")):
+                        print("تم تخطي المقال لوجود أرقام أو سنوات غير مطابقة للمصدر الأصلي.")
+                        save_posted_url(link)
+                        continue
+
                     if not validate_structure_and_style(ai_data.get("html_content", "")):
                         print("تنبيه: البنية أقل تنوعاً من المطلوب، سيستمر النشر مع التحسين التلقائي.")
                     ai_data, seo_score = validate_and_fix_seo(ai_data)
