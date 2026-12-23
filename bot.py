@@ -1322,7 +1322,7 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
                     if i == j or injected:
                         continue
                     r1, r2 = word_regex(keywords[i]), word_regex(keywords[j])
-                    pattern = rf"\b({r1}(?:\s+[\u0600-\u06FF]{{2,}}){{0,2}}\s+{r2})\b"
+                    pattern = rf"(?<![\u0600-\u06FF])({r1}(?:\s+[\u0600-\u06FF]{{2,}}){{0,2}}\s+{r2})(?![\u0600-\u06FF])"
                     for p in target_paragraphs:
                         if p.find("a") or p.find_parent("details"):
                             continue
