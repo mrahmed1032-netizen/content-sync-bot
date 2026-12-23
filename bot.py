@@ -1300,7 +1300,7 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
 
         def word_regex(w):
             base = w[2:] if w.startswith("ال") and len(w) >= 5 else w
-            return rf"(?:ال)?{re.escape(base)}"
+            return rf"(?:ال)?{re.escape(base)}[\u0600-\u06FF]*"
 
         for old_title, old_link in cached_posts:
             if len(used_hrefs) >= max_links:
