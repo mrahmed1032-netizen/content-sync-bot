@@ -7,8 +7,14 @@ on:
         description: 'رقم القسم أو اسمه (مثال: 1 لتغذية وجمال - اتركه فارغاً للتناوب التلقائي)'
         required: false
         default: ''
-  schedule:
-    - cron: '03,18,33,48 * * * *'
+  # تم إيقاف الجدولة الداخلية لصالح cron-job.org لضمان دقة التوقيت
+  # schedule:
+  #   - cron: '03,18,33,48 * * * *'
+
+# منع تداخل العمليات إذا تأخر نشر مقال ما
+concurrency:
+  group: trendabuzz-publisher-lock
+  cancel-in-progress: false
 
 permissions:
   contents: write
