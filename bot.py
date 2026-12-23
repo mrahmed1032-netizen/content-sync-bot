@@ -1291,12 +1291,16 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
             "هذا", "هذه", "التي", "الذي", "الذين", "اللواتي", "أن", "إن", "حول",
             "ضد", "أمام", "وسط", "جديد", "جديدة", "عاجل", "اليوم", "بشكل", "مثل",
             "كيف", "لماذا", "أفضل", "أبرز", "أهم", "طريقة", "طرق", "خطوات", "سريعة",
-            "مقتل", "إصابة", "أشخاص", "الأقل", "واسعة", "النطاق"
+            "مقتل", "إصابة", "أشخاص", "الأقل", "واسعة", "النطاق", "يقرر", "تقرر", "وسط"
         }
         paragraphs = soup.find_all("p")
         if len(paragraphs) < 2:
             return
         target_paragraphs = paragraphs[1:]
+
+        def word_regex(w):
+            base = w[2:] if w.startswith("ال") and len(w) >= 5 else w
+            return rf"(?:ال)?{re.escape(base)}"
 
         for old_title, old_link in cached_posts:
             if len(used_hrefs) >= max_links:
@@ -1317,9 +1321,8 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
                 for j in range(len(keywords)):
                     if i == j or injected:
                         continue
-                    w1, w2 = re.escape(keywords[i]), re.escape(keywords[j])
-                    # يلتقط كلمتين من العنوان القديم بينهما 0 إلى 2 كلمة طبيعية في الفقرة (إجمالي 2 إلى 4 كلمات)
-                    pattern = rf"\b({w1}(?:\s+[\u0600-\u06FF]{{2,}}){{0,2}}\s+{w2})\b"
+                    r1, r2 = word_regex(keywords[i]), word_regex(keywords[j])
+                    pattern = rf"\b({r1}(?:\s+[\u0600-\u06FF]{{2,}}){{0,2}}\s+{r2})\b"
                     for p in target_paragraphs:
                         if p.find("a") or p.find_parent("details"):
                             continue
@@ -1332,7 +1335,7 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
                             p.replace_with(BeautifulSoup(new_html, "html.parser"))
                             used_hrefs.add(old_link)
                             injected = True
-                            print(f"تم حقن رابط داخلي سياقي ({len(used_hrefs)}/{max_links}): ({phrase}) -> {old_link}")
+                            print(f"تم حقن رابط داخلي ذكي ({len(used_hrefs)}/{max_links}): ({phrase}) -> {old_link}")
                             break
     except Exception as e:
         print(f"ملاحظة عند الحقن البرمجي للرابط: {e}")
