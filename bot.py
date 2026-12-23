@@ -1506,7 +1506,7 @@ def resolve_final_category(category_id, title, text):
     return category_id
 
 MANUAL_SKIP_CATS = {11}
-IS_MANUAL_RUN = os.environ.get("GITHUB_EVENT_NAME", "") == "workflow_dispatch"
+IS_MANUAL_RUN = bool(os.environ.get("TARGET_CAT", "").strip())
 
 def main():
     if resume_pending_article():
