@@ -1290,7 +1290,8 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
             "في", "من", "على", "إلى", "عن", "مع", "بعد", "قبل", "خلال", "بين",
             "هذا", "هذه", "التي", "الذي", "الذين", "اللواتي", "أن", "إن", "حول",
             "ضد", "أمام", "وسط", "جديد", "جديدة", "عاجل", "اليوم", "بشكل", "مثل",
-            "كيف", "لماذا", "أفضل", "أبرز", "أهم", "طريقة", "طرق", "خطوات", "سريعة"
+            "كيف", "لماذا", "أفضل", "أبرز", "أهم", "طريقة", "طرق", "خطوات", "سريعة",
+            "مقتل", "إصابة", "أشخاص", "الأقل", "واسعة", "النطاق"
         }
         paragraphs = soup.find_all("p")
         if len(paragraphs) < 2:
@@ -1306,25 +1307,36 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
                 w for w in re.sub(r"[^\w\u0600-\u06FF\s]", "", old_title).split()
                 if len(w) >= 4 and w not in stop_words
             ]
+            if len(keywords) < 2:
+                continue
+
             injected = False
-            for i in range(len(keywords) - 1):
+            for i in range(len(keywords)):
                 if injected:
                     break
-                phrase = f"{keywords[i]} {keywords[i+1]}"
-                if any(fa in phrase.lower() for fa in forbidden):
-                    continue
-                for p in target_paragraphs:
-                    if p.find("a") or p.find_parent("details"):
+                for j in range(len(keywords)):
+                    if i == j or injected:
                         continue
-                    if phrase in p.get_text():
-                        new_html = str(p).replace(phrase, f'<strong><a href="{old_link}">{phrase}</a></strong>', 1)
-                        p.replace_with(BeautifulSoup(new_html, "html.parser"))
-                        used_hrefs.add(old_link)
-                        injected = True
-                        print(f"تم حقن رابط داخلي نظيف ({len(used_hrefs)}/{max_links}): ({phrase}) -> {old_link}")
-                        break
+                    w1, w2 = re.escape(keywords[i]), re.escape(keywords[j])
+                    # يلتقط كلمتين من العنوان القديم بينهما 0 إلى 2 كلمة طبيعية في الفقرة (إجمالي 2 إلى 4 كلمات)
+                    pattern = rf"\b({w1}(?:\s+[\u0600-\u06FF]{{2,}}){{0,2}}\s+{w2})\b"
+                    for p in target_paragraphs:
+                        if p.find("a") or p.find_parent("details"):
+                            continue
+                        m = re.search(pattern, p.get_text())
+                        if m:
+                            phrase = m.group(1)
+                            if any(fa in phrase.lower() for fa in forbidden):
+                                continue
+                            new_html = str(p).replace(phrase, f'<strong><a href="{old_link}">{phrase}</a></strong>', 1)
+                            p.replace_with(BeautifulSoup(new_html, "html.parser"))
+                            used_hrefs.add(old_link)
+                            injected = True
+                            print(f"تم حقن رابط داخلي سياقي ({len(used_hrefs)}/{max_links}): ({phrase}) -> {old_link}")
+                            break
     except Exception as e:
         print(f"ملاحظة عند الحقن البرمجي للرابط: {e}")
+
 def notify_google_indexing(post_url):
     if not GOOGLE_INDEXING_JSON or not post_url or not post_url.startswith("http"):
         return
