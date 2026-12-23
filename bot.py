@@ -38,6 +38,7 @@ SEC1_CATEGORY_IDS = {985, 128, 129, 5, 130, 986, 987, 9}
 SEC2_CATEGORY_IDS = {2, 6, 4, 988, 989, 1, 123}
 PUZZLE_CATEGORY_ID = 11
 
+INTERNAL_LINKS_CACHE = {}
 WP_HEADERS = {
     "User-Agent": "TrendaBuzzAutoPublisher/2.0",
     "Accept": "application/json",
