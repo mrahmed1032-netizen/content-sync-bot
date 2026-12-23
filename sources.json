@@ -3,7 +3,8 @@
     "985": {
       "name": "أخبار عاجلة",
       "urls": [
-        ["http://cnn.com", "/rss/edition.rss"],
+        ["https://apnews.com", "/hub/ap-top-news.rss"],
+        ["https://bbci.co.uk", "/news/rss.xml"],
         ["https://cbsnews.com", "/latest/rss/main"],
         ["https://npr.org", "/1001/rss.xml"],
         ["https://cnbc.com", "/id/100727362/device/rss/rss.html"],
@@ -34,8 +35,6 @@
         ["https://euronews.com", "/rss"],
         ["https://rfi.fr", "/en/international/rss"],
         ["https://upi.com", "/news/tn_int.rss"],
-        ["https://nytimes.com", "/services/xml/rss/nyt/World.xml"],
-        ["https://washingtonpost.com", "/rss/world"],
         ["https://independent.co.uk", "/news/world/rss"]
       ]
     },
@@ -62,7 +61,8 @@
       "name": "قصص وحكايات",
       "urls": [
         ["https://rd.com", "/feed/"],
-        ["https://reddit.com", "/r/HumansBeingBros/top/.rss?t=day"]
+        ["https://goodnewsnetwork.org", "/feed/"],
+        ["https://upworthy.com", "/feeds/feed.rss"]
       ]
     },
     "130": {
@@ -164,6 +164,7 @@
   },
   "known_sources": {
     "bbc": "هيئة الإذاعة البريطانية BBC",
+    "bbci": "هيئة الإذاعة البريطانية BBC",
     "cnn": "شبكة CNN",
     "cbsnews": "شبكة CBS News",
     "npr": "إذاعة NPR الأمريكية",
@@ -173,6 +174,7 @@
     "france24": "فرانس 24 الإنجليزية",
     "aljazeera": "الجزيرة الإنجليزية",
     "abcnews": "شبكة ABC News",
+    "go.com": "شبكة ABC News",
     "theguardian": "صحيفة الغارديان",
     "nytimes": "صحيفة نيويورك تايمز",
     "euronews": "يورونيوز",
@@ -190,6 +192,7 @@
     "al-monitor": "موقع المونيتور",
     "goal": "موقع Goal العالمي",
     "marca": "صحيفة ماركا الإسبانية",
+    "uecdn": "صحيفة ماركا الإسبانية",
     "hollywoodreporter": "مجلة هوليوود ريبورتر",
     "eonline": "شبكة E! Online",
     "billboard": "مجلة بيلبورد",
@@ -223,7 +226,15 @@
     "filgoal": "موقع في الجول",
     "aawsat": "صحيفة الشرق الأوسط",
     "hiamag": "مجلة هي",
-    "almasryalyoum": "صحيفة المصري اليوم"
+    "almasryalyoum": "صحيفة المصري اليوم",
+    "rd.com": "مجلة ريدرز دايجست",
+    "goodnewsnetwork": "شبكة Good News Network",
+    "upworthy": "موقع Upworthy",
+    "atlasobscura": "موقع Atlas Obscura",
+    "mentalfloss": "مجلة Mental Floss",
+    "vogue": "مجلة فوغ",
+    "elle": "مجلة إيل",
+    "whowhatwear": "موقع Who What Wear"
   },
   "forbidden_anchors": [
     "bbc", "بي بي سي", "هيئة الإذاعة البريطانية", "cnn", "سي إن إن",
@@ -232,11 +243,11 @@
     "سكاي نيوز", "سكاي نيوز البريطانية", "سكاي سبورتس",
     "الغارديان", "صحيفة الغارديان", "نيويورك تايمز", "صحيفة نيويورك تايمز",
     "واشنطن بوست", "إندبندنت", "أسوشيتد برس", "ميدل إيست آي", "المونيتور",
-    "ماركا", "هوليوود ريبورتر", "بيلبورد", "هاربرز بازار", "كوزموبوليتان",
+    "ماركا", "صحيفة ماركا", "هوليوود ريبورتر", "بيلبورد", "هاربرز بازار", "كوزموبوليتان",
     "يورونيوز", "دويتشه فيله", "dw", "espn", "goal",
     "variety", "people", "سيدتي", "عرب نيوز", "اليوم السابع",
     "abcnews", "abc news", "إيه بي سي نيوز", "شبكة إيه بي سي نيوز",
-    "هنا", "هذا الرابط", "المصدر",
+    "هنا", "هذا الرابط", "المصدر", "رويترز", "وكالة الأنباء",
     "justjared", "جست جاريد", "موقع جست جاريد", "شبكة إعلامية بارزة",
     "cbc", "rfi", "upi", "يونايتد برس", "توك سبورت", "إذاعة فرنسا الدولية",
     "cnbc", "techcrunch", "theverge", "the verge", "engadget", "arstechnica", "ars technica",
@@ -244,6 +255,7 @@
     "byrdie", "allure", "simplyrecipes", "seriouseats", "delish", "foodandwine",
     "apartmenttherapy", "thekitchn", "goodhousekeeping", "realsimple", "odditycentral", "livescience",
     "filgoal", "في الجول", "موقع في الجول", "aawsat", "الشرق الأوسط", "صحيفة الشرق الأوسط",
-    "hiamag", "مجلة هي", "almasryalyoum", "المصري اليوم", "صحيفة المصري اليوم"
+    "hiamag", "مجلة هي", "almasryalyoum", "المصري اليوم", "صحيفة المصري اليوم",
+    "فوغ", "إيل", "ريدرز دايجست", "good news network", "upworthy", "atlas obscura", "mental floss"
   ]
 }
