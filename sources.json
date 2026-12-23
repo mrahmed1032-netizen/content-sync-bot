@@ -4,7 +4,7 @@
       "name": "أخبار عاجلة",
       "urls": [
         ["https://apnews.com", "/hub/ap-top-news.rss"],
-        ["https://bbci.co.uk", "/news/rss.xml"],
+        ["https://feeds.bbci.co.uk", "/news/rss.xml"],
         ["https://cbsnews.com", "/latest/rss/main"],
         ["https://npr.org", "/1001/rss.xml"],
         ["https://cnbc.com", "/id/100727362/device/rss/rss.html"],
@@ -24,7 +24,7 @@
     "128": {
       "name": "أخبار دولية",
       "urls": [
-        ["https://bbci.co.uk", "/news/world/rss.xml"],
+        ["https://feeds.bbci.co.uk", "/news/world/rss.xml"],
         ["https://aljazeera.com", "/xml/rss/all.xml"],
         ["https://france24.com", "/en/rss"],
         ["https://theguardian.com", "/world/rss"],
@@ -68,12 +68,10 @@
     "130": {
       "name": "رياضة ومباريات",
       "urls": [
-        ["https://bbci.co.uk", "/sport/football/rss.xml"],
+        ["https://feeds.bbci.co.uk", "/sport/football/rss.xml"],
         ["https://espn.com", "/espn/rss/soccer/news"],
         ["https://skysports.com", "/rss/12040"],
-        ["https://talksport.com", "/football/premier-league/feed"],
         ["https://goal.com", "/feeds/en/news"],
-        ["https://uecdn.es", "/rss/en/football.xml"],
         ["https://theguardian.com", "/football/rss"],
         ["https://filgoal.com", "/home/rss"],
         ["https://aawsat.com", "/feed/sport"],
@@ -116,7 +114,7 @@
       "name": "اقتصاد وأعمال",
       "urls": [
         ["https://cnbc.com", "/id/100003114/device/rss/rss.html"],
-        ["https://bbci.co.uk", "/news/business/rss.xml"],
+        ["https://feeds.bbci.co.uk", "/news/business/rss.xml"],
         ["https://theguardian.com", "/uk/business/rss"],
         ["https://france24.com", "/en/business/rss"]
       ]
@@ -163,6 +161,7 @@
     }
   },
   "known_sources": {
+    "feeds.bbci": "هيئة الإذاعة البريطانية BBC",
     "bbc": "هيئة الإذاعة البريطانية BBC",
     "bbci": "هيئة الإذاعة البريطانية BBC",
     "cnn": "شبكة CNN",
