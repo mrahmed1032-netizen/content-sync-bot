@@ -1275,7 +1275,7 @@ def build_takeaways_box_html(ai_data, category_id):
         '</div>\n\n'
     )
 
-def inject_fallback_internal_link(soup, category_id, current_title, forbidden_anchors=None, existing_hrefs=None, max_links=1):
+def inject_fallback_internal_link(soup, category_id, current_title, forbidden_anchors=None, existing_hrefs=None, max_links=2):
     if category_id == PUZZLE_CATEGORY_ID or not WP_URL:
         return
     forbidden = forbidden_anchors or set()
@@ -1286,19 +1286,26 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
         cached_posts = fetch_cached_category_posts(category_id, limit=50)
         if not cached_posts:
             return
-        stop_words = {"في", "من", "على", "إلى", "عن", "مع", "بعد", "قبل", "خلال", "بين", "هذا", "هذه", "التي", "الذي", "أن", "إن", "حول", "ضد", "أمام", "وسط", "بعد", "جديد", "جديدة", "عاجل", "اليوم"}
+        stop_words = {
+            "في", "من", "على", "إلى", "عن", "مع", "بعد", "قبل", "خلال", "بين",
+            "هذا", "هذه", "التي", "الذي", "الذين", "اللواتي", "أن", "إن", "حول",
+            "ضد", "أمام", "وسط", "جديد", "جديدة", "عاجل", "اليوم", "بشكل", "مثل",
+            "كيف", "لماذا", "أفضل", "أبرز", "أهم", "طريقة", "طرق", "خطوات", "سريعة"
+        }
         paragraphs = soup.find_all("p")
         if len(paragraphs) < 2:
             return
         target_paragraphs = paragraphs[1:]
 
-        # المرحلة 1: البحث عن عبارة من كلمتين متتاليتين (الأكثر دقة)
         for old_title, old_link in cached_posts:
             if len(used_hrefs) >= max_links:
                 break
             if not old_title or not old_link or old_title == current_title or old_link in used_hrefs:
                 continue
-            keywords = [w for w in re.sub(r"[^\w\u0600-\u06FF\s]", "", old_title).split() if len(w) >= 4 and w not in stop_words]
+            keywords = [
+                w for w in re.sub(r"[^\w\u0600-\u06FF\s]", "", old_title).split()
+                if len(w) >= 4 and w not in stop_words
+            ]
             injected = False
             for i in range(len(keywords) - 1):
                 if injected:
@@ -1314,35 +1321,8 @@ def inject_fallback_internal_link(soup, category_id, current_title, forbidden_an
                         p.replace_with(BeautifulSoup(new_html, "html.parser"))
                         used_hrefs.add(old_link)
                         injected = True
-                        print(f"تم حقن رابط داخلي من القسم ({len(used_hrefs)}/{max_links}): ({phrase}) -> {old_link}")
+                        print(f"تم حقن رابط داخلي نظيف ({len(used_hrefs)}/{max_links}): ({phrase}) -> {old_link}")
                         break
-
-        # المرحلة 2 (احتياطية): إذا لم يكتمل العدد المطلوب، نبحث عن كلمة مفتاحية قوية (5 أحرف فأكثر) مع الكلمة التي تليها في الفقرة
-        if len(used_hrefs) < max_links:
-            for old_title, old_link in cached_posts:
-                if len(used_hrefs) >= max_links:
-                    break
-                if not old_title or not old_link or old_title == current_title or old_link in used_hrefs:
-                    continue
-                strong_words = [w for w in re.sub(r"[^\w\u0600-\u06FF\s]", "", old_title).split() if len(w) >= 5 and w not in stop_words]
-                injected = False
-                for sw in strong_words:
-                    if injected or any(fa in sw.lower() for fa in forbidden):
-                        continue
-                    for p in target_paragraphs:
-                        if p.find("a") or p.find_parent("details"):
-                            continue
-                        m = re.search(rf"\b({re.escape(sw)}\s+[\u0600-\u06FF]{{3,}})\b", p.get_text())
-                        if m:
-                            anchor_phrase = m.group(1)
-                            if any(fa in anchor_phrase.lower() for fa in forbidden):
-                                continue
-                            new_html = str(p).replace(anchor_phrase, f'<strong><a href="{old_link}">{anchor_phrase}</a></strong>', 1)
-                            p.replace_with(BeautifulSoup(new_html, "html.parser"))
-                            used_hrefs.add(old_link)
-                            injected = True
-                            print(f"تم حقن رابط داخلي موسّع من القسم ({len(used_hrefs)}/{max_links}): ({anchor_phrase}) -> {old_link}")
-                            break
     except Exception as e:
         print(f"ملاحظة عند الحقن البرمجي للرابط: {e}")
 def notify_google_indexing(post_url):
