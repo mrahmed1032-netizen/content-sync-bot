@@ -2136,6 +2136,9 @@ def build_takeaways_box_html(ai_data, category_id):
 
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url="", cat_changed=False):
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
+    primary_cat = category_id[0] if isinstance(category_id, list) else category_id
+    cats_list = category_id if isinstance(category_id, list) else [category_id]
+
 
     if ai_data.get("html_content"):
         soup_links = BeautifulSoup(ai_data["html_content"], "html.parser")
@@ -2161,7 +2164,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             except Exception as e:
                 print(f"تعذر إضافة الروابط الداخلية ({type(e).__name__}).")
 
-        if category_id in SEC1_CATEGORY_IDS and source_name:
+        if primary_cat in SEC1_CATEGORY_IDS and source_name:
             for p in soup_links.find_all("p"):
                 if source_name in p.get_text():
                     already_bold = any(source_name in s.get_text() for s in p.find_all("strong"))
@@ -2175,8 +2178,8 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
     takeaways_html = build_takeaways_box_html(ai_data, category_id)
     content_html = takeaways_html + ai_data["html_content"]
 
-    if category_id in SEC1_CATEGORY_IDS and source_name:
-        cat_obj = next((c for c in CATEGORIES_CONFIG if c["id"] == category_id), None)
+    if primary_cat in SEC1_CATEGORY_IDS and source_name:
+        cat_obj = next((c for c in CATEGORIES_CONFIG if c["id"] == primary_cat), None)
         cat_link_html = f' | قسم : {cat_obj["name"]}' if (cat_obj and WP_URL) else ""
         if final_url and final_url.startswith("http"):
             clean_final_url = final_url.split("?")[0].strip()
@@ -2198,7 +2201,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         "content": content_html,
         "excerpt": ai_data.get("meta_description", ""),
         "status": "publish",
-        "categories": [category_id],
+        "categories": cats_list,
         "tags": tag_ids,
         "meta": {
             "rank_math_focus_keyword": ai_data.get("focus_keyword", ""),
@@ -2215,8 +2218,8 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         post_data = res.json()
         post_id = post_data.get("id")
         post_link = post_data.get("link")
-        if post_id and (post_data.get("categories") != [category_id] or (media_id and media_id != "AUTH_ERROR" and post_data.get("featured_media") != media_id)):
-            fix_payload = {"categories": [category_id]}
+        if post_id and (set(post_data.get("categories", [])) != set(cats_list) or (media_id and media_id != "AUTH_ERROR" and post_data.get("featured_media") != media_id)):
+            fix_payload = {"categories": cats_list}
             if media_id and media_id != "AUTH_ERROR":
                 fix_payload["featured_media"] = media_id
             requests.post(f"{post_endpoint}/{post_id}", headers=WP_HEADERS, json=fix_payload, auth=(WP_USER, WP_APP_PASS), timeout=15)
@@ -2229,7 +2232,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         confirmed_post = check_duplicate_post_in_wp(ai_data["new_title"], return_full=True)
         if isinstance(confirmed_post, dict) and confirmed_post.get("id"):
             post_id = confirmed_post["id"]
-            fix_payload = {"categories": [category_id], "tags": tag_ids}
+            fix_payload = {"categories": cats_list, "tags": tag_ids}
             if media_id and media_id != "AUTH_ERROR":
                 fix_payload["featured_media"] = media_id
             try:
@@ -2664,12 +2667,19 @@ def main():
                 valid_cat_ids = {c["id"] for c in CATEGORIES_CONFIG if c["id"] != 11}
                 raw_suggested = ai_data.get("suggested_category_id")
                 ai_suggested_cat = int(raw_suggested) if str(raw_suggested).isdigit() else None
-                if ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
+
+                if category["id"] == 985:
+                    sub_cat = resolve_final_category(ai_suggested_cat, ai_data["new_title"], ai_data["html_content"]) if (ai_suggested_cat in valid_cat_ids and ai_suggested_cat != 985) else 128
+                    final_cat_id = [985, sub_cat]
+                    sub_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == sub_cat), "")
+                    print(f"نشر مزدوج: تم إدراج الخبر في (أخبار عاجلة) + ({sub_name}) معاً.")
+                elif ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
                     new_cat_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == ai_suggested_cat), "")
                     print(f"تصنيف ذكي من Gemini: نقل المقال من ({category['name']}) إلى ({new_cat_name}) لتطابق الموضوع.")
                     final_cat_id = resolve_final_category(ai_suggested_cat, ai_data["new_title"], ai_data["html_content"])
                 else:
                     final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
+
 
                 cat_was_changed = (final_cat_id != category["id"])
                 post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url, cat_changed=cat_was_changed)
