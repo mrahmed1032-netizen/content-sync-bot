@@ -55,7 +55,6 @@ jobs:
           WP_URL: ${{ secrets.WP_URL }}
           WP_USER: ${{ secrets.WP_USER }}
           WP_APP_PASS: ${{ secrets.WP_APP_PASS }}
-          GOOGLE_INDEXING_JSON: ${{ secrets.GOOGLE_INDEXING_JSON }}
           SOURCES_JSON: ${{ secrets.SOURCES_JSON }}
           TARGET_CAT: ${{ github.event.inputs.target_cat }}
           RUN_SOURCE: ${{ github.event.inputs.source }}
