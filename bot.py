@@ -23,9 +23,6 @@ WP_APP_PASS = os.environ.get("WP_APP_PASS", "").replace(" ", "").strip()
 
 POSTED_FILE = "posted.txt"
 STATE_FILE = "state.txt"
-LOGO_FILE = "watermark.png"
-PIXABAY_CACHE_FILE = "pixabay_cache.json"
-POLL_STATE_FILE = "poll_state.txt"
 USED_IMAGES_FILE = "used_images.txt"
 IMAGE_HASHES_FILE = "image_hashes.json"
 PIPELINE_STATE_FILE = "pipeline_state.json"
@@ -1950,37 +1947,28 @@ def find_candidate_images(ai_data, use_stock_photo, is_sports=False):
     return pixabay_url, pixabay_id, wiki_url
 
 def generate_brand_cover():
+    output_path = "final_featured_image.webp"
+    if os.path.exists("fallback.png"):
+        try:
+            with Image.open("fallback.png") as img:
+                img = img.convert("RGB").resize((1200, 675), Image.Resampling.LANCZOS)
+                img.save(output_path, "WEBP", quality=85, method=6)
+                return output_path
+        except Exception:
+            pass
+
     width, height = 1200, 675
-    img = Image.new("RGB", (width, height), "#1E293B")
+    img = Image.new("RGB", (width, height), color=(15, 23, 42))
     draw = ImageDraw.Draw(img)
     for y in range(height):
-        r = int(30 + (y / height) * 45)
-        g = int(41 + (y / height) * 25)
-        b = int(59 + (y / height) * 85)
+        r = int(15 + (y / height) * 15)
+        g = int(23 + (y / height) * 20)
+        b = int(42 + (y / height) * 35)
         draw.line([(0, y), (width, y)], fill=(r, g, b))
-
-    draw.rectangle([0, height - 18, width, height], fill="#e62e2d")
-    draw.rectangle([60, 60, width - 60, height - 60], outline="#e62e2d", width=4)
-
-    if os.path.exists(LOGO_FILE):
-        logo = Image.open(LOGO_FILE).convert("RGBA")
-        logo.thumbnail((640, 640), Image.Resampling.LANCZOS)
-        lx = (width - logo.width) // 2
-        ly = (height - logo.height) // 2
-        img.paste(logo, (lx, ly), logo)
-        return img
-
-    try:
-        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 72)
-    except Exception:
-        font = ImageFont.load_default()
-
-    brand_text = "NEWS"
-    bbox = draw.textbbox((0, 0), brand_text, font=font)
-    tw = bbox[2] - bbox[0]
-    th = bbox[3] - bbox[1]
-    draw.text(((width - tw) // 2, (height - th) // 2), brand_text, fill="#FFFFFF", font=font)
-    return img
+    draw.rectangle([40, 40, width - 40, height - 40], outline=(220, 38, 38), width=3)
+    draw.text((width // 2, height // 2), "BREAKING NEWS", fill=(255, 255, 255), anchor="mm")
+    img.save(output_path, "WEBP", quality=85, method=6)
+    return output_path
 
 def download_and_process_image(url, logo_position="none", image_id="", raw_bytes=None):
     if raw_bytes:
