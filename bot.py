@@ -2667,12 +2667,8 @@ def main():
                 valid_cat_ids = {c["id"] for c in CATEGORIES_CONFIG if c["id"] != 11}
                 raw_suggested = ai_data.get("suggested_category_id")
                 ai_suggested_cat = int(raw_suggested) if str(raw_suggested).isdigit() else None
-
                 if category["id"] == 985:
-                    sub_cat = resolve_final_category(ai_suggested_cat, ai_data["new_title"], ai_data["html_content"]) if (ai_suggested_cat in valid_cat_ids and ai_suggested_cat != 985) else 128
-                    final_cat_id = [985, sub_cat]
-                    sub_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == sub_cat), "")
-                    print(f"نشر مزدوج: تم إدراج الخبر في (أخبار عاجلة) + ({sub_name}) معاً.")
+                    final_cat_id = 985
                 elif ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
                     new_cat_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == ai_suggested_cat), "")
                     print(f"تصنيف ذكي من Gemini: نقل المقال من ({category['name']}) إلى ({new_cat_name}) لتطابق الموضوع.")
