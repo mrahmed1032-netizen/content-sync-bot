@@ -1,0 +1,72 @@
+name: Auto Content Publisher
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_cat:
+        description: 'رقم القسم أو اسمه (مثال: 1 - اتركه فارغاً للتناوب التلقائي)'
+        required: false
+        default: ''
+      source:
+        description: 'مصدر التشغيل: manual (زر Run workflow) أو cron (cron-job.org)'
+        required: false
+        type: choice
+        default: 'manual'
+        options:
+          - manual
+          - cron
+
+concurrency:
+  group: auto-publisher-lock
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: سحب ملفات المستودع
+        uses: actions/checkout@v4
+
+      - name: تجهيز بيئة بايثون
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: تثبيت المكتبات
+        run: |
+          pip install -r requirements.txt
+          pip install spylls trafilatura
+
+      - name: حفظ القاموس الإملائي بين الدورات
+        uses: actions/cache@v4
+        with:
+          path: /tmp/ar_dict
+          key: ar-spell-dict-v1
+
+      - name: تشغيل بوت النشر
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          WP_URL: ${{ secrets.WP_URL }}
+          WP_USER: ${{ secrets.WP_USER }}
+          WP_APP_PASS: ${{ secrets.WP_APP_PASS }}
+          GOOGLE_INDEXING_JSON: ${{ secrets.GOOGLE_INDEXING_JSON }}
+          SOURCES_JSON: ${{ secrets.SOURCES_JSON }}
+          TARGET_CAT: ${{ github.event.inputs.target_cat }}
+          RUN_SOURCE: ${{ github.event.inputs.source }}
+          AR_DICT_PATH: /tmp/ar_dict/ar
+        run: python bot.py
+
+      - name: حفظ سجل الحالة والتصنيف التالي
+        run: |
+          git config --local user.email "github-actions[bot]@https://github.com"
+          git config --local user.name "github-actions[bot]"
+          git add state.txt token_stats.json image_hashes.json 2>/dev/null || true
+          git diff --quiet && git diff --staged --quiet || git commit -m "Update state"
+          git pull --rebase --autostash origin main
+          git push origin main
