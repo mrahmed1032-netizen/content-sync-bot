@@ -587,6 +587,7 @@ GEMINI_CLIENT = genai.Client(
 
 GEMINI_MODELS_CHAIN = [
     "gemini-3.5-flash-lite",  # الأول والأسرع (15 طلب/دقيقة + 500 طلب/يوم)
+    "gemini-3.6-flash",       # احتياطي سريع
 ]
 
 EXHAUSTED_MODELS = set()
