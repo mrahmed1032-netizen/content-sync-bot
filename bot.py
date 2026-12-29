@@ -2771,7 +2771,6 @@ def main():
                 update_pipeline_state("rewritten", title=ai_data.get("new_title", ""))
                 ai_data["html_content"] = ensure_riddle_reveal(ai_data.get("html_content", ""))
                 ai_data = clean_article_language(ai_data)
-                ai_data = clean_article_language(ai_data)
                 ai_data, _ = validate_and_fix_seo(ai_data)
                 update_pipeline_state("validated", ai_data=ai_data, source_name="", use_stock_photo=True)
 
@@ -2921,7 +2920,6 @@ def main():
                 print("جاري التدقيق اللغوي وتنوع البنية وضبط السيو...")
                 ai_data = strip_source_from_lead(ai_data, source_name)
                 ai_data = clean_article_language(ai_data)
-                ai_data = clean_article_language(ai_data)
                 print(f"النموذج المستخدم في آخر طلب: {LAST_MODEL_USED}")
                 if not verify_facts_against_source(raw_text, ai_data.get("html_content", "")):
                     print("تم تخطي المقال لوجود أرقام أو سنوات غير مطابقة للمصدر الأصلي.")
@@ -2975,7 +2973,10 @@ def main():
                     continue
 
                 ai_data = clean_article_language(ai_data)
+                if category["id"] in SEC1_CATEGORY_IDS:
+                    ai_data = strip_source_from_lead(ai_data, source_name)
                 img_alt = ai_data.get("image_alt") or ai_data["new_title"]
+
 
                 if editorial_decision.get("replace_image") and editorial_decision.get("new_image_query"):
                     new_q = str(editorial_decision["new_image_query"]).strip()
