@@ -1323,10 +1323,11 @@ _VERB_TOKENS = {
     "يجتاح", "تجتاح", "يتحدي", "يتحدى", "تتحدى", "يواصل", "تواصل", "يسعي", "يسعى", "تسعى"
 }
 
-def pick_focus_keyword(title, html, model_kw="", takeaways=None):
+def pick_focus_keyword(title, html, model_kw="", takeaways=None, recent_titles=None):
     body = _norm(_plain_text(html) + " " + " ".join(str(x) for x in (takeaways or [])))
     toks = _words(title)
     mk = _norm(" ".join((model_kw or "").split()))
+    used_kw_pool = " ".join(_norm(t) for t in (recent_titles or []))
     cands = {}
     for n in (3, 2):
         for i in range(0, len(toks) - n + 1):
@@ -1338,16 +1339,20 @@ def pick_focus_keyword(title, html, model_kw="", takeaways=None):
             phrase = " ".join(g)
             if _AR_DIAC.search(phrase):
                 continue
-            occ = body.count(_norm(phrase))
+            norm_ph = _norm(phrase)
+            occ = body.count(norm_ph)
             if occ == 0:
                 continue
-            score = occ * 12 + (2 if i == 0 else 0) + n + (6 if _norm(phrase) == mk else 0)
-
-            cands[phrase] = max(cands.get(phrase, -1), score)
+            # خصم نقاط إذا تكررت العبارة كثيراً في عناوين الموقع الأخيرة لتجنب تنافس الكلمات المفتاحية
+            prev_hits = used_kw_pool.count(norm_ph)
+            repeat_penalty = prev_hits * 18
+            score = occ * 12 + (2 if i == 0 else 0) + n + (6 if norm_ph == mk else 0) - repeat_penalty
+            cands[phrase] = max(cands.get(phrase, -999), score)
     if cands:
         return max(cands.items(), key=lambda kv: kv[1])[0]
     nouns = [w for w in toks if _canon(w) not in _STOP_CANON and _canon(w) not in _VERB_TOKENS and len(w) > 2]
     return " ".join(nouns[:2]) if len(nouns) >= 2 else (nouns[0] if nouns else (model_kw or ""))
+
 
 def build_kw_slug(kw, title, max_encoded=185, max_words=5):
     """الكلمة المفتاحية أولاً ثم كلمات العنوان بترتيبها (5 كلمات كحد أقصى)، ولا يتجاوز
@@ -1719,7 +1724,7 @@ def image_matches_query(query, text, strict=True):
         return matched >= 1
     return matched >= (1 if len(toks) == 1 else 2)
 
-def validate_and_fix_seo(ai_data, source_text=""):
+def validate_and_fix_seo(ai_data, source_text="", recent_titles=None):
     ai_data = sanitize_arabic_text_and_spacing(ai_data)
 
     title = (ai_data.get("new_title") or "").strip()
@@ -1778,7 +1783,7 @@ def validate_and_fix_seo(ai_data, source_text=""):
     title = (ai_data.get("new_title") or title).strip()
 
     # الكلمة المفتاحية تُختار من النص الفعلي دون حشرها في الجمل
-    kw = pick_focus_keyword(title, ai_data.get("html_content", ""), ai_data.get("focus_keyword", ""), ai_data.get("key_takeaways"))
+    kw = pick_focus_keyword(title, ai_data.get("html_content", ""), ai_data.get("focus_keyword", ""), ai_data.get("key_takeaways"), recent_titles=recent_titles)
     ai_data["focus_keyword"] = kw
     ai_data["custom_slug"] = build_kw_slug(kw, title) or build_contextual_slug(ai_data.get("custom_slug", ""), title)
 
@@ -2185,7 +2190,7 @@ def build_takeaways_box_html(ai_data, category_id):
     )
 
 def apply_editorial_fixes(ai_data, fixes, source_text=""):
-    """يطبق تصحيحات رئيس التحرير بدقة ويطبعها في السجل مع حماية الروابط الداخلية."""
+    """يطبق تصحيحات رئيس التحرير على كافة الفقرات مع الحفاظ التام على الروابط الداخلية وإعادتها لمكانها."""
     src = (source_text or "").translate(_AR_DIGITS)
     soup = BeautifulSoup(ai_data.get("html_content", "") or "", "html.parser")
     done = skipped = 0
@@ -2195,8 +2200,8 @@ def apply_editorial_fixes(ai_data, fixes, source_text=""):
         old, new = str(fx.get("old") or "").strip(), str(fx.get("new") or "").strip()
         old_n = re.findall(r"\d+", old.translate(_AR_DIGITS))
         new_n = re.findall(r"\d+", new.translate(_AR_DIGITS))
-        if (len(old) < 3 or len(old) > 260 or not new or old == new
-                or len(new) > 1.8 * len(old) + 35
+        if (len(old) < 3 or len(old) > 450 or not new or old == new
+                or len(new) > 2.2 * len(old) + 50
                 or any(c in old + new for c in "<>")
                 or any(n not in old_n and n not in src for n in new_n)
                 or any(n not in new_n and n in src for n in old_n)
@@ -2210,16 +2215,29 @@ def apply_editorial_fixes(ai_data, fixes, source_text=""):
             if n and type(node).__name__ == "NavigableString":
                 node.replace_with(text)
                 hits += n
-        # إذا تقاطعت العبارة مع وسم <strong> بدون رابط <a>، نطبقها على الفقرة بأمان
+
         if not hits:
             for p in soup.find_all(["p", "h2", "li"]):
-                if not p.find("a") and old in p.get_text():
-                    inner = p.decode_contents()
-                    if old in inner:
-                        p.clear()
-                        p.append(BeautifulSoup(inner.replace(old, new, 1), "html.parser"))
-                        hits += 1
-                        break
+                plain_p = re.sub(r"\s+", " ", p.get_text()).strip()
+                norm_old = re.sub(r"\s+", " ", old).strip()
+                if norm_old in plain_p:
+                    saved_links = [
+                        (a.get_text().strip(), a.get("href", ""))
+                        for a in p.find_all("a") if a.get("href") and a.get_text().strip()
+                    ]
+                    new_plain = plain_p.replace(norm_old, new, 1)
+                    for anchor_txt, href_url in saved_links:
+                        if anchor_txt in new_plain:
+                            new_plain = new_plain.replace(
+                                anchor_txt,
+                                f'<strong><a href="{href_url}">{anchor_txt}</a></strong>',
+                                1
+                            )
+                    p.clear()
+                    p.append(BeautifulSoup(new_plain, "html.parser"))
+                    hits += 1
+                    break
+
         for key in ("new_title", "meta_description", "image_alt", "poll_question"):
             if isinstance(ai_data.get(key), str):
                 ai_data[key], n = pat.subn(lambda m: new, ai_data[key])
@@ -2236,11 +2254,12 @@ def apply_editorial_fixes(ai_data, fixes, source_text=""):
             print(f"تصحيح: {old} ← {new}")
         else:
             skipped += 1
-            print(f"تجاهل (غير مطابق حرفياً أو داخل رابط): {old[:45]}...")
+            print(f"تجاهل (غير مطابق حرفياً): {old[:45]}...")
     if done:
         ai_data["html_content"] = str(soup)
     print(f"التدقيق: طُبّق {done} تصحيحاً، وتُجوهل {skipped}.")
     return ai_data
+
 
 
 def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
@@ -2393,7 +2412,12 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             ai_data = apply_editorial_fixes(ai_data, review.get("fixes") or [], source_text)
 
             if review.get("improved_image_alt"):
-                ai_data["image_alt"] = str(review["improved_image_alt"]).strip()
+                new_alt = str(review["improved_image_alt"]).strip()
+                kw_now = (ai_data.get("focus_keyword") or "").strip()
+                if kw_now and _norm(kw_now) not in _norm(new_alt):
+                    new_alt = f"{kw_now}: {new_alt}"
+                ai_data["image_alt"] = new_alt
+
 
             return ai_data, review
         except Exception as e:
@@ -2898,7 +2922,8 @@ def main():
                     save_posted_url(link)
                     continue
 
-                ai_data, seo_score = validate_and_fix_seo(ai_data, raw_text)
+                ai_data, seo_score = validate_and_fix_seo(ai_data, raw_text, recent_titles=recent_titles_cache)
+
 
                 update_pipeline_state(
                     "validated",
