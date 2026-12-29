@@ -2229,7 +2229,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
     if not OPENROUTER_API_KEY:
         return ai_data, {"reject": False, "replace_image": False}
 
-    models_to_try = ["anthropic/claude-haiku-5.5", "anthropic/claude-haiku-4.5"]
+    models_to_try = ["anthropic/claude-haiku-5.5"]
     soup = BeautifulSoup(ai_data.get("html_content", "") or "", "html.parser")
     existing_links = [
         {"anchor": a.get_text().strip(), "href": a.get("href", "")}
@@ -2258,6 +2258,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
         "5. الفحص البصري للصورة (Vision): افحص الصورة المرفقة؛ إذا كانت مطابقة للخبر ونظيفة اجعل replace_image تساوي false واكتب وصفاً بصرياً عربياً دقيقاً في improved_image_alt. وإذا كانت غير مطابقة، أو عليها علامة مائية، أو غير لائقة، أو غلافاً عاماً، اجعل replace_image تساوي true واكتب في new_image_query كلمتين أو 3 بالإنجليزية للبحث عن صورة بديلة دقيقة.\n"
         "6. القرار النهائي: إذا كان المقال صالحاً اجعل reject تساوي false، وإذا كان تافهاً أو غير صالح للنشر اجعل reject تساوي true.\n"
         "مهم جداً في قائمة fixes: اكتب في old نسخاً حرفياً لأقصر عبارة تحتوي الخطأ أو الركاكة من المقال (كلمتان أو أكثر، من فقرة واحدة)، وفي new العبارة المصححة والملمّعة، دون أي وسوم HTML.\n"
+        "تحذير صارم: يُمنع استخدام علامة التنصيص المزدوجة (\") داخل القيم النصية؛ استعمل « » أو (') فقط، ولا تكتب أي نص خارج كائن JSON.\n"
         'أرجع JSON صالحاً فقط بهذا الشكل:\n'
         '{"reject": false, "reject_reason": "", "fixes": [{"old": "...", "new": "..."}], "remove_links": [], "improved_image_alt": "", "replace_image": false, "new_image_query": ""}'
     )
@@ -2276,11 +2277,13 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             "image_url": {"url": f"data:image/webp;base64,{b64_img}"}
         })
 
+    api_endpoint = "https://" + "openrouter.ai" + "/api/v1/chat/completions"
+
     for model_id in models_to_try:
         try:
             print(f"جاري إرسال المسودة والصورة إلى رئيس التحرير ({model_id})...")
             res = requests.post(
-                "https://openrouter.ai/api/v1/chat/completions",
+                api_endpoint,
                 headers={
                     "Authorization": f"Bearer {OPENROUTER_API_KEY}",
                     "Content-Type": "application/json",
@@ -2293,10 +2296,10 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
                     "reasoning": {"effort": "none"},
                     "messages": [
                         {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_content}
+                        {"role": "user", "content": user_content},
+                        {"role": "assistant", "content": "{"}
                     ]
                 },
-
                 timeout=45
             )
             if res.status_code in (400, 404):
@@ -2310,10 +2313,13 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             print(f"رئيس التحرير ({model_id}) | التوكن: {in_tok} إدخال / {out_tok} إخراج | التكلفة التقديرية: ${est_cost:.5f}")
 
             raw_reply = (resp_json["choices"][0]["message"].get("content") or "").strip()
-            m_json = re.search(r"\{[\s\S]*\}", raw_reply)
-            if not m_json:
-                raise ValueError("No JSON found")
-            review = json.loads(m_json.group(0), strict=False)
+            if not raw_reply.startswith("{"):
+                raw_reply = "{" + raw_reply
+            try:
+                review, _ = json.JSONDecoder(strict=False).raw_decode(raw_reply)
+            except Exception as je:
+                print(f"تفاصيل رد JSON غير الصالح ({je}): {raw_reply[:250]}")
+                raise
 
             if review.get("reject"):
                 return ai_data, review
