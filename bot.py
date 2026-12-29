@@ -587,7 +587,6 @@ GEMINI_CLIENT = genai.Client(
 
 GEMINI_MODELS_CHAIN = [
     "gemini-3.5-flash-lite",  # الأول والأسرع (15 طلب/دقيقة + 500 طلب/يوم)
-    "gemini-3-flash-preview",       # احتياطي سريع
 ]
 
 EXHAUSTED_MODELS = set()
@@ -608,7 +607,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
         raise RuntimeError("429_DAILY_QUOTA_EXHAUSTED")
     last_err = None
     for model_name in models:
-        for attempt in range(2):
+        for attempt in range(4):
             try:
                 contents = [prompt]
                 if image_bytes:
@@ -643,6 +642,11 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                     print(f"النموذج ({model_name}) غير متاح لحسابك، تم تجاوزه.")
                     break
                 if "503" in err_str or "UNAVAILABLE" in err_str:
+                    if "lite" in model_name and attempt < 3:
+                        wait = 20 * (attempt + 1)
+                        print(f"النموذج ({model_name}) مزدحم، انتظار {wait} ثانية ثم إعادة المحاولة...")
+                        time.sleep(wait)
+                        continue
                     print(f"النموذج ({model_name}) مزدحم مؤقتاً، الانتقال الفوري للنموذج التالي...")
                     time.sleep(1.5)
                     break
@@ -928,7 +932,7 @@ def apply_fixes(ai_data, fixes, source_text=""):
     return ai_data
 
 # ترتيب نماذج المدقق وحده
-PROOFREAD_MODELS_CHAIN = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]
+PROOFREAD_MODELS_CHAIN = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
 
 def proofread_with_gemini(ai_data, source_text=""):
     try:
