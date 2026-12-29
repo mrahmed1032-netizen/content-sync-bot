@@ -6,6 +6,7 @@ import random
 import re
 import unicodedata
 import urllib.parse
+import base64
 from io import BytesIO
 import feedparser
 import requests
@@ -16,6 +17,7 @@ from google.genai import types
 sys.stdout.reconfigure(line_buffering=True)
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "").strip()
 WP_URL = os.environ.get("WP_URL", "").strip().rstrip("/")
 WP_USER = os.environ.get("WP_USER", "").strip()
@@ -932,7 +934,7 @@ def apply_fixes(ai_data, fixes, source_text=""):
     return ai_data
 
 # ترتيب نماذج المدقق وحده
-PROOFREAD_MODELS_CHAIN = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
+PROOFREAD_MODELS_CHAIN = ["gemini-3.5-flash-lite"]
 
 def proofread_with_gemini(ai_data, source_text=""):
     try:
@@ -2038,7 +2040,7 @@ def download_and_process_image(url, logo_position="none", image_id="", raw_bytes
     save_image_hash(dhash_val, url, image_id=image_id)
     return img
 
-def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_photo=True, is_sports=False, preloaded_bytes=None, pixabay_url=None, wiki_url=None, pixabay_id=""):
+def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_photo=True, is_sports=False, preloaded_bytes=None, pixabay_url=None, wiki_url=None, pixabay_id="", return_bytes_only=False):
     try:
         img = None
 
@@ -2078,11 +2080,15 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
 
         if img is None:
             print("الترتيب 3: توليد الغلاف الرسمي كخيار أخير...")
-            img = generate_brand_cover()
+            img = Image.open(generate_brand_cover()).convert("RGB")
+
 
         webp_io = BytesIO()
         img.save(webp_io, format="WEBP", quality=80)
         webp_data = webp_io.getvalue()
+        if return_bytes_only:
+            return webp_data
+
 
         raw_slug = (ai_data.get("image_query_primary") if ai_data else "") or "news-photo"
         clean_slug = re.sub(r"[^a-zA-Z0-9]+", "-", raw_slug.lower()).strip("-")[:45] or "news-photo"
@@ -2166,6 +2172,168 @@ def build_takeaways_box_html(ai_data, category_id):
         '</div>\n\n'
     )
 
+def apply_editorial_fixes(ai_data, fixes, source_text=""):
+    """يطبق تصحيحات رئيس التحرير على النصوص فقط ويطبعها في السجل دون لمس الوسوم أو الروابط."""
+    src = (source_text or "").translate(_AR_DIGITS)
+    soup = BeautifulSoup(ai_data.get("html_content", "") or "", "html.parser")
+    done = skipped = 0
+    for fx in fixes[:30]:
+        if not isinstance(fx, dict):
+            continue
+        old, new = str(fx.get("old") or "").strip(), str(fx.get("new") or "").strip()
+        old_n = re.findall(r"\d+", old.translate(_AR_DIGITS))
+        new_n = re.findall(r"\d+", new.translate(_AR_DIGITS))
+        if (len(old) < 3 or len(old) > 220 or not new or old == new
+                or len(new) > 1.6 * len(old) + 25
+                or any(c in old + new for c in "<>")
+                or any(n not in old_n and n not in src for n in new_n)
+                or any(n not in new_n and n in src for n in old_n)
+                or (re.search(r"[A-Za-z]", new) and not re.search(r"[A-Za-z]", old))):
+            skipped += 1
+            continue
+        pat = re.compile(r"(?<![\w\u064B-\u0652])" + re.escape(old) + r"(?![\w\u064B-\u0652])")
+        hits = 0
+        for node in list(soup.find_all(string=True)):
+            text, n = pat.subn(lambda m: new, str(node))
+            if n and type(node).__name__ == "NavigableString":
+                node.replace_with(text)
+                hits += n
+        for key in ("new_title", "meta_description", "image_alt", "poll_question"):
+            if isinstance(ai_data.get(key), str):
+                ai_data[key], n = pat.sub(lambda m: new, ai_data[key])
+                hits += n
+        if isinstance(ai_data.get("key_takeaways"), list):
+            items = []
+            for item in ai_data["key_takeaways"]:
+                text, n = pat.subn(lambda m: new, str(item))
+                items.append(text)
+                hits += n
+            ai_data["key_takeaways"] = items
+        if hits:
+            done += 1
+            print(f"تصحيح: {old} ← {new}")
+        else:
+            skipped += 1
+    if done:
+        ai_data["html_content"] = str(soup)
+    print(f"التدقيق: طُبّق {done} تصحيحاً، وتُجوهل {skipped}.")
+    return ai_data
+
+
+def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
+    """رئيس التحرير (Claude Haiku 5.5 عبر OpenRouter): تحقيق + تلميع + فحص الروابط + فحص الصورة البصري + قرار النشر."""
+    if not OPENROUTER_API_KEY:
+        return ai_data, {"reject": False, "replace_image": False}
+
+    models_to_try = ["anthropic/claude-haiku-5.5", "anthropic/claude-haiku-4.5"]
+    soup = BeautifulSoup(ai_data.get("html_content", "") or "", "html.parser")
+    existing_links = [
+        {"anchor": a.get_text().strip(), "href": a.get("href", "")}
+        for a in soup.find_all("a") if a.get("href")
+    ]
+    suspects = find_suspect_words(ai_data, source_text)
+    suspects_hint = ("كلمات يشتبه بوجود خطأ إملائي فيها: " + "، ".join(w for w, _ in suspects) + "\n") if suspects else ""
+
+    article_payload = {
+        "focus_keyword": ai_data.get("focus_keyword", ""),
+        "new_title": ai_data.get("new_title", ""),
+        "key_takeaways": ai_data.get("key_takeaways", []),
+        "meta_description": ai_data.get("meta_description", ""),
+        "image_alt": ai_data.get("image_alt", ""),
+        "existing_internal_links": existing_links,
+        "text": soup.get_text("\n")
+    }
+
+    system_prompt = (
+        "أنت رئيس تحرير ومصحح لغوي ومدير فني محترف في موقع إخباري عربي.\n"
+        "مهمتك مراجعة المسودة العربية ومقارنتها بالنص الأصلي وفحص الصورة المرفقة بصرياً قبل النشر النهائي:\n"
+        "1. التحقيق ومطابقة الحقائق: صحّح أي خطأ في الأرقام، التواريخ، الأسماء المعربة، نسبة التصريحات لقائلها، أو الأزمنة (عدم تحويل حدث مستقبلي إلى ماضٍ).\n"
+        "2. التلميع اللغوي والأسلوب الصحفي: أزل أي ركاكة ناتجة عن الترجمة الحرفية، امنع تكرار الكلمات في الجملة الواحدة، وأصلح الإملاء والنحو.\n"
+        "3. مراجعة الروابط الداخلية الموجودة (existing_internal_links): افحص سياق كل رابط؛ إذا كان سليماً أبقِ نص الرابط (anchor) كما هو؛ وإذا كان الرابط مقحماً في غير محله ضع نصه في قائمة remove_links لإزالة الرابط وإبقاء النص عادياً.\n"
+        "4. مراجعة السيو: تأكد من بقاء focus_keyword سليمة في العنوان والفقرة الأولى والوصف دون حشو، واضبط meta_description.\n"
+        "5. الفحص البصري للصورة (Vision): افحص الصورة المرفقة؛ إذا كانت مطابقة للخبر ونظيفة اجعل replace_image تساوي false واكتب وصفاً بصرياً عربياً دقيقاً في improved_image_alt. وإذا كانت غير مطابقة، أو عليها علامة مائية، أو غير لائقة، أو غلافاً عاماً، اجعل replace_image تساوي true واكتب في new_image_query كلمتين أو 3 بالإنجليزية للبحث عن صورة بديلة دقيقة.\n"
+        "6. القرار النهائي: إذا كان المقال صالحاً اجعل reject تساوي false، وإذا كان تافهاً أو غير صالح للنشر اجعل reject تساوي true.\n"
+        "مهم جداً في قائمة fixes: اكتب في old نسخاً حرفياً لأقصر عبارة تحتوي الخطأ أو الركاكة من المقال (كلمتان أو أكثر، من فقرة واحدة)، وفي new العبارة المصححة والملمّعة، دون أي وسوم HTML.\n"
+        'أرجع JSON صالحاً فقط بهذا الشكل:\n'
+        '{"reject": false, "reject_reason": "", "fixes": [{"old": "...", "new": "..."}], "remove_links": [], "improved_image_alt": "", "replace_image": false, "new_image_query": ""}'
+    )
+
+    user_text = (
+        f"{suspects_hint}"
+        f"--- النص الأصلي للمصدر ---\n{(source_text or '(لا يوجد)')[:11000]}\n\n"
+        f"--- بيانات المسودة للمراجعة ---\n{json.dumps(article_payload, ensure_ascii=False)}"
+    )
+
+    user_content = [{"type": "text", "text": user_text}]
+    if image_webp_bytes:
+        b64_img = base64.b64encode(image_webp_bytes).decode("ascii")
+        user_content.append({
+            "type": "image_url",
+            "image_url": {"url": f"data:image/webp;base64,{b64_img}"}
+        })
+
+    for model_id in models_to_try:
+        try:
+            print(f"جاري إرسال المسودة والصورة إلى رئيس التحرير ({model_id})...")
+            res = requests.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+                    "Content-Type": "application/json",
+                    "X-Title": "Auto Content Editor"
+                },
+                json={
+                    "model": model_id,
+                    "temperature": 0.2,
+                    "response_format": {"type": "json_object"},
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_content}
+                    ]
+                },
+                timeout=45
+            )
+            if res.status_code in (400, 404):
+                continue
+            res.raise_for_status()
+            resp_json = res.json()
+            usage = resp_json.get("usage", {})
+            in_tok = usage.get("prompt_tokens", 0)
+            out_tok = usage.get("completion_tokens", 0)
+            est_cost = (in_tok * 0.10 + out_tok * 0.50) / 1_000_000
+            print(f"رئيس التحرير ({model_id}) | التوكن: {in_tok} إدخال / {out_tok} إخراج | التكلفة التقديرية: ${est_cost:.5f}")
+
+            raw_reply = resp_json["choices"][0]["message"]["content"].strip()
+            raw_reply = re.sub(r"^```json\s*|\s*```$", "", raw_reply).strip()
+            review = json.loads(raw_reply)
+
+            if review.get("reject"):
+                return ai_data, review
+
+            to_remove = {str(x).strip() for x in (review.get("remove_links") or []) if str(x).strip()}
+            if to_remove and ai_data.get("html_content"):
+                s_links = BeautifulSoup(ai_data["html_content"], "html.parser")
+                for a_tag in s_links.find_all("a"):
+                    if a_tag.get_text().strip() in to_remove:
+                        print(f"إزالة رابط داخلي غير مناسب: [{a_tag.get_text().strip()}]")
+                        parent_st = a_tag.find_parent("strong")
+                        a_tag.unwrap()
+                        if parent_st and not parent_st.find("a"):
+                            parent_st.unwrap()
+                ai_data["html_content"] = str(s_links)
+
+            ai_data = apply_editorial_fixes(ai_data, review.get("fixes") or [], source_text)
+
+            if review.get("improved_image_alt"):
+                ai_data["image_alt"] = str(review["improved_image_alt"]).strip()
+
+            return ai_data, review
+        except Exception as e:
+            print(f"ملاحظة في رئيس التحرير ({model_id}): {type(e).__name__}")
+            continue
+
+    print("تعذر الاتصال برئيس التحرير، سيتم الاعتماد على التدقيق الأساسي.")
+    return ai_data, {"reject": False, "replace_image": False}
 
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url="", cat_changed=False):
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
@@ -2185,17 +2353,10 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             if parent_strong and not parent_strong.find("a"):
                 parent_strong.unwrap()
 
-        for tag in soup_links.find_all(["a", "strong", "b"]):
-            tag.unwrap()
-        if category_id != PUZZLE_CATEGORY_ID:
-            try:
-                linked = add_smart_internal_links(soup_links, ai_data, forbidden_anchors)
-                for ph, t in linked:
-                    print(f"رابط داخلي: [{ph}] -> {t}")
-                if not linked:
-                    print("لا توجد مقالات وثيقة الصلة للربط الداخلي، لم تُضف روابط.")
-            except Exception as e:
-                print(f"تعذر إضافة الروابط الداخلية ({type(e).__name__}).")
+        if primary_cat == PUZZLE_CATEGORY_ID:
+            for tag in soup_links.find_all(["a", "strong", "b"]):
+                tag.unwrap()
+                
 
         if primary_cat in SEC1_CATEGORY_IDS and source_name:
             for p in soup_links.find_all("p"):
@@ -2676,16 +2837,75 @@ def main():
                     use_stock_photo=category.get("use_stock_photo", True)
                 )
 
-                print("جاري تجهيز الصورة بمقاس 1200x675 بصيغة WebP (الأولوية لصورة المصدر)...")
+                print("جاري تجهيز الصورة المبدئية في الذاكرة بمقاس 1200x675 WebP...")
                 img_alt = ai_data.get("image_alt") or ai_data["new_title"]
-                media_id = prepare_and_upload_image(
+                preview_webp = prepare_and_upload_image(
                     orig_image_url=orig_image_url,
                     alt_text=img_alt,
                     ai_data=ai_data,
                     use_stock_photo=category.get("use_stock_photo", True),
                     is_sports=(category["id"] == 130),
-                    preloaded_bytes=vision_bytes
+                    preloaded_bytes=vision_bytes,
+                    return_bytes_only=True
                 )
+
+                # إضافة الروابط الداخلية في الذاكرة قبل عرض المقال على رئيس التحرير
+                if ai_data.get("html_content") and category["id"] != PUZZLE_CATEGORY_ID:
+                    soup_pre = BeautifulSoup(ai_data["html_content"], "html.parser")
+                    for tag in soup_pre.find_all(["a", "strong", "b"]):
+                        tag.unwrap()
+                    forbidden_anchors = {str(item).lower().strip() for item in EXTERNAL_SOURCES.get("forbidden_anchors", []) if str(item).strip()}
+                    if source_name:
+                        forbidden_anchors.add(source_name.lower())
+                    linked_pre = add_smart_internal_links(soup_pre, ai_data, forbidden_anchors)
+                    for ph, t in linked_pre:
+                        print(f"رابط داخلي مبدئي: [{ph}] -> {t}")
+                    ai_data["html_content"] = str(soup_pre)
+
+                ai_data, editorial_decision = editorial_chief_review(
+                    ai_data,
+                    source_text=raw_text,
+                    image_webp_bytes=preview_webp if isinstance(preview_webp, bytes) else None
+                )
+                if editorial_decision.get("reject"):
+                    print(f"قرار رئيس التحرير: رفض المقال وحفظه في السجل ({editorial_decision.get('reject_reason', 'غير مناسب')}).")
+                    save_posted_url(link)
+                    continue
+
+                ai_data = clean_article_language(ai_data)
+                img_alt = ai_data.get("image_alt") or ai_data["new_title"]
+
+                if editorial_decision.get("replace_image") and editorial_decision.get("new_image_query"):
+                    new_q = str(editorial_decision["new_image_query"]).strip()
+                    print(f"رئيس التحرير طلب استبدال الصورة، جاري البحث عن بديل دقيق لـ: ({new_q})...")
+                    ai_data["image_query_primary"] = new_q
+                    media_id = prepare_and_upload_image(
+                        orig_image_url=None,
+                        alt_text=img_alt,
+                        ai_data=ai_data,
+                        use_stock_photo=True,
+                        is_sports=(category["id"] == 130)
+                    )
+                elif isinstance(preview_webp, bytes):
+                    print("رئيس التحرير اعتمد الصورة، جاري رفعها إلى ووردبريس...")
+                    media_id = prepare_and_upload_image(
+                        orig_image_url=orig_image_url,
+                        alt_text=img_alt,
+                        ai_data=ai_data,
+                        use_stock_photo=category.get("use_stock_photo", True),
+                        is_sports=(category["id"] == 130),
+                        preloaded_bytes=preview_webp
+                    )
+                else:
+                    media_id = prepare_and_upload_image(
+                        orig_image_url=orig_image_url,
+                        alt_text=img_alt,
+                        ai_data=ai_data,
+                        use_stock_photo=category.get("use_stock_photo", True),
+                        is_sports=(category["id"] == 130),
+                        preloaded_bytes=vision_bytes
+                    )
+
                 if media_id == "AUTH_ERROR":
                     return
                 update_pipeline_state("image_ready", media_id=media_id)
