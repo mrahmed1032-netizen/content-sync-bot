@@ -1589,8 +1589,8 @@ def add_smart_internal_links(soup, ai_data, forbidden_anchors=None, pool=None, m
                 continue
             placed = False
             for idx, p in enumerate(paras):
-                 if any(abs(idx - u) < 2 for u in used_idx) or p.find("a"):
-                    continue   
+            if any(abs(idx - u) < 2 for u in used_idx) or p.find("a"):
+                continue   
                 for node in p.find_all(string=True):
                     if node.parent.name in ("a", "strong", "b", "h2", "h3") or ph not in str(node):
                         continue
