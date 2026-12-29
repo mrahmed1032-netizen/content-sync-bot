@@ -842,7 +842,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
                 src_4grams = {" ".join(src_w[i:i+4]) for i in range(len(src_w) - 3)}
                 gen_4grams = [" ".join(gen_w[i:i+4]) for i in range(len(gen_w) - 3)]
                 copy_ratio = sum(1 for g in gen_4grams if g in src_4grams) / max(len(gen_4grams), 1)
-                if copy_ratio > 0.35:
+                if copy_ratio > 0.25:
                     print(f"تنبيه: نسبة التطابق الحرفي مع المصدر العربي مرتفعة ({copy_ratio:.0%})، جاري إعادة الصياغة الجذرية...")
                     anti_copy_prompt = (
                         prompt
@@ -1548,7 +1548,7 @@ def add_smart_internal_links(soup, ai_data, forbidden_anchors=None, pool=None, m
             continue
         shared = cur_tokens & docs[p["id"]]
         tag_hits = [t for t in p["tags"] if len(t.split()) >= 2 and t in body_plain
-                    and _canon(t) not in _GENERIC_PHRASES and sum(idf(x) for x in _tokset(t)) >= 5.0]
+                    and _canon(t) not in _GENERIC_PHRASES]
         if not ((len(shared) >= 2) or (tag_hits and len(shared) >= 1)):
             continue
         score = sum(idf(t) for t in shared) + (10 if tag_hits else 0)
@@ -1589,8 +1589,8 @@ def add_smart_internal_links(soup, ai_data, forbidden_anchors=None, pool=None, m
                 continue
             placed = False
             for idx, p in enumerate(paras):
-                if idx == 0 or any(abs(idx - u) < 2 for u in used_idx) or p.find("a"):
-                    continue
+                 if any(abs(idx - u) < 2 for u in used_idx) or p.find("a"):
+                    continue   
                 for node in p.find_all(string=True):
                     if node.parent.name in ("a", "strong", "b", "h2", "h3") or ph not in str(node):
                         continue
