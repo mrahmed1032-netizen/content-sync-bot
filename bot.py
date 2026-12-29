@@ -2060,7 +2060,9 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
                 logo_pos = ai_data.get("logo_position", "none") if ai_data else "none"
                 print(f"الترتيب 1: جاري معالجة صورة المصدر الأصلية (حالة الشعار: {logo_pos})...")
                 img = download_and_process_image(orig_image_url, logo_position=logo_pos, raw_bytes=preloaded_bytes, skip_dedup=bool(preloaded_bytes))
-                save_used_image(orig_image_url)
+                if not return_bytes_only:
+                    save_used_image(orig_image_url)
+
             except Exception as e:
                 print(f"تخطي صورة المصدر ({e})، الانتقال للخيارات الاحتياطية...")
 
@@ -2287,12 +2289,14 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
                 json={
                     "model": model_id,
                     "temperature": 0.2,
-                    "max_tokens": 1200,
+                    "max_tokens": 2048,
+                    "reasoning": {"effort": "none"},
                     "messages": [
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_content}
                     ]
                 },
+
                 timeout=45
             )
             if res.status_code in (400, 404):
@@ -2305,7 +2309,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             est_cost = (in_tok * 0.10 + out_tok * 0.50) / 1_000_000
             print(f"رئيس التحرير ({model_id}) | التوكن: {in_tok} إدخال / {out_tok} إخراج | التكلفة التقديرية: ${est_cost:.5f}")
 
-            raw_reply = resp_json["choices"][0]["message"]["content"].strip()
+            raw_reply = (resp_json["choices"][0]["message"].get("content") or "").strip()
             m_json = re.search(r"\{[\s\S]*\}", raw_reply)
             if not m_json:
                 raise ValueError("No JSON found")
