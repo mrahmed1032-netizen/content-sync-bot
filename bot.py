@@ -1334,7 +1334,10 @@ def pick_focus_keyword(title, html, model_kw="", takeaways=None):
             if _AR_DIAC.search(phrase):
                 continue
             occ = body.count(_norm(phrase))
-            score = occ * 6 + (4 if i == 0 else (2 if i == 1 else 0)) + n + (6 if _norm(phrase) == mk else 0)
+            if occ == 0:
+                continue
+            score = occ * 12 + (2 if i == 0 else 0) + n + (6 if _norm(phrase) == mk else 0)
+
             cands[phrase] = max(cands.get(phrase, -1), score)
     if cands:
         return max(cands.items(), key=lambda kv: kv[1])[0]
@@ -2177,7 +2180,7 @@ def build_takeaways_box_html(ai_data, category_id):
     )
 
 def apply_editorial_fixes(ai_data, fixes, source_text=""):
-    """يطبق تصحيحات رئيس التحرير على النصوص فقط ويطبعها في السجل دون لمس الوسوم أو الروابط."""
+    """يطبق تصحيحات رئيس التحرير بدقة ويطبعها في السجل مع حماية الروابط الداخلية."""
     src = (source_text or "").translate(_AR_DIGITS)
     soup = BeautifulSoup(ai_data.get("html_content", "") or "", "html.parser")
     done = skipped = 0
@@ -2187,8 +2190,8 @@ def apply_editorial_fixes(ai_data, fixes, source_text=""):
         old, new = str(fx.get("old") or "").strip(), str(fx.get("new") or "").strip()
         old_n = re.findall(r"\d+", old.translate(_AR_DIGITS))
         new_n = re.findall(r"\d+", new.translate(_AR_DIGITS))
-        if (len(old) < 3 or len(old) > 220 or not new or old == new
-                or len(new) > 1.6 * len(old) + 25
+        if (len(old) < 3 or len(old) > 260 or not new or old == new
+                or len(new) > 1.8 * len(old) + 35
                 or any(c in old + new for c in "<>")
                 or any(n not in old_n and n not in src for n in new_n)
                 or any(n not in new_n and n in src for n in old_n)
@@ -2202,6 +2205,16 @@ def apply_editorial_fixes(ai_data, fixes, source_text=""):
             if n and type(node).__name__ == "NavigableString":
                 node.replace_with(text)
                 hits += n
+        # إذا تقاطعت العبارة مع وسم <strong> بدون رابط <a>، نطبقها على الفقرة بأمان
+        if not hits:
+            for p in soup.find_all(["p", "h2", "li"]):
+                if not p.find("a") and old in p.get_text():
+                    inner = p.decode_contents()
+                    if old in inner:
+                        p.clear()
+                        p.append(BeautifulSoup(inner.replace(old, new, 1), "html.parser"))
+                        hits += 1
+                        break
         for key in ("new_title", "meta_description", "image_alt", "poll_question"):
             if isinstance(ai_data.get(key), str):
                 ai_data[key], n = pat.sub(lambda m: new, ai_data[key])
