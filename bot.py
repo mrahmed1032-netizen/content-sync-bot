@@ -20,9 +20,13 @@ PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "").strip()
 WP_URL = os.environ.get("WP_URL", "").strip().rstrip("/")
 WP_USER = os.environ.get("WP_USER", "").strip()
 WP_APP_PASS = os.environ.get("WP_APP_PASS", "").replace(" ", "").strip()
+GOOGLE_INDEXING_JSON = os.environ.get("GOOGLE_INDEXING_JSON", "").strip()
 
 POSTED_FILE = "posted.txt"
 STATE_FILE = "state.txt"
+LOGO_FILE = "watermark.png"
+PIXABAY_CACHE_FILE = "pixabay_cache.json"
+POLL_STATE_FILE = "poll_state.txt"
 USED_IMAGES_FILE = "used_images.txt"
 IMAGE_HASHES_FILE = "image_hashes.json"
 PIPELINE_STATE_FILE = "pipeline_state.json"
@@ -36,37 +40,27 @@ PUZZLE_CATEGORY_ID = 11
 
 INTERNAL_LINKS_CACHE = {}
 WP_HEADERS = {
-    "User-Agent": "AutoNewsPublisher/2.0",
+    "User-Agent": "TrendaBuzzAutoPublisher/2.0",
     "Accept": "application/json",
     "Cache-Control": "no-cache"
 }
 
 def load_external_sources():
     default_data = {"feeds": {}, "known_sources": {}, "forbidden_anchors": []}
-    raw_secret = os.environ.get("SOURCES_JSON", "").strip()
-    if raw_secret:
-        try:
-            data = json.loads(raw_secret)
+    if not os.path.exists(SOURCES_FILE):
+        print(f"تنبيه: ملف {SOURCES_FILE} غير موجود، سيتم الاعتماد على الإعدادات الافتراضية.")
+        return default_data
+    try:
+        with open(SOURCES_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
             if isinstance(data, dict):
                 return {
                     "feeds": data.get("feeds", {}),
                     "known_sources": data.get("known_sources", {}),
                     "forbidden_anchors": data.get("forbidden_anchors", [])
                 }
-        except Exception:
-            print("تعذر قراءة بيانات المصادر من المتغير المشفر.")
-    if os.path.exists(SOURCES_FILE):
-        try:
-            with open(SOURCES_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    return {
-                        "feeds": data.get("feeds", {}),
-                        "known_sources": data.get("known_sources", {}),
-                        "forbidden_anchors": data.get("forbidden_anchors", [])
-                    }
-        except Exception:
-            pass
+    except Exception as e:
+        print(f"تعذر قراءة ملف {SOURCES_FILE}: {e}")
     return default_data
 
 EXTERNAL_SOURCES = load_external_sources()
@@ -325,7 +319,8 @@ def clear_pipeline_state(completed_link=""):
     state = {
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "updated_at_ts": int(time.time()),
-        "stage": "completed"
+        "stage": "completed",
+        "last_published_link": completed_link
     }
     try:
         with open(PIPELINE_STATE_FILE, "w", encoding="utf-8") as f:
@@ -411,7 +406,7 @@ def parse_rss_safely(feed_url):
         res = requests.get(feed_url, headers=headers, timeout=10)
         return feedparser.parse(res.content)
     except Exception as e:
-        print("تعذر قراءة إحدى الخلاصات الإخبارية.")
+        print(f"تعذر قراءة الخلاصة ({feed_url}): {e}")
         return feedparser.parse(feed_url)
 
 def extract_source_name(entry, final_url):
@@ -596,9 +591,9 @@ CURRENT_ARTICLE_TOKENS = 0
 CURRENT_ARTICLE_REQUESTS = 0
 TOKEN_STATS_FILE = "token_stats.json"
 
-def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=None, image_mime="image/jpeg", skip_lite=False, model_chain=None):
+def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=None, image_mime="image/jpeg", skip_lite=False):
     global LAST_MODEL_USED, CURRENT_ARTICLE_TOKENS, CURRENT_ARTICLE_REQUESTS
-    chain = list(model_chain or GEMINI_MODELS_CHAIN)
+    chain = list(GEMINI_MODELS_CHAIN)
     if image_bytes and not skip_lite:
         chain = [m for m in chain if "lite" in m] + [m for m in chain if "lite" not in m]
     elif skip_lite:
@@ -608,7 +603,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
         raise RuntimeError("429_DAILY_QUOTA_EXHAUSTED")
     last_err = None
     for model_name in models:
-        for attempt in range(4):
+        for attempt in range(2):
             try:
                 contents = [prompt]
                 if image_bytes:
@@ -643,11 +638,6 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                     print(f"النموذج ({model_name}) غير متاح لحسابك، تم تجاوزه.")
                     break
                 if "503" in err_str or "UNAVAILABLE" in err_str:
-                    if "lite" in model_name and attempt < 3:
-                        wait = 20 * (attempt + 1)
-                        print(f"النموذج ({model_name}) مزدحم، انتظار {wait} ثانية ثم إعادة المحاولة...")
-                        time.sleep(wait)
-                        continue
                     print(f"النموذج ({model_name}) مزدحم مؤقتاً، الانتقال الفوري للنموذج التالي...")
                     time.sleep(1.5)
                     break
@@ -724,7 +714,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
 
     if is_riddle:
         prompt = (
-            "أنت كاتب ألغاز واختبارات ذكاء عربي محترف تكتب لموقع إخباري عربي.\n"
+            "أنت كاتب ألغاز واختبارات ذكاء عربي محترف تكتب لموقع (ترندا Buzz).\n"
             f"المطلوب: {title}\n\n"
             "تعليمات كتابة اللغز:\n"
             "1. اكتب قصة اللغز بأسلوب قصصي ممتع وواضح يتراوح بين 240 و 350 كلمة.\n"
@@ -740,12 +730,12 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
             "    \"custom_slug\": \"4 إلى 6 كلمات عربية مفتاحية ذات سياق ومعنى واضح تعبر عن الحدث بالكامل (مفصولة بشرطة -)\",\n"
             "    \"focus_keyword\": \"كلمتان محوريتان أساسيتان من العنوان الجديد (مثال: صفقة أسلحة، ميكل أرتيتا، قصة شعر)\",\n"
             "    \"key_takeaways\": [\"نقطة تلخيصية أولى سريعة ومشوقة\", \"نقطة تلخيصية ثانية مركزة\", \"نقطة تلخيصية ثالثة بأهم نتيجة أو تفصيل\"],\n"
-            "    \"html_content\": \"محتوى المقال الكامل المنسق بوسوم <h2> و <p> بأسلوب صحفي طبيعي دون حذف أي جزء من المصدر، دون حشر focus_keyword\",\n"
+            "    \"html_content\": \"محتوى المقال الكامل المنسق بوسوم <h2> و <p> بأسلوب صحفي طبيعي دون حذف أي جزء من المصدر، مع تضمين عبارة focus_keyword بشكل طبيعي 3 إلى 4 مرات في الفقرة الأولى وفي أحد العناوين الفرعية <h2> وداخل النص\",\n"
             "    \"meta_description\": \"ملخص جذاب للخبر في 135-155 حرفاً يتضمن focus_keyword\",\n"
             "    \"tags\": [\"وسم 1\", \"وسم 2\", \"وسم 3\", \"وسم 4\", \"وسم 5\"],\n"
             "    \"poll_question\": \"سؤال استطلاع رأي قصير مرتبط بالخبر؟\",\n"
             "    \"poll_options\": [\"الخيار الأول\", \"الخيار الثاني\", \"الخيار الثالث\"],\n"
-            "    \"image_alt\": \"وصف بصري عربي دقيق لما يظهر في الصورة\",\n"
+            "    \"image_alt\": \"وصف بصري عربي دقيق لما يظهر في الصورة مع ربطه بعبارة focus_keyword بشكل طبيعي\",\n"
             "    \"image_query_primary\": \"2-3 concrete english keywords for stock photo\",\n"
             "    \"image_query_fallback\": \"2 broader english keywords\"\n"
             "}"
@@ -770,7 +760,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         )
 
     prompt = (
-        f"أنت صحفي عربي محترف تكتب لموقع إخباري عربي بأسلوب بشري طبيعي، رشيق، وممتع للقارئ.\n"
+        f"أنت صحفي عربي محترف تكتب لموقع (ترندا Buzz) بأسلوب بشري طبيعي، رشيق، وممتع للقارئ.\n"
         f"القسم الحالي: {category_name} (رقم {category_id})\n"
         f"الأسلوب التحريري: {style}\n"
         f"بنية السرد: {chosen_structure}\n\n"
@@ -791,7 +781,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "4. **البنية والسرد:** ادخل في صلب الموضوع من أول جملة دون مقدمات تعريفية. حاكِ تفاوت أطوال الفقرات في المصدر. إذا خلا المصدر من العناوين الفرعية وكان طويلاً، قسّمه بـ 2 إلى 4 عناوين <h2> غنية بالكلمات المفتاحية. وإذا كان قائمة مرقمة، اسردها بالتسلسل الكامل دون حذف.\n"
         "5. **الاقتباسات والخاتمة:** انسب التصريحات صراحة لأصحابها ولا تقسّم الاقتباس على فقرتين. لا تنقل تشبيهات الكاتب ونكاته الخاصة. أنهِ المقال بآخر معلومة واقعية دون فقرة تلخيصية أو سؤال للقارئ (وإذا كان العنوان سؤالاً، أجب عنه في الخاتمة من واقع المصدر).\n"
         "6. **ممنوعات الأسلوب:** استخدم مفردات صحفية يومية بسيطة. يُمنع منعاً باتاً استخدام صفات المبالغة (مذهلة، فائقة، مثالية، ساحرة، رائدة، متكاملة، جبارة، مبتكرة، استثنائية) أو القوالب الجاهزة (في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه).\n"
-        "7. **الكلمة المفتاحية (SEO):** اختر focus_keyword اسماً من كلمتين أو 3 (شخص أو جهة أو دولة أو موضوع) يظهر حرفياً في new_title، دون أي فعل. استعمله حيث يأتي طبيعياً فقط، ولا تحشره في جملة أو عنوان فرعي على حساب سلامة اللغة.\n"
+        "7. **الكلمة المفتاحية (SEO):** اختر focus_keyword عبارة من كلمتين أو 3 كلمات متتالية تُنسخ حرفياً من new_title (اسم شخص أو جهة مع فعل أو اسم آخر)، واكتبها بالحروف نفسها تماماً دون أي تغيير في الترتيب أو اللواحق في: أول جملة من أول فقرة، وأول نقطة من key_takeaways، وعنوان فرعي <h2> واحد على الأقل، ومرة إضافية داخل المتن، وفي meta_description، وفي image_alt. وتبدأ custom_slug بكلمات focus_keyword نفسها.\n"
         "7ب. **دقة الأزمنة:** لا تحوّل فعلاً مستقبلياً أو مخططاً له إلى ماضٍ أو حاضر منجز (سينفذ ليست نفّذ، ويستعد لتنفيذ ليست ينفذ)، وتأكد أن العنوان لا يوحي بحدث لم يقع بعد.\n"
         "7ج. **الاقتباسات:** لا تتجاوز 3 اقتباسات مباشرة من تصريحات المصدر ولخّص الباقي بكلماتك، وانسب التصريحات صراحة إلى مصدرها في النص (مثل: في تصريحات لسكاي سبورتس)، ولا تقسّم الاقتباس الواحد على فقرتين، واكتب الاقتباس المباشر بين علامتي « » لا بين أقواس عادية.\n"
         "7د. **الدقة:** لا تخلط بين فريق الرجال وفريق السيدات، ولا بين شخصين يحملان الاسم نفسه، ولا تنسب ترشيحاً أو تصريحاً إلى جهة غير التي ذكرها المصدر، ولا تكرر الكلمة نفسها في الجملة (مثل: تتصدر صدارة).\n"
@@ -847,7 +837,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
                 src_4grams = {" ".join(src_w[i:i+4]) for i in range(len(src_w) - 3)}
                 gen_4grams = [" ".join(gen_w[i:i+4]) for i in range(len(gen_w) - 3)]
                 copy_ratio = sum(1 for g in gen_4grams if g in src_4grams) / max(len(gen_4grams), 1)
-                if copy_ratio > 0.25:
+                if copy_ratio > 0.35:
                     print(f"تنبيه: نسبة التطابق الحرفي مع المصدر العربي مرتفعة ({copy_ratio:.0%})، جاري إعادة الصياغة الجذرية...")
                     anti_copy_prompt = (
                         prompt
@@ -885,78 +875,46 @@ def has_foreign_letters(ai_data):
         return True  # حروف لاتينية ملتصقة بكلمة عربية (مثل: المOUSE)
     return len(re.findall(r"[A-Za-z][A-Za-z0-9'’\-]*", body)) > 40
 
-def apply_fixes(ai_data, fixes, source_text=""):
-    """يطبق أزواج (الخطأ ← الصواب) على النصوص فقط، دون لمس الوسوم أو الروابط."""
-    src = (source_text or "").translate(_AR_DIGITS)
-    soup = BeautifulSoup(ai_data.get("html_content", "") or "", "html.parser")
-    done = skipped = 0
-    for fx in fixes[:30]:
-        if not isinstance(fx, dict):
-            continue
-        old, new = str(fx.get("old") or "").strip(), str(fx.get("new") or "").strip()
-        old_n = re.findall(r"\d+", old.translate(_AR_DIGITS))
-        new_n = re.findall(r"\d+", new.translate(_AR_DIGITS))
-        if (len(old) < 3 or len(old) > 200 or not new or old == new
-                or len(new) > 1.5 * len(old) + 20
-                or any(c in old + new for c in "<>")
-                or any(n not in old_n and n not in src for n in new_n)
-                or any(n not in new_n and n in src for n in old_n)
-                or (re.search(r"[A-Za-z]", new) and not re.search(r"[A-Za-z]", old))):
-            skipped += 1
-            continue
-        pat = re.compile(r"(?<![\w\u064B-\u0652])" + re.escape(old) + r"(?![\w\u064B-\u0652])")
-        hits = 0
-        for node in list(soup.find_all(string=True)):
-            text, n = pat.subn(lambda m: new, str(node))
-            if n and type(node).__name__ == "NavigableString":
-                node.replace_with(text)
-                hits += n
-        for key in ("new_title", "meta_description", "image_alt", "poll_question"):
-            if isinstance(ai_data.get(key), str):
-                ai_data[key], n = pat.subn(lambda m: new, ai_data[key])
-                hits += n
-        if isinstance(ai_data.get("key_takeaways"), list):
-            items = []
-            for item in ai_data["key_takeaways"]:
-                text, n = pat.subn(lambda m: new, str(item))
-                items.append(text)
-                hits += n
-            ai_data["key_takeaways"] = items
-        if hits:
-            done += 1
-            print(f"تصحيح: {old} ← {new}")
-        else:
-            skipped += 1
-    if done:
-        ai_data["html_content"] = str(soup)
-    print(f"التدقيق: طُبّق {done} تصحيحاً، وتُجوهل {skipped}.")
-    return ai_data
-
-# ترتيب نماذج المدقق وحده
-PROOFREAD_MODELS_CHAIN = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]
-
-def proofread_with_gemini(ai_data, source_text=""):
+def proofread_with_gemini(ai_data, suspects=None):
+    keys = ("new_title", "html_content", "meta_description", "poll_question", "image_alt")
     try:
-        article = {k: ai_data.get(k, "") for k in ("new_title", "key_takeaways", "image_alt", "poll_question")}
-        article["text"] = BeautifulSoup(ai_data.get("html_content", "") or "", "html.parser").get_text("\n")
-        suspects = find_suspect_words(ai_data, source_text)
+        original = {k: ai_data.get(k, "") or "" for k in keys}
+        original["key_takeaways"] = ai_data.get("key_takeaways", [])
         hints = ""
         if suspects:
-            hints = "كلمات قد تكون أخطاء إملائية: " + "، ".join(w for w, _ in suspects) + "\n"
+            hints = (
+                "كلمات رشّحها القاموس الإملائي وقد تكون أخطاء (صحّحها إن كانت خطأً فعلاً، واتركها كما هي إن كانت اسماً أجنبياً معرّباً أو مصطلحاً صحيحاً):\n"
+                + "\n".join(f"- {w} | السياق: {ctx}" for w, ctx in suspects) + "\n\n"
+            )
         prompt = (
-            "أنت مدقق لغوي ومدقق حقائق عربي. صحّح فقط:\n"
-            "1. أخطاء الإملاء والنحو، والجمل الركيكة أو التي لا معنى لها.\n"
-            "2. ما يخالف المصدر: أسماء الدول والأشخاص، نسبة التصريحات إلى قائلها، الأرقام، التواريخ، وزمن الحدث.\n"
-            "لا تغيّر ما هو صحيح، ولا تحسّن الأسلوب بلا خطأ، ولا تضف معلومات.\n"
-            "old: نسخ حرفي لأقصر عبارة من المقال تحدد الخطأ (كلمتان أو أكثر، من فقرة واحدة). new: العبارة بعد التصحيح.\n"
-            'أرجع JSON فقط: {"fixes": [{"old": "...", "new": "..."}]}\n'
+            "أنت مدقق لغوي عربي محترف. دقّق النص التالي وفق هذه القائمة، وصحّح فقط ما تجده خطأً فعلاً:\n"
+            "1. الإملاء والهمزات (أ/إ/ا، ة/ه، ى/ي) والأحرف الخاطئة داخل الكلمات.\n"
+            "2. التعريف والمطابقة: (الاجتماع الأول وليس اجتماع الأول)، والعدد والمعدود (ستة أهداف وليس ستة هدفاً)، وتذكير الضمائر وتأنيثها.\n"
+            "3. الأفعال المنصوبة والمجزومة وهمزة المضارع (لن أضطر وليس لن اضطر).\n"
+            "4. العبارات الغريبة أو المترجمة حرفياً أو التي لا معنى لها: أعد صياغتها بعبارة عربية سليمة بأقل تغيير.\n"
+            "5. أي حروف لاتينية ملتصقة بكلمة عربية (مثل: المOUSE) أو فراغ خاطئ حول حرف الواو.\n"
             + hints +
-            "\nالمصدر:\n" + (source_text or "(لا يوجد، دقّق اللغة فقط)")[:12000] +
-            "\n\nالمقال:\n" + json.dumps(article, ensure_ascii=False)
+            "لا تغيّر المعنى ولا الأسماء ولا الأرقام ولا وسوم HTML ولا الروابط، ولا تضف أي معلومة، ولا تحذف أي جملة.\n"
+            "أرجع JSON بالمفاتيح نفسها: new_title و html_content و meta_description و poll_question و image_alt و key_takeaways.\n\n"
+            + json.dumps(original, ensure_ascii=False)
         )
-        res = json.loads(generate_json_with_fallback(prompt, temperature=0.1, top_p=0.95, model_chain=PROOFREAD_MODELS_CHAIN))
-        print(f"المدقق: {LAST_MODEL_USED}")
-        return apply_fixes(ai_data, res.get("fixes") or [], source_text)
+        raw_fixed = generate_json_with_fallback(prompt, temperature=0.1, top_p=0.95, skip_lite=True)
+        fixed = json.loads(raw_fixed)
+
+        for k in keys:
+            old, new = original[k], fixed[k]
+            if not isinstance(new, str) or not 0.85 * len(old) <= len(new) <= 1.15 * len(old):
+                raise ValueError(k)
+            if re.findall(r"\d+", old) != re.findall(r"\d+", new) or re.findall(r"<[^>]+>", old) != re.findall(r"<[^>]+>", new):
+                raise ValueError(k)
+
+        result = {**ai_data, **{k: fixed[k] for k in keys}}
+        if isinstance(fixed.get("key_takeaways"), list) and len(fixed["key_takeaways"]) == len(original["key_takeaways"]):
+            result["key_takeaways"] = [str(item).strip() for item in fixed["key_takeaways"]]
+
+        if has_foreign_letters(result):
+            raise ValueError("foreign letters")
+        return result
     except Exception as e:
         print(f"تعذر التدقيق اللغوي، سيُنشر النص الأصلي: {type(e).__name__}")
         return ai_data
@@ -1585,7 +1543,7 @@ def add_smart_internal_links(soup, ai_data, forbidden_anchors=None, pool=None, m
             continue
         shared = cur_tokens & docs[p["id"]]
         tag_hits = [t for t in p["tags"] if len(t.split()) >= 2 and t in body_plain
-                    and _canon(t) not in _GENERIC_PHRASES]
+                    and _canon(t) not in _GENERIC_PHRASES and sum(idf(x) for x in _tokset(t)) >= 5.0]
         if not ((len(shared) >= 2) or (tag_hits and len(shared) >= 1)):
             continue
         score = sum(idf(t) for t in shared) + (10 if tag_hits else 0)
@@ -1626,8 +1584,8 @@ def add_smart_internal_links(soup, ai_data, forbidden_anchors=None, pool=None, m
                 continue
             placed = False
             for idx, p in enumerate(paras):
-                if any(abs(idx - u) < 2 for u in used_idx) or p.find("a"):
-                     continue   
+                if idx == 0 or any(abs(idx - u) < 2 for u in used_idx) or p.find("a"):
+                    continue
                 for node in p.find_all(string=True):
                     if node.parent.name in ("a", "strong", "b", "h2", "h3") or ph not in str(node):
                         continue
@@ -1709,7 +1667,7 @@ def image_matches_query(query, text, strict=True):
         return matched >= 1
     return matched >= (1 if len(toks) == 1 else 2)
 
-def validate_and_fix_seo(ai_data, source_text=""):
+def validate_and_fix_seo(ai_data):
     ai_data = sanitize_arabic_text_and_spacing(ai_data)
 
     title = (ai_data.get("new_title") or "").strip()
@@ -1763,16 +1721,19 @@ def validate_and_fix_seo(ai_data, source_text=""):
 
     ai_data["image_alt"] = alt if alt else title
 
-    # التدقيق قبل اختيار الكلمة المفتاحية، ليُبنى السيو على النص المصحح
-    ai_data = proofread_with_gemini(ai_data, source_text)
-    title = (ai_data.get("new_title") or title).strip()
-
-    # الكلمة المفتاحية تُختار من النص الفعلي دون حشرها في الجمل
+    # الكلمة المفتاحية تُختار من النص الفعلي، ثم تُفرض مواضعها برمجياً (يطابق اختبارات Rank Math)
     kw = pick_focus_keyword(title, ai_data.get("html_content", ""), ai_data.get("focus_keyword", ""), ai_data.get("key_takeaways"))
     ai_data["focus_keyword"] = kw
     ai_data["custom_slug"] = build_kw_slug(kw, title) or build_contextual_slug(ai_data.get("custom_slug", ""), title)
 
     fails = seo_audit(ai_data, kw)
+    if "alt" in fails:
+        ai_data["image_alt"] = f"{kw}: {ai_data['image_alt']}"
+        fails.remove("alt")
+    if fails:
+        print(f"السيو: مواضع ناقصة للكلمة المفتاحية «{kw}»: {', '.join(fails)} ، جاري الإصلاح...")
+        ai_data = repair_seo_with_gemini(ai_data, kw, fails)
+        fails = seo_audit(ai_data, kw)
     ai_data["meta_description"] = build_meta_description(ai_data, kw)
 
     word_count = len(re.sub(r"<[^>]+>", " ", ai_data["html_content"]).split())
@@ -1798,7 +1759,7 @@ def save_image_hash(dhash_str, source_url="", image_id=""):
     records.append({
         "hash": dhash_str,
         "id": str(image_id).strip(),
-        "url": "",
+        "url": source_url.split("?")[0].strip(),
         "ts": now_ts
     })
     records = records[-800:]
@@ -1927,7 +1888,7 @@ def search_wikimedia_image(query, strict=True):
             "iiurlwidth": 1200,
             "format": "json"
         }
-        headers = {"User-Agent": "Mozilla/5.0 (compatible; NewsBot/1.0)"}
+        headers = {"User-Agent": "TrendaBuzzBot/1.0 (https://trendabuzz.com)"}
         res = requests.get(api_url, params=params, headers=headers, timeout=10)
         res.raise_for_status()
         pages = list(res.json().get("query", {}).get("pages", {}).values())
@@ -1981,28 +1942,37 @@ def find_candidate_images(ai_data, use_stock_photo, is_sports=False):
     return pixabay_url, pixabay_id, wiki_url
 
 def generate_brand_cover():
-    output_path = "final_featured_image.webp"
-    if os.path.exists("fallback.png"):
-        try:
-            with Image.open("fallback.png") as img:
-                img = img.convert("RGB").resize((1200, 675), Image.Resampling.LANCZOS)
-                img.save(output_path, "WEBP", quality=85, method=6)
-                return output_path
-        except Exception:
-            pass
-
     width, height = 1200, 675
-    img = Image.new("RGB", (width, height), color=(15, 23, 42))
+    img = Image.new("RGB", (width, height), "#1E293B")
     draw = ImageDraw.Draw(img)
     for y in range(height):
-        r = int(15 + (y / height) * 15)
-        g = int(23 + (y / height) * 20)
-        b = int(42 + (y / height) * 35)
+        r = int(30 + (y / height) * 45)
+        g = int(41 + (y / height) * 25)
+        b = int(59 + (y / height) * 85)
         draw.line([(0, y), (width, y)], fill=(r, g, b))
-    draw.rectangle([40, 40, width - 40, height - 40], outline=(220, 38, 38), width=3)
-    draw.text((width // 2, height // 2), "BREAKING NEWS", fill=(255, 255, 255), anchor="mm")
-    img.save(output_path, "WEBP", quality=85, method=6)
-    return output_path
+
+    draw.rectangle([0, height - 18, width, height], fill="#e62e2d")
+    draw.rectangle([60, 60, width - 60, height - 60], outline="#e62e2d", width=4)
+
+    if os.path.exists(LOGO_FILE):
+        logo = Image.open(LOGO_FILE).convert("RGBA")
+        logo.thumbnail((640, 640), Image.Resampling.LANCZOS)
+        lx = (width - logo.width) // 2
+        ly = (height - logo.height) // 2
+        img.paste(logo, (lx, ly), logo)
+        return img
+
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 72)
+    except Exception:
+        font = ImageFont.load_default()
+
+    brand_text = "TRENDA BUZZ"
+    bbox = draw.textbbox((0, 0), brand_text, font=font)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    draw.text(((width - tw) // 2, (height - th) // 2), brand_text, fill="#FFFFFF", font=font)
+    return img
 
 def download_and_process_image(url, logo_position="none", image_id="", raw_bytes=None):
     if raw_bytes:
@@ -2167,12 +2137,38 @@ def build_takeaways_box_html(ai_data, category_id):
         '</div>\n\n'
     )
 
+def notify_google_indexing(post_url):
+    if not GOOGLE_INDEXING_JSON or not post_url or not post_url.startswith("http"):
+        return
+    try:
+        from google.oauth2 import service_account
+        from google.auth.transport.requests import Request as GoogleAuthRequest
+
+        creds_info = json.loads(GOOGLE_INDEXING_JSON)
+        domain = "googleapis.com"
+        scopes = [f"https://www.{domain}/auth/indexing"]
+        creds = service_account.Credentials.from_service_account_info(creds_info, scopes=scopes)
+        creds.refresh(GoogleAuthRequest())
+
+        endpoint = f"https://indexing.{domain}/v3/urlNotifications:publish"
+        headers = {
+            "Authorization": f"Bearer {creds.token}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "url": post_url,
+            "type": "URL_UPDATED"
+        }
+        res = requests.post(endpoint, headers=headers, json=payload, timeout=15)
+        if res.status_code == 200:
+            print(f"Google Indexing API: تم إرسال الرابط للأرشفة الفورية بنجاح (200 OK): {post_url}")
+        else:
+            print(f"Google Indexing API: استجابة غير متوقعة ({res.status_code}): {res.text[:250]}")
+    except Exception as e:
+        print(f"Google Indexing API: تعذر الإرسال ({e})")
 
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url="", cat_changed=False):
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
-    primary_cat = category_id[0] if isinstance(category_id, list) else category_id
-    cats_list = category_id if isinstance(category_id, list) else [category_id]
-
 
     if ai_data.get("html_content"):
         soup_links = BeautifulSoup(ai_data["html_content"], "html.parser")
@@ -2198,7 +2194,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             except Exception as e:
                 print(f"تعذر إضافة الروابط الداخلية ({type(e).__name__}).")
 
-        if primary_cat in SEC1_CATEGORY_IDS and source_name:
+        if category_id in SEC1_CATEGORY_IDS and source_name:
             for p in soup_links.find_all("p"):
                 if source_name in p.get_text():
                     already_bold = any(source_name in s.get_text() for s in p.find_all("strong"))
@@ -2212,8 +2208,8 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
     takeaways_html = build_takeaways_box_html(ai_data, category_id)
     content_html = takeaways_html + ai_data["html_content"]
 
-    if primary_cat in SEC1_CATEGORY_IDS and source_name:
-        cat_obj = next((c for c in CATEGORIES_CONFIG if c["id"] == primary_cat), None)
+    if category_id in SEC1_CATEGORY_IDS and source_name:
+        cat_obj = next((c for c in CATEGORIES_CONFIG if c["id"] == category_id), None)
         cat_link_html = f' | قسم : {cat_obj["name"]}' if (cat_obj and WP_URL) else ""
         if final_url and final_url.startswith("http"):
             clean_final_url = final_url.split("?")[0].strip()
@@ -2235,7 +2231,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         "content": content_html,
         "excerpt": ai_data.get("meta_description", ""),
         "status": "publish",
-        "categories": cats_list,
+        "categories": [category_id],
         "tags": tag_ids,
         "meta": {
             "rank_math_focus_keyword": ai_data.get("focus_keyword", ""),
@@ -2252,11 +2248,12 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         post_data = res.json()
         post_id = post_data.get("id")
         post_link = post_data.get("link")
-        if post_id and (set(post_data.get("categories", [])) != set(cats_list) or (media_id and media_id != "AUTH_ERROR" and post_data.get("featured_media") != media_id)):
-            fix_payload = {"categories": cats_list}
+        if post_id and (post_data.get("categories") != [category_id] or (media_id and media_id != "AUTH_ERROR" and post_data.get("featured_media") != media_id)):
+            fix_payload = {"categories": [category_id]}
             if media_id and media_id != "AUTH_ERROR":
                 fix_payload["featured_media"] = media_id
             requests.post(f"{post_endpoint}/{post_id}", headers=WP_HEADERS, json=fix_payload, auth=(WP_USER, WP_APP_PASS), timeout=15)
+        notify_google_indexing(post_link)
         return post_link
     except (requests.exceptions.Timeout, requests.exceptions.HTTPError) as e:
         if isinstance(e, requests.exceptions.HTTPError) and getattr(e.response, "status_code", 0) not in (500, 502, 503, 504):
@@ -2266,7 +2263,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         confirmed_post = check_duplicate_post_in_wp(ai_data["new_title"], return_full=True)
         if isinstance(confirmed_post, dict) and confirmed_post.get("id"):
             post_id = confirmed_post["id"]
-            fix_payload = {"categories": cats_list, "tags": tag_ids}
+            fix_payload = {"categories": [category_id], "tags": tag_ids}
             if media_id and media_id != "AUTH_ERROR":
                 fix_payload["featured_media"] = media_id
             try:
@@ -2274,7 +2271,8 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
             except Exception:
                 pass
             confirmed_link = confirmed_post.get("link") or f"{WP_URL}/?p={post_id}"
-            print("تم التأكد من وصول المقال وتأكيد ربط الصورة والتصنيف بنجاح.")
+            print(f"تم التأكد من وصول المقال وتأكيد ربط الصورة والتصنيف بنجاح: {confirmed_link}")
+            notify_google_indexing(confirmed_link)
             return confirmed_link
         raise
 def resume_pending_article():
@@ -2317,7 +2315,7 @@ def resume_pending_article():
         if source_url:
             save_posted_url(source_url)
         clear_pipeline_state(completed_link=post_link)
-        print("تم استكمال ونشر المقال المعلّق بنجاح!")
+        print(f"تم استكمال ونشر المقال المعلّق بنجاح! الرابط: {post_link}")
         return True
     except Exception as e:
         print(f"تعذر استكمال المقال المعلّق: {e}")
@@ -2411,7 +2409,7 @@ def select_top_trending_entries(category, posted_urls, top_n=8):
         try:
             titles_block = "\n".join(f"{idx}. {item['title']}" for idx, item in enumerate(shortlist))
             pick_prompt = (
-                f"أنت رئيس تحرير موقع إخباري عربي لقسم ({category['name']}). "
+                f"أنت رئيس تحرير موقع عربي (ترندا Buzz) لقسم ({category['name']}). "
                 "رتّب أرقام العناوين التالية من الأقوى والأكثر إثارة لاهتمام القارئ العربي والأعلى بحثاً إلى الأقل، "
                 "واستبعد أي خبر محلي ضيق أو غير مهم.\n"
                 "أرجع JSON فقط بهذا الشكل: {\"ranked_indices\": [2, 0, 1]}\n\n"
@@ -2510,6 +2508,7 @@ def main():
                 update_pipeline_state("rewritten", title=ai_data.get("new_title", ""))
                 ai_data["html_content"] = ensure_riddle_reveal(ai_data.get("html_content", ""))
                 ai_data = clean_article_language(ai_data)
+                ai_data = proofread_with_gemini(ai_data, find_suspect_words(ai_data))
                 ai_data = clean_article_language(ai_data)
                 ai_data, _ = validate_and_fix_seo(ai_data)
                 update_pipeline_state("validated", ai_data=ai_data, source_name="", use_stock_photo=True)
@@ -2544,7 +2543,7 @@ def main():
                 if not target_cat:
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                 clear_pipeline_state(completed_link=post_link)
-                print("تم نشر اللغز/الاختبار بنجاح!")
+                print(f"تم نشر اللغز/الاختبار بنجاح! الرابط: {post_link}")
                 log_article_token_summary()
                 return
             except Exception as e:
@@ -2660,6 +2659,7 @@ def main():
                 print("جاري التدقيق اللغوي وتنوع البنية وضبط السيو...")
                 ai_data = strip_source_from_lead(ai_data, source_name)
                 ai_data = clean_article_language(ai_data)
+                ai_data = proofread_with_gemini(ai_data, find_suspect_words(ai_data, raw_text))
                 ai_data = clean_article_language(ai_data)
                 print(f"النموذج المستخدم في آخر طلب: {LAST_MODEL_USED}")
                 if not verify_facts_against_source(raw_text, ai_data.get("html_content", "")):
@@ -2667,7 +2667,7 @@ def main():
                     save_posted_url(link)
                     continue
 
-                ai_data, seo_score = validate_and_fix_seo(ai_data, raw_text)
+                ai_data, seo_score = validate_and_fix_seo(ai_data)
 
                 update_pipeline_state(
                     "validated",
@@ -2699,28 +2699,26 @@ def main():
                 valid_cat_ids = {c["id"] for c in CATEGORIES_CONFIG if c["id"] != 11}
                 raw_suggested = ai_data.get("suggested_category_id")
                 ai_suggested_cat = int(raw_suggested) if str(raw_suggested).isdigit() else None
-                if category["id"] == 985:
-                    final_cat_id = 985
-                elif ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
+                if ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
                     new_cat_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == ai_suggested_cat), "")
                     print(f"تصنيف ذكي من Gemini: نقل المقال من ({category['name']}) إلى ({new_cat_name}) لتطابق الموضوع.")
                     final_cat_id = resolve_final_category(ai_suggested_cat, ai_data["new_title"], ai_data["html_content"])
                 else:
                     final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
 
-
                 cat_was_changed = (final_cat_id != category["id"])
                 post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url, cat_changed=cat_was_changed)
                 save_posted_url(link)
+                print(f"رابط المصدر للمراجعة: {final_url}")
                 if not target_cat:
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                 clear_pipeline_state(completed_link=post_link)
-                print("تم النشر بنجاح!")
+                print(f"تم النشر بنجاح! الرابط: {post_link}")
                 log_article_token_summary()
                 return
 
             except Exception as e:
-                print(f"حدث خطأ أثناء معالجة المقال: {type(e).__name__}")
+                print(f"حدث خطأ أثناء معالجة المقال ({link}): {e}")
                 if "401" in str(e):
                     return
                 if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
