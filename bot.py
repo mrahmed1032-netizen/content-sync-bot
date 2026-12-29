@@ -1106,8 +1106,8 @@ def clean_plain_arabic(t):
     t = re.sub(rf"([،؛])(?=[{AR_L}])", r"\1 ", t)
     t = re.sub(r"[ \t]{2,}", " ", t)
     t = t.replace("على ترتيب", "على الترتيب").replace("في ذات السياق", "في السياق ذاته").replace("نفس الوقت", "الوقت نفسه")
-    t = re.sub(rf"(?<![{AR_L}])(رموز|أهداف|مكاسب|خسائر|ارتفاع|تراجع|انخفاض|صعود|هبوط|نمو)ا(?![{AR_L}])", r"\1اً", t)
-    t = re.sub(rf"(?<![{AR_L}])(هدف|دولي|عالمي|محلي|رسمي|سنوي|شهري|يومي|مباشر|سريع|كبير|جديد|هام|مهم|سابق|لاحق|أول|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)ا(?![{AR_L}])", r"\1اً", t)
+    t = re.sub(rf"(?<![{AR_L}])(رموز|أهداف|مكاسب|خسائر|ارتفاع|تراجع|انخفاض|صعود|هبوط|نمو)ا(?![{AR_L}\u064B-\u0652])", r"\1اً", t)
+    t = re.sub(rf"(?<![{AR_L}])(هدف|دولي|عالمي|محلي|رسمي|سنوي|شهري|يومي|مباشر|سريع|كبير|جديد|هام|مهم|سابق|لاحق|أول|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)ا(?![{AR_L}\u064B-\u0652])", r"\1اً", t)
     return normalize_arabic_spelling(t)
 
 def clean_html_text_nodes(html):
@@ -2613,7 +2613,7 @@ def select_top_trending_entries(category, posted_urls, top_n=8):
 
     for feed_url in category["feeds"]:
         feed = parse_rss_safely(feed_url)
-        for entry in feed.entries[:5]:
+        for entry in feed.entries[:10]:
             link = entry.get("link", "").strip()
             title = entry.get("title", "").strip()
             if not link or not title or link in posted_urls or link in seen_links:
