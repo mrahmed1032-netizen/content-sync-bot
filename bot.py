@@ -849,7 +849,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
                         + "\n\nتحذير صارم: مسودتك السابقة نسخت جملاً كاملة من المصدر العربي! أعد كتابة المقال بأسلوب صحفي جديد كلياً، "
                         "بترتيب جمل ومفردات مختلفة تماماً بحيث لا تتطابق أي عبارة من 4 كلمات متتالية مع النص الأصلي (باستثناء الأسماء والأرقام والاقتباسات المباشرة)."
                     )
-                    data = json.loads(generate_json_with_fallback(anti_copy_prompt, temperature=0.75, top_p=0.95))
+                    data = json.loads(generate_json_with_fallback(anti_copy_prompt, temperature=0.75, top_p=0.95, skip_lite=True))
     return data
 
 def has_foreign_letters(ai_data):
@@ -946,7 +946,7 @@ def proofread_with_gemini(ai_data, source_text=""):
             "\nالمصدر:\n" + (source_text or "(لا يوجد، دقّق اللغة فقط)")[:12000] +
             "\n\nالمقال:\n" + json.dumps(article, ensure_ascii=False)
         )
-        res = json.loads(generate_json_with_fallback(prompt, temperature=0.1, top_p=0.95))
+        res = json.loads(generate_json_with_fallback(prompt, temperature=0.1, top_p=0.95, skip_lite=True))
         return apply_fixes(ai_data, res.get("fixes") or [], source_text)
     except Exception as e:
         print(f"تعذر التدقيق اللغوي، سيُنشر النص الأصلي: {type(e).__name__}")
