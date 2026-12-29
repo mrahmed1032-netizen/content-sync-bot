@@ -2217,7 +2217,7 @@ def apply_editorial_fixes(ai_data, fixes, source_text=""):
                         break
         for key in ("new_title", "meta_description", "image_alt", "poll_question"):
             if isinstance(ai_data.get(key), str):
-                ai_data[key], n = pat.sub(lambda m: new, ai_data[key])
+                ai_data[key], n = pat.subn(lambda m: new, ai_data[key])
                 hits += n
         if isinstance(ai_data.get("key_takeaways"), list):
             items = []
