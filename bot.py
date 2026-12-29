@@ -2279,6 +2279,27 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
 
     api_endpoint = "https://" + "openrouter.ai" + "/api/v1/chat/completions"
 
+    def _parse_json_object(raw_text):
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", (raw_text or "").strip(), flags=re.I | re.M).strip()
+        start = cleaned.find("{")
+        if start == -1:
+            raise ValueError("No JSON object found")
+        snippet = cleaned[start:]
+        decoder = json.JSONDecoder(strict=False)
+        try:
+            obj, _ = decoder.raw_decode(snippet)
+            return obj
+        except Exception:
+            # محاولة إغلاق JSON إذا قُصّ عند نهاية max_tokens
+            last_brace = snippet.rfind("}")
+            if last_brace != -1:
+                try:
+                    obj, _ = decoder.raw_decode(snippet[:last_brace + 1])
+                    return obj
+                except Exception:
+                    pass
+            raise
+
     for model_id in models_to_try:
         try:
             print(f"جاري إرسال المسودة والصورة إلى رئيس التحرير ({model_id})...")
@@ -2292,13 +2313,13 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
                 json={
                     "model": model_id,
                     "temperature": 0.2,
-                    "max_tokens": 1500,
+                    "max_tokens": 3000,
                     "messages": [
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_content}
                     ]
                 },
-                timeout=45
+                timeout=60
             )
             if res.status_code != 200:
                 print(f"خطأ من OpenRouter ({res.status_code}): {res.text[:250]}")
@@ -2310,15 +2331,19 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             est_cost = (in_tok * 0.10 + out_tok * 0.50) / 1_000_000
             print(f"رئيس التحرير ({model_id}) | التوكن: {in_tok} إدخال / {out_tok} إخراج | التكلفة التقديرية: ${est_cost:.5f}")
 
-            raw_reply = (resp_json["choices"][0]["message"].get("content") or "").strip()
-            start_idx = raw_reply.find("{")
-            if start_idx == -1:
-                raise ValueError("No JSON object found")
-            try:
-                review, _ = json.JSONDecoder(strict=False).raw_decode(raw_reply[start_idx:])
-            except Exception as je:
-                print(f"تفاصيل رد JSON غير الصالح ({je}): {raw_reply[:250]}")
-                raise
+            choice = (resp_json.get("choices") or [{}])[0]
+            finish_reason = choice.get("finish_reason", "")
+            msg = choice.get("message") or {}
+            raw_reply = (msg.get("content") or "").strip()
+            if not raw_reply and isinstance(msg.get("reasoning"), str):
+                raw_reply = msg["reasoning"].strip()
+
+            if finish_reason == "length":
+                print("تنبيه: رد رئيس التحرير قُصّ بسبب بلوغ حد max_tokens.")
+
+            review = _parse_json_object(raw_reply)
+            if not isinstance(review, dict):
+                raise ValueError("Parsed JSON is not an object")
 
             if review.get("reject"):
                 return ai_data, review
@@ -2342,12 +2367,17 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
 
             return ai_data, review
         except Exception as e:
-            print(f"ملاحظة في رئيس التحرير ({model_id}): {type(e).__name__}")
+            sample = ""
+            try:
+                sample = (resp_json["choices"][0]["message"].get("content") or "")[:200].replace("\n", " ")
+            except Exception:
+                pass
+            print(f"ملاحظة في رئيس التحرير ({model_id}): {type(e).__name__}: {e} | عينة: {sample}")
             continue
 
     print("تعذر الاتصال برئيس التحرير، سيتم الاعتماد على التدقيق الأساسي.")
     return ai_data, {"reject": False, "replace_image": False}
-
+    
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url="", cat_changed=False):
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
     primary_cat = category_id[0] if isinstance(category_id, list) else category_id
