@@ -833,7 +833,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
     if not data.get("skip"):
         word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
         src_words = len(content.split())
-        if src_words > 350 and word_cnt < int(src_words * 0.75):
+        if src_words > 140 and word_cnt < int(src_words * 0.80):
             expand_prompt = (
                 prompt
                 + f"\n\nتنبيه هام: النص الأصلي يبلغ ({src_words} كلمة) بينما المقال الناتج قصير ({word_cnt} كلمة) وتم حذف تفاصيل مهمة منه. "
@@ -1968,15 +1968,19 @@ def find_candidate_images(ai_data, use_stock_photo, is_sports=False):
     q_primary = (ai_data.get("image_query_primary") or ai_data.get("image_query") or "").strip()
     q_fallback = (ai_data.get("image_query_fallback") or "").strip()
     tags = [str(t).strip() for t in (ai_data.get("tags") or []) if str(t).strip()]
+    is_person = bool(ai_data.get("about_person"))
 
     search_steps = []
     if q_primary:
-        search_steps.append((q_primary, True))
+        search_steps.append((q_primary, not is_person))
+        if is_person and len(q_primary.split()) >= 2:
+            search_steps.append((q_primary.split()[-1], False))
     if q_fallback:
         search_steps.append((q_fallback, False))
-    for t in tags:
-        if t not in (q_primary, q_fallback):
-            search_steps.append((t, False))
+        if not is_sports and "flag" not in q_fallback.lower():
+            country_word = q_fallback.split()[0]
+            if len(country_word) >= 4:
+                search_steps.append((f"{country_word} flag", False))
 
     wiki_url = None
     pixabay_url = None
