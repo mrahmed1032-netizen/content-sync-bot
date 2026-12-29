@@ -2265,7 +2265,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
 
     user_text = (
         f"{suspects_hint}"
-        f"--- النص الأصلي للمصدر ---\n{(source_text or '(لا يوجد)')[:11000]}\n\n"
+        f"--- النص الأصلي للمصدر ---\n{(source_text or '(لا يوجد)')[:6000]}\n\n"
         f"--- بيانات المسودة للمراجعة ---\n{json.dumps(article_payload, ensure_ascii=False)}"
     )
 
@@ -2290,7 +2290,6 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             obj, _ = decoder.raw_decode(snippet)
             return obj
         except Exception:
-            # محاولة إغلاق JSON إذا قُصّ عند نهاية max_tokens
             last_brace = snippet.rfind("}")
             if last_brace != -1:
                 try:
@@ -2301,8 +2300,21 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             raise
 
     for model_id in models_to_try:
+        resp_json = None
+        raw_reply = ""
         try:
             print(f"جاري إرسال المسودة والصورة إلى رئيس التحرير ({model_id})...")
+            payload_or = {
+                "model": model_id,
+                "temperature": 0.2,
+                "max_tokens": 4000,
+                "reasoning": {"effort": "none", "exclude": True},
+                "response_format": {"type": "json_object"},
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_content}
+                ]
+            }
             res = requests.post(
                 api_endpoint,
                 headers={
@@ -2310,15 +2322,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
                     "Content-Type": "application/json",
                     "X-Title": "Auto Content Editor"
                 },
-                json={
-                    "model": model_id,
-                    "temperature": 0.2,
-                    "max_tokens": 3000,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_content}
-                    ]
-                },
+                json=payload_or,
                 timeout=60
             )
             if res.status_code != 200:
@@ -2334,12 +2338,19 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             choice = (resp_json.get("choices") or [{}])[0]
             finish_reason = choice.get("finish_reason", "")
             msg = choice.get("message") or {}
-            raw_reply = (msg.get("content") or "").strip()
-            if not raw_reply and isinstance(msg.get("reasoning"), str):
-                raw_reply = msg["reasoning"].strip()
+            content_field = msg.get("content")
+            if isinstance(content_field, list):
+                raw_reply = " ".join(
+                    (b.get("text") or "") for b in content_field
+                    if isinstance(b, dict) and b.get("type") in ("text", "output_text")
+                ).strip()
+            else:
+                raw_reply = (content_field or "").strip()
 
             if finish_reason == "length":
                 print("تنبيه: رد رئيس التحرير قُصّ بسبب بلوغ حد max_tokens.")
+            if not raw_reply and finish_reason == "length":
+                raise ValueError("Reasoning exhausted max_tokens before emitting JSON")
 
             review = _parse_json_object(raw_reply)
             if not isinstance(review, dict):
@@ -2367,11 +2378,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
 
             return ai_data, review
         except Exception as e:
-            sample = ""
-            try:
-                sample = (resp_json["choices"][0]["message"].get("content") or "")[:200].replace("\n", " ")
-            except Exception:
-                pass
+            sample = raw_reply[:200].replace("\n", " ")
             print(f"ملاحظة في رئيس التحرير ({model_id}): {type(e).__name__}: {e} | عينة: {sample}")
             continue
 
