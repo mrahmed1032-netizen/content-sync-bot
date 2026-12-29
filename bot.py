@@ -2292,19 +2292,17 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
                 json={
                     "model": model_id,
                     "temperature": 0.2,
-                    "max_tokens": 2048,
-                    "reasoning": {"effort": "none"},
+                    "max_tokens": 1500,
                     "messages": [
                         {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_content},
-                        {"role": "assistant", "content": "{"}
+                        {"role": "user", "content": user_content}
                     ]
                 },
                 timeout=45
             )
-            if res.status_code in (400, 404):
+            if res.status_code != 200:
+                print(f"خطأ من OpenRouter ({res.status_code}): {res.text[:250]}")
                 continue
-            res.raise_for_status()
             resp_json = res.json()
             usage = resp_json.get("usage", {})
             in_tok = usage.get("prompt_tokens", 0)
@@ -2313,10 +2311,11 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             print(f"رئيس التحرير ({model_id}) | التوكن: {in_tok} إدخال / {out_tok} إخراج | التكلفة التقديرية: ${est_cost:.5f}")
 
             raw_reply = (resp_json["choices"][0]["message"].get("content") or "").strip()
-            if not raw_reply.startswith("{"):
-                raw_reply = "{" + raw_reply
+            start_idx = raw_reply.find("{")
+            if start_idx == -1:
+                raise ValueError("No JSON object found")
             try:
-                review, _ = json.JSONDecoder(strict=False).raw_decode(raw_reply)
+                review, _ = json.JSONDecoder(strict=False).raw_decode(raw_reply[start_idx:])
             except Exception as je:
                 print(f"تفاصيل رد JSON غير الصالح ({je}): {raw_reply[:250]}")
                 raise
