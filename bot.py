@@ -588,7 +588,8 @@ GEMINI_CLIENT = genai.Client(
 ) if GEMINI_API_KEY else None
 
 GEMINI_MODELS_CHAIN = [
-    "gemini-3.5-flash-lite",  # الأول والأسرع (15 طلب/دقيقة + 500 طلب/يوم)
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
 ]
 
 EXHAUSTED_MODELS = set()
@@ -644,14 +645,14 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                     print(f"النموذج ({model_name}) غير متاح لحسابك، تم تجاوزه.")
                     break
                 if "503" in err_str or "UNAVAILABLE" in err_str:
-                    if "lite" in model_name and attempt < 3:
-                        wait = 20 * (attempt + 1)
-                        print(f"النموذج ({model_name}) مزدحم، انتظار {wait} ثانية ثم إعادة المحاولة...")
-                        time.sleep(wait)
+                    if "lite" in model_name and attempt < 1:
+                        print(f"النموذج ({model_name}) مزدحم، انتظار 5 ثوانٍ ثم إعادة المحاولة...")
+                        time.sleep(5)
                         continue
                     print(f"النموذج ({model_name}) مزدحم مؤقتاً، الانتقال الفوري للنموذج التالي...")
                     time.sleep(1.5)
                     break
+
                 raise
     if all(m in EXHAUSTED_MODELS for m in chain):
         raise RuntimeError("429_DAILY_QUOTA_EXHAUSTED")
@@ -2005,7 +2006,7 @@ def generate_brand_cover():
     img.save(output_path, "WEBP", quality=85, method=6)
     return output_path
 
-def download_and_process_image(url, logo_position="none", image_id="", raw_bytes=None):
+def download_and_process_image(url, logo_position="none", image_id="", raw_bytes=None, skip_dedup=False):
     if raw_bytes:
         img_data = raw_bytes
     else:
@@ -2020,8 +2021,9 @@ def download_and_process_image(url, logo_position="none", image_id="", raw_bytes
         raise ValueError(f"دقة الصورة منخفضة ({raw_img.width}x{raw_img.height})")
 
     dhash_val = compute_dhash(raw_img)
-    if is_visual_duplicate(dhash_val, threshold=12, min_days=14):
+    if not skip_dedup and is_visual_duplicate(dhash_val, threshold=12, min_days=14):
         raise ValueError("صورة متشابهة بصرياً مع صورة منشورة خلال آخر 14 يوماً")
+
 
     w, h = raw_img.size
     pos = (logo_position or "none").lower().strip()
@@ -2057,7 +2059,7 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
             try:
                 logo_pos = ai_data.get("logo_position", "none") if ai_data else "none"
                 print(f"الترتيب 1: جاري معالجة صورة المصدر الأصلية (حالة الشعار: {logo_pos})...")
-                img = download_and_process_image(orig_image_url, logo_position=logo_pos, raw_bytes=preloaded_bytes)
+                img = download_and_process_image(orig_image_url, logo_position=logo_pos, raw_bytes=preloaded_bytes, skip_dedup=bool(preloaded_bytes))
                 save_used_image(orig_image_url)
             except Exception as e:
                 print(f"تخطي صورة المصدر ({e})، الانتقال للخيارات الاحتياطية...")
@@ -2285,7 +2287,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
                 json={
                     "model": model_id,
                     "temperature": 0.2,
-                    "response_format": {"type": "json_object"},
+                    "max_tokens": 1200,
                     "messages": [
                         {"role": "system", "content": system_prompt},
                         {"role": "user", "content": user_content}
@@ -2304,8 +2306,10 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             print(f"رئيس التحرير ({model_id}) | التوكن: {in_tok} إدخال / {out_tok} إخراج | التكلفة التقديرية: ${est_cost:.5f}")
 
             raw_reply = resp_json["choices"][0]["message"]["content"].strip()
-            raw_reply = re.sub(r"^```json\s*|\s*```$", "", raw_reply).strip()
-            review = json.loads(raw_reply)
+            m_json = re.search(r"\{[\s\S]*\}", raw_reply)
+            if not m_json:
+                raise ValueError("No JSON found")
+            review = json.loads(m_json.group(0), strict=False)
 
             if review.get("reject"):
                 return ai_data, review
