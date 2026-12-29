@@ -587,7 +587,7 @@ GEMINI_CLIENT = genai.Client(
 
 GEMINI_MODELS_CHAIN = [
     "gemini-3.5-flash-lite",  # الأول والأسرع (15 طلب/دقيقة + 500 طلب/يوم)
-    "gemini-3.6-flash",       # احتياطي سريع
+    "gemini-3-flash-preview",       # احتياطي سريع
 ]
 
 EXHAUSTED_MODELS = set()
@@ -596,9 +596,9 @@ CURRENT_ARTICLE_TOKENS = 0
 CURRENT_ARTICLE_REQUESTS = 0
 TOKEN_STATS_FILE = "token_stats.json"
 
-def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=None, image_mime="image/jpeg", skip_lite=False):
+def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=None, image_mime="image/jpeg", skip_lite=False, model_chain=None):
     global LAST_MODEL_USED, CURRENT_ARTICLE_TOKENS, CURRENT_ARTICLE_REQUESTS
-    chain = list(GEMINI_MODELS_CHAIN)
+    chain = list(model_chain or GEMINI_MODELS_CHAIN)
     if image_bytes and not skip_lite:
         chain = [m for m in chain if "lite" in m] + [m for m in chain if "lite" not in m]
     elif skip_lite:
@@ -735,12 +735,12 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
             "    \"custom_slug\": \"4 إلى 6 كلمات عربية مفتاحية ذات سياق ومعنى واضح تعبر عن الحدث بالكامل (مفصولة بشرطة -)\",\n"
             "    \"focus_keyword\": \"كلمتان محوريتان أساسيتان من العنوان الجديد (مثال: صفقة أسلحة، ميكل أرتيتا، قصة شعر)\",\n"
             "    \"key_takeaways\": [\"نقطة تلخيصية أولى سريعة ومشوقة\", \"نقطة تلخيصية ثانية مركزة\", \"نقطة تلخيصية ثالثة بأهم نتيجة أو تفصيل\"],\n"
-            "    \"html_content\": \"محتوى المقال الكامل المنسق بوسوم <h2> و <p> بأسلوب صحفي طبيعي دون حذف أي جزء من المصدر، مع تضمين عبارة focus_keyword بشكل طبيعي 3 إلى 4 مرات في الفقرة الأولى وفي أحد العناوين الفرعية <h2> وداخل النص\",\n"
+            "    \"html_content\": \"محتوى المقال الكامل المنسق بوسوم <h2> و <p> بأسلوب صحفي طبيعي دون حذف أي جزء من المصدر، دون حشر focus_keyword\",\n"
             "    \"meta_description\": \"ملخص جذاب للخبر في 135-155 حرفاً يتضمن focus_keyword\",\n"
             "    \"tags\": [\"وسم 1\", \"وسم 2\", \"وسم 3\", \"وسم 4\", \"وسم 5\"],\n"
             "    \"poll_question\": \"سؤال استطلاع رأي قصير مرتبط بالخبر؟\",\n"
             "    \"poll_options\": [\"الخيار الأول\", \"الخيار الثاني\", \"الخيار الثالث\"],\n"
-            "    \"image_alt\": \"وصف بصري عربي دقيق لما يظهر في الصورة مع ربطه بعبارة focus_keyword بشكل طبيعي\",\n"
+            "    \"image_alt\": \"وصف بصري عربي دقيق لما يظهر في الصورة\",\n"
             "    \"image_query_primary\": \"2-3 concrete english keywords for stock photo\",\n"
             "    \"image_query_fallback\": \"2 broader english keywords\"\n"
             "}"
@@ -786,7 +786,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "4. **البنية والسرد:** ادخل في صلب الموضوع من أول جملة دون مقدمات تعريفية. حاكِ تفاوت أطوال الفقرات في المصدر. إذا خلا المصدر من العناوين الفرعية وكان طويلاً، قسّمه بـ 2 إلى 4 عناوين <h2> غنية بالكلمات المفتاحية. وإذا كان قائمة مرقمة، اسردها بالتسلسل الكامل دون حذف.\n"
         "5. **الاقتباسات والخاتمة:** انسب التصريحات صراحة لأصحابها ولا تقسّم الاقتباس على فقرتين. لا تنقل تشبيهات الكاتب ونكاته الخاصة. أنهِ المقال بآخر معلومة واقعية دون فقرة تلخيصية أو سؤال للقارئ (وإذا كان العنوان سؤالاً، أجب عنه في الخاتمة من واقع المصدر).\n"
         "6. **ممنوعات الأسلوب:** استخدم مفردات صحفية يومية بسيطة. يُمنع منعاً باتاً استخدام صفات المبالغة (مذهلة، فائقة، مثالية، ساحرة، رائدة، متكاملة، جبارة، مبتكرة، استثنائية) أو القوالب الجاهزة (في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه).\n"
-        "7. **الكلمة المفتاحية (SEO):** اختر focus_keyword عبارة من كلمتين أو 3 كلمات متتالية تُنسخ حرفياً من new_title (اسم شخص أو جهة مع فعل أو اسم آخر)، واكتبها بالحروف نفسها تماماً دون أي تغيير في الترتيب أو اللواحق في: أول جملة من أول فقرة، وأول نقطة من key_takeaways، وعنوان فرعي <h2> واحد على الأقل، ومرة إضافية داخل المتن، وفي meta_description، وفي image_alt. وتبدأ custom_slug بكلمات focus_keyword نفسها.\n"
+        "7. **الكلمة المفتاحية (SEO):** اختر focus_keyword اسماً من كلمتين أو 3 (شخص أو جهة أو دولة أو موضوع) يظهر حرفياً في new_title، دون أي فعل. استعمله حيث يأتي طبيعياً فقط، ولا تحشره في جملة أو عنوان فرعي على حساب سلامة اللغة.\n"
         "7ب. **دقة الأزمنة:** لا تحوّل فعلاً مستقبلياً أو مخططاً له إلى ماضٍ أو حاضر منجز (سينفذ ليست نفّذ، ويستعد لتنفيذ ليست ينفذ)، وتأكد أن العنوان لا يوحي بحدث لم يقع بعد.\n"
         "7ج. **الاقتباسات:** لا تتجاوز 3 اقتباسات مباشرة من تصريحات المصدر ولخّص الباقي بكلماتك، وانسب التصريحات صراحة إلى مصدرها في النص (مثل: في تصريحات لسكاي سبورتس)، ولا تقسّم الاقتباس الواحد على فقرتين، واكتب الاقتباس المباشر بين علامتي « » لا بين أقواس عادية.\n"
         "7د. **الدقة:** لا تخلط بين فريق الرجال وفريق السيدات، ولا بين شخصين يحملان الاسم نفسه، ولا تنسب ترشيحاً أو تصريحاً إلى جهة غير التي ذكرها المصدر، ولا تكرر الكلمة نفسها في الجملة (مثل: تتصدر صدارة).\n"
@@ -880,46 +880,78 @@ def has_foreign_letters(ai_data):
         return True  # حروف لاتينية ملتصقة بكلمة عربية (مثل: المOUSE)
     return len(re.findall(r"[A-Za-z][A-Za-z0-9'’\-]*", body)) > 40
 
-def proofread_with_gemini(ai_data, suspects=None):
-    keys = ("new_title", "html_content", "meta_description", "poll_question", "image_alt")
+def apply_fixes(ai_data, fixes, source_text=""):
+    """يطبق أزواج (الخطأ ← الصواب) على النصوص فقط، دون لمس الوسوم أو الروابط."""
+    src = (source_text or "").translate(_AR_DIGITS)
+    soup = BeautifulSoup(ai_data.get("html_content", "") or "", "html.parser")
+    done = skipped = 0
+    for fx in fixes[:30]:
+        if not isinstance(fx, dict):
+            continue
+        old, new = str(fx.get("old") or "").strip(), str(fx.get("new") or "").strip()
+        old_n = re.findall(r"\d+", old.translate(_AR_DIGITS))
+        new_n = re.findall(r"\d+", new.translate(_AR_DIGITS))
+        if (len(old) < 3 or len(old) > 200 or not new or old == new
+                or len(new) > 1.5 * len(old) + 20
+                or any(c in old + new for c in "<>")
+                or any(n not in old_n and n not in src for n in new_n)
+                or any(n not in new_n and n in src for n in old_n)
+                or (re.search(r"[A-Za-z]", new) and not re.search(r"[A-Za-z]", old))):
+            skipped += 1
+            continue
+        pat = re.compile(r"(?<![\w\u064B-\u0652])" + re.escape(old) + r"(?![\w\u064B-\u0652])")
+        hits = 0
+        for node in list(soup.find_all(string=True)):
+            text, n = pat.subn(lambda m: new, str(node))
+            if n and type(node).__name__ == "NavigableString":
+                node.replace_with(text)
+                hits += n
+        for key in ("new_title", "meta_description", "image_alt", "poll_question"):
+            if isinstance(ai_data.get(key), str):
+                ai_data[key], n = pat.subn(lambda m: new, ai_data[key])
+                hits += n
+        if isinstance(ai_data.get("key_takeaways"), list):
+            items = []
+            for item in ai_data["key_takeaways"]:
+                text, n = pat.subn(lambda m: new, str(item))
+                items.append(text)
+                hits += n
+            ai_data["key_takeaways"] = items
+        if hits:
+            done += 1
+            print(f"تصحيح: {old} ← {new}")
+        else:
+            skipped += 1
+    if done:
+        ai_data["html_content"] = str(soup)
+    print(f"التدقيق: طُبّق {done} تصحيحاً، وتُجوهل {skipped}.")
+    return ai_data
+
+# ترتيب نماذج المدقق وحده
+PROOFREAD_MODELS_CHAIN = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]
+
+def proofread_with_gemini(ai_data, source_text=""):
     try:
-        original = {k: ai_data.get(k, "") or "" for k in keys}
-        original["key_takeaways"] = ai_data.get("key_takeaways", [])
+        article = {k: ai_data.get(k, "") for k in ("new_title", "key_takeaways", "image_alt", "poll_question")}
+        article["text"] = BeautifulSoup(ai_data.get("html_content", "") or "", "html.parser").get_text("\n")
+        suspects = find_suspect_words(ai_data, source_text)
         hints = ""
         if suspects:
-            hints = (
-                "كلمات رشّحها القاموس الإملائي وقد تكون أخطاء (صحّحها إن كانت خطأً فعلاً، واتركها كما هي إن كانت اسماً أجنبياً معرّباً أو مصطلحاً صحيحاً):\n"
-                + "\n".join(f"- {w} | السياق: {ctx}" for w, ctx in suspects) + "\n\n"
-            )
+            hints = "كلمات قد تكون أخطاء إملائية: " + "، ".join(w for w, _ in suspects) + "\n"
         prompt = (
-            "أنت مدقق لغوي عربي محترف. دقّق النص التالي وفق هذه القائمة، وصحّح فقط ما تجده خطأً فعلاً:\n"
-            "1. الإملاء والهمزات (أ/إ/ا، ة/ه، ى/ي) والأحرف الخاطئة داخل الكلمات.\n"
-            "2. التعريف والمطابقة: (الاجتماع الأول وليس اجتماع الأول)، والعدد والمعدود (ستة أهداف وليس ستة هدفاً)، وتذكير الضمائر وتأنيثها.\n"
-            "3. الأفعال المنصوبة والمجزومة وهمزة المضارع (لن أضطر وليس لن اضطر).\n"
-            "4. العبارات الغريبة أو المترجمة حرفياً أو التي لا معنى لها: أعد صياغتها بعبارة عربية سليمة بأقل تغيير.\n"
-            "5. أي حروف لاتينية ملتصقة بكلمة عربية (مثل: المOUSE) أو فراغ خاطئ حول حرف الواو.\n"
+            "أنت مدقق لغوي ومدقق حقائق عربي. صحّح فقط:\n"
+            "1. أخطاء الإملاء والنحو، والجمل الركيكة أو التي لا معنى لها.\n"
+            "2. ما يخالف المصدر: أسماء الدول والأشخاص، نسبة التصريحات إلى قائلها، الأرقام، التواريخ، وزمن الحدث.\n"
+            "لا تغيّر ما هو صحيح، ولا تحسّن الأسلوب بلا خطأ، ولا تضف معلومات.\n"
+            "old: نسخ حرفي لأقصر عبارة من المقال تحدد الخطأ (كلمتان أو أكثر، من فقرة واحدة). new: العبارة بعد التصحيح.\n"
+            'أرجع JSON فقط: {"fixes": [{"old": "...", "new": "..."}]}\n'
             + hints +
-            "لا تغيّر المعنى ولا الأسماء ولا الأرقام ولا وسوم HTML ولا الروابط، ولا تضف أي معلومة، ولا تحذف أي جملة.\n"
-            "أرجع JSON بالمفاتيح نفسها: new_title و html_content و meta_description و poll_question و image_alt و key_takeaways.\n\n"
-            + json.dumps(original, ensure_ascii=False)
+            "\nالمصدر:\n" + (source_text or "(لا يوجد، دقّق اللغة فقط)")[:12000] +
+            "\n\nالمقال:\n" + json.dumps(article, ensure_ascii=False)
         )
-        raw_fixed = generate_json_with_fallback(prompt, temperature=0.1, top_p=0.95, skip_lite=True)
-        fixed = json.loads(raw_fixed)
-
-        for k in keys:
-            old, new = original[k], fixed[k]
-            if not isinstance(new, str) or not 0.85 * len(old) <= len(new) <= 1.15 * len(old):
-                raise ValueError(k)
-            if re.findall(r"\d+", old) != re.findall(r"\d+", new) or re.findall(r"<[^>]+>", old) != re.findall(r"<[^>]+>", new):
-                raise ValueError(k)
-
-        result = {**ai_data, **{k: fixed[k] for k in keys}}
-        if isinstance(fixed.get("key_takeaways"), list) and len(fixed["key_takeaways"]) == len(original["key_takeaways"]):
-            result["key_takeaways"] = [str(item).strip() for item in fixed["key_takeaways"]]
-
-        if has_foreign_letters(result):
-            raise ValueError("foreign letters")
-        return result
+        res = json.loads(generate_json_with_fallback(prompt, temperature=0.1, top_p=0.95, model_chain=PROOFREAD_MODELS_CHAIN))
+        print(f"المدقق: {LAST_MODEL_USED}")
+        return apply_fixes(ai_data, res.get("fixes") or [], source_text)
     except Exception as e:
         print(f"تعذر التدقيق اللغوي، سيُنشر النص الأصلي: {type(e).__name__}")
         return ai_data
@@ -1672,7 +1704,7 @@ def image_matches_query(query, text, strict=True):
         return matched >= 1
     return matched >= (1 if len(toks) == 1 else 2)
 
-def validate_and_fix_seo(ai_data):
+def validate_and_fix_seo(ai_data, source_text=""):
     ai_data = sanitize_arabic_text_and_spacing(ai_data)
 
     title = (ai_data.get("new_title") or "").strip()
@@ -1726,19 +1758,16 @@ def validate_and_fix_seo(ai_data):
 
     ai_data["image_alt"] = alt if alt else title
 
-    # الكلمة المفتاحية تُختار من النص الفعلي، ثم تُفرض مواضعها برمجياً (يطابق اختبارات Rank Math)
+    # التدقيق قبل اختيار الكلمة المفتاحية، ليُبنى السيو على النص المصحح
+    ai_data = proofread_with_gemini(ai_data, source_text)
+    title = (ai_data.get("new_title") or title).strip()
+
+    # الكلمة المفتاحية تُختار من النص الفعلي دون حشرها في الجمل
     kw = pick_focus_keyword(title, ai_data.get("html_content", ""), ai_data.get("focus_keyword", ""), ai_data.get("key_takeaways"))
     ai_data["focus_keyword"] = kw
     ai_data["custom_slug"] = build_kw_slug(kw, title) or build_contextual_slug(ai_data.get("custom_slug", ""), title)
 
     fails = seo_audit(ai_data, kw)
-    if "alt" in fails:
-        ai_data["image_alt"] = f"{kw}: {ai_data['image_alt']}"
-        fails.remove("alt")
-    if fails:
-        print(f"السيو: مواضع ناقصة للكلمة المفتاحية «{kw}»: {', '.join(fails)} ، جاري الإصلاح...")
-        ai_data = repair_seo_with_gemini(ai_data, kw, fails)
-        fails = seo_audit(ai_data, kw)
     ai_data["meta_description"] = build_meta_description(ai_data, kw)
 
     word_count = len(re.sub(r"<[^>]+>", " ", ai_data["html_content"]).split())
@@ -2476,7 +2505,6 @@ def main():
                 update_pipeline_state("rewritten", title=ai_data.get("new_title", ""))
                 ai_data["html_content"] = ensure_riddle_reveal(ai_data.get("html_content", ""))
                 ai_data = clean_article_language(ai_data)
-                ai_data = proofread_with_gemini(ai_data, find_suspect_words(ai_data))
                 ai_data = clean_article_language(ai_data)
                 ai_data, _ = validate_and_fix_seo(ai_data)
                 update_pipeline_state("validated", ai_data=ai_data, source_name="", use_stock_photo=True)
@@ -2627,7 +2655,6 @@ def main():
                 print("جاري التدقيق اللغوي وتنوع البنية وضبط السيو...")
                 ai_data = strip_source_from_lead(ai_data, source_name)
                 ai_data = clean_article_language(ai_data)
-                ai_data = proofread_with_gemini(ai_data, find_suspect_words(ai_data, raw_text))
                 ai_data = clean_article_language(ai_data)
                 print(f"النموذج المستخدم في آخر طلب: {LAST_MODEL_USED}")
                 if not verify_facts_against_source(raw_text, ai_data.get("html_content", "")):
@@ -2635,7 +2662,7 @@ def main():
                     save_posted_url(link)
                     continue
 
-                ai_data, seo_score = validate_and_fix_seo(ai_data)
+                ai_data, seo_score = validate_and_fix_seo(ai_data, raw_text)
 
                 update_pipeline_state(
                     "validated",
