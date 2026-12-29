@@ -1104,6 +1104,7 @@ def clean_plain_arabic(t):
     t = re.sub(r"\s+([،؛؟!])", r"\1", t)
     t = re.sub(rf"([،؛])(?=[{AR_L}])", r"\1 ", t)
     t = re.sub(r"[ \t]{2,}", " ", t)
+    t = re.sub(rf"(?<![{AR_L}])(هدف|دولي|عالمي|محلي|رسمي|سنوي|شهري|يومي|مباشر|سريع|كبير|جديد|هام|مهم|سابق|لاحق|أول|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)ا(?![{AR_L}])", r"\1اً", t)
     return normalize_arabic_spelling(t)
 
 def clean_html_text_nodes(html):
@@ -2265,9 +2266,9 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
         "أنت رئيس تحرير ومصحح لغوي ومدير فني محترف في موقع إخباري عربي.\n"
         "مهمتك مراجعة المسودة العربية ومقارنتها بالنص الأصلي وفحص الصورة المرفقة بصرياً قبل النشر النهائي:\n"
         "1. التحقيق ومطابقة الحقائق: صحّح أي خطأ في الأرقام، التواريخ، الأسماء المعربة، نسبة التصريحات لقائلها، أو الأزمنة (عدم تحويل حدث مستقبلي إلى ماضٍ).\n"
-        "2. التلميع اللغوي والأسلوب الصحفي: أزل أي ركاكة ناتجة عن الترجمة الحرفية، امنع تكرار الكلمات في الجملة الواحدة، وأصلح الإملاء والنحو.\n"
+        "2. التلميع اللغوي والأسلوب الصحفي: أزل أي ركاكة ناتجة عن الترجمة الحرفية، امنع تكرار الكلمات في الجملة الواحدة، وأصلح الإملاء والنحو وتنوين النصب (مثل: هدفاً، دولياً)، ويُمنع وضع علامات تنصيص « » حول أسماء المصادر والجهات الإعلامية.\n"
         "3. مراجعة الروابط الداخلية الموجودة (existing_internal_links): افحص سياق كل رابط؛ إذا كان سليماً أبقِ نص الرابط (anchor) كما هو؛ وإذا كان الرابط مقحماً في غير محله ضع نصه في قائمة remove_links لإزالة الرابط وإبقاء النص عادياً.\n"
-        "4. مراجعة السيو: تأكد من بقاء focus_keyword سليمة في العنوان والفقرة الأولى والوصف دون حشو، واضبط meta_description.\n"
+        "4. مراجعة السيو: تأكد من بقاء focus_keyword سليمة في العنوان والفقرة الأولى وأحد العناوين الفرعية <h2> والوصف دون حشو، واضبط meta_description.\n"
         "5. الفحص البصري للصورة (Vision): افحص الصورة المرفقة؛ إذا كانت مطابقة للخبر ونظيفة اجعل replace_image تساوي false واكتب وصفاً بصرياً عربياً دقيقاً في improved_image_alt. وإذا كانت غير مطابقة، أو عليها علامة مائية، أو غير لائقة، أو غلافاً عاماً، اجعل replace_image تساوي true واكتب في new_image_query كلمتين أو 3 بالإنجليزية للبحث عن صورة بديلة دقيقة.\n"
         "6. القرار النهائي: إذا كان المقال صالحاً اجعل reject تساوي false، وإذا كان تافهاً أو غير صالح للنشر اجعل reject تساوي true.\n"
         "مهم جداً في قائمة fixes: اكتب في old نسخاً حرفياً لأقصر عبارة تحتوي الخطأ أو الركاكة من المقال (كلمتان أو أكثر، من فقرة واحدة)، وفي new العبارة المصححة والملمّعة، دون أي وسوم HTML.\n"
@@ -2422,13 +2423,15 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
                 
 
         if primary_cat in SEC1_CATEGORY_IDS and source_name:
-            for p in soup_links.find_all("p"):
-                if source_name in p.get_text():
-                    already_bold = any(source_name in s.get_text() for s in p.find_all("strong"))
-                    if not already_bold:
-                        p_html = str(p).replace(source_name, f"<strong>{source_name}</strong>", 1)
-                        p.replace_with(BeautifulSoup(p_html, "html.parser"))
-                    break
+         for p in soup_links.find_all("p"):
+             if source_name in p.get_text():
+                 already_bold = any(source_name in s.get_text() for s in p.find_all("strong"))
+                 if not already_bold:
+                     p_html = str(p).replace(f"«{source_name}»", source_name).replace(f"« {source_name} »", source_name)
+                     p_html = p_html.replace(source_name, f"<strong>{source_name}</strong>", 1)
+                     p.replace_with(BeautifulSoup(p_html, "html.parser"))
+                 break
+
 
         ai_data["html_content"] = str(soup_links)
 
