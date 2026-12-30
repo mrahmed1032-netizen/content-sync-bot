@@ -2155,8 +2155,13 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
                         print(f"تخطي صورة {src_type}: {e}")
 
         if img is None:
-            print("الترتيب 3: توليد الغلاف الرسمي كخيار أخير...")
-            img = Image.open(generate_brand_cover()).convert("RGB")
+            cat_id_now = ai_data.get("_cat_id") if isinstance(ai_data, dict) else None
+            if cat_id_now in (985, 128, 129):
+                print("الترتيب 3: توليد الغلاف الرسمي كخيار أخير للأخبار...")
+                img = Image.open(generate_brand_cover()).convert("RGB")
+            else:
+                print("لم يتم العثور على صورة حقيقية مناسبة، تم إلغاء تجهيز الصورة لتخطي المقال.")
+                return None
 
 
         webp_io = BytesIO()
@@ -3085,6 +3090,7 @@ def main():
 
 
                 print("جاري تجهيز الصورة المبدئية في الذاكرة بمقاس 1200x675 WebP...")
+                ai_data["_cat_id"] = category["id"]
                 img_alt = ai_data.get("image_alt") or ai_data["new_title"]
                 preview_webp = prepare_and_upload_image(
                     orig_image_url=orig_image_url,
@@ -3095,6 +3101,9 @@ def main():
                     preloaded_bytes=vision_bytes,
                     return_bytes_only=True
                 )
+                if not isinstance(preview_webp, bytes):
+                    print("تم تخطي المقال لعدم توفر صورة حقيقية مناسبة للقسم.")
+                    continue
 
                 # إضافة الروابط الداخلية في الذاكرة قبل عرض المقال على رئيس التحرير
                 if ai_data.get("html_content") and category["id"] != PUZZLE_CATEGORY_ID:
@@ -3149,10 +3158,16 @@ def main():
                         print("الصورة البديلة لم تجتز الفحص، سيُستخدم الغلاف الرسمي.")
                         preview_webp = None
                     if not preview_webp or not ai_data.get("_img_source"):
-                        ai_data["_img_source"] = None
-                        with open(generate_brand_cover(), "rb") as f:
-                            preview_webp = f.read()
-                        img_alt = ai_data["image_alt"] = ai_data["new_title"]
+                        if category["id"] in (985, 128, 129):
+                            ai_data["_img_source"] = None
+                            with open(generate_brand_cover(), "rb") as f:
+                                preview_webp = f.read()
+                            img_alt = ai_data["image_alt"] = ai_data["new_title"]
+                        else:
+                            print("تعذر العثور على صورة بديلة مناسبة للقسم، تم تخطي المقال.")
+                            continue
+
+
 
                 if not isinstance(preview_webp, bytes):
                     print("تعذر تجهيز الصورة، تم تخطي المقال.")
