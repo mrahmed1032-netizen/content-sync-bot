@@ -1250,7 +1250,9 @@ def strip_source_from_lead(ai_data, source_name):
     if not names or source_name == "مصادر إعلامية":
         return ai_data
     ai_data["_src_names"] = names
-    has_src = lambda t: any(n in (t or "") for n in names)
+    _core_names = [_norm(re.sub(r"\b(?:صحيفة|موقع|شبكة|قناة|مجلة|وكالة|هيئة|إذاعة)\s+", "", n)).replace("ال", "") for n in names]
+    has_src = lambda t: any(n in (t or "") for n in names) or any(len(cn) >= 4 and cn in _norm(t or "").replace("ال", "") for cn in _core_names)
+
 
     for k in ("new_title", "meta_description"):
         v = ai_data.get(k)
@@ -1374,7 +1376,7 @@ def pick_focus_keyword(title, html, model_kw="", takeaways=None, recent_titles=N
             g = toks[i:i + n]
             if g[0].startswith("و") and len(g[0]) >= 4 and not g[0].startswith("وا"):
                 continue
-            if any(_canon(x) in _STOP_CANON or _canon(x) in _VERB_TOKENS or re.match(r"^[يتنأ][ا-ي]{4,}(?:ان|ون|ين)$", _norm(x)) for x in g):
+            if any(_canon(x) in _STOP_CANON or _canon(x) in _VERB_TOKENS or re.match(r"^[يتنأ][ا-ي]{4,}(?:ان|ون|ين)$", _norm(x)) or re.match(r"^[لب][ا-ي]{3,}(?:ها|هم|هما|هن|ه)$", _norm(x)) for x in g):
                 continue
 
             if any(len(x) < 2 for x in g) or g[0].isdigit() or g[-1].isdigit():
@@ -1452,7 +1454,7 @@ def build_kw_slug(kw, title, max_encoded=185, max_words=5):
         else:
             out.pop()
     _EXTRA_END_VERBS = {_canon(v) for v in ("يدير", "تدير", "يطلق", "تطلق", "يبدأ", "تبدأ", "يحقق", "تحقق", "يسجل", "تسجل", "يفتح", "تفتح", "يغلق", "تغلق", "يرفع", "ترفع", "يخفض", "تخفض", "يحذر", "تحذر", "يهدد", "تهدد", "يواصل", "تواصل", "يستعد", "تستعد", "يواجه", "تواجه", "يعلن", "تعلن", "يكشف", "تكشف")}
-    while len(out) > 2 and (out[-1] in _SLUG_BAD_END or (out[-1].isdigit() and out[-1] not in k) or (len(out) > 3 and out[-1] not in k and (_canon(out[-1]) in _VERB_TOKENS or _canon(out[-1]) in _EXTRA_END_VERBS))):
+    while len(out) > 2 and (out[-1] in _SLUG_BAD_END or (out[-1].isdigit() and out[-1] not in k) or (len(out) > 3 and out[-1] not in k and (_canon(out[-1]) in _VERB_TOKENS or _canon(out[-1]) in _EXTRA_END_VERBS or re.match(r"^ل[ا-ي]{3,}(?:ها|هم|هما|هن|ه)$", _norm(out[-1]))))):
         out.pop()
     return "-".join(out)
 
