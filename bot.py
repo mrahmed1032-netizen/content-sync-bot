@@ -1113,7 +1113,7 @@ def clean_plain_arabic(t):
     t = re.sub(rf"(?<![{AR_L}])(هدف|دولي|عالمي|محلي|رسمي|سنوي|شهري|يومي|مباشر|سريع|كبير|جديد|هام|مهم|سابق|لاحق|أول|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)ا(?![{AR_L}\u064B-\u0652])", r"\1اً", t)
     t = re.sub(rf"'([{AR_L}][^'\n]{{1,40}})'", r"«\1»", t)
     t = re.sub(rf"(?<![{AR_L}])((?:[وفبلك])?)(فى|الذى|التى|اللاتى|اللائى)(?![{AR_L}])", lambda m: m.group(1) + m.group(2).replace("ى", "ي"), t)
-    t = re.sub(rf"([{AR_L}]{{2,}})(ائى|صرى|ربى|فنى|هلى|شيدى|غنى|سينمائى|رياضى|سياسى|اقتصادى|فلسطينى|لبنانى|سعودى|تونسى|مغربى|جزائرى|عراقى|سوري)(?![{AR_L}])", lambda m: m.group(1) + m.group(2)[:-1] + "ي", t)
+    t = re.sub(rf"(?<![{AR_L}])(?!(?:ترى|يرى|أرى|نرى|جرى|سرى|اشترى)(?![{AR_L}]))([{AR_L}]{{2,}})(ائى|صرى|ربى|فنى|هلى|شيدى|غنى|سينمائى|رياضى|سياسى|اقتصادى|فلسطينى|لبنانى|سعودى|تونسى|مغربى|جزائرى|عراقى|سورى)(?![{AR_L}])", lambda m: m.group(1) + m.group(2)[:-1] + "ي", t)
     return normalize_arabic_spelling(t)
 
 
@@ -2028,7 +2028,7 @@ def find_candidate_images(ai_data, use_stock_photo, is_sports=False):
         print(f"الترتيب 2: البحث عن صورة بديلة بالكلمات ({q})...")
         if not wiki_url:
             wiki_url = search_wikimedia_image(q, strict=is_strict)
-        if not wiki_url and use_stock_photo and not pixabay_url:
+        if not wiki_url and use_stock_photo and not is_person and not pixabay_url:
             pixabay_url, pixabay_id = search_pixabay_image(q, is_sports=is_sports, strict=is_strict)
         if wiki_url or pixabay_url:
             break
