@@ -1891,18 +1891,25 @@ def save_image_hash(dhash_str, source_url="", image_id=""):
         return
     records = load_image_hashes()
     now_ts = int(time.time())
+    cutoff_ts = now_ts - (14 * 86400)
+
+    records = [
+        r for r in records
+        if isinstance(r, dict) and r.get("ts", 0) >= cutoff_ts
+    ]
+
     records.append({
         "hash": dhash_str,
         "id": str(image_id).strip(),
         "url": "",
         "ts": now_ts
     })
-    records = records[-800:]
     try:
         with open(IMAGE_HASHES_FILE, "w", encoding="utf-8") as f:
             json.dump(records, f, ensure_ascii=False, indent=2)
     except Exception:
         pass
+
 
 def compute_dhash(image, hash_size=8):
     gray = image.convert("L").resize((hash_size + 1, hash_size), Image.Resampling.LANCZOS)
@@ -2934,6 +2941,7 @@ def select_top_trending_entries(category, posted_urls, top_n=8):
 
 
 def main():
+    global CURRENT_ARTICLE_TOKENS, CURRENT_ARTICLE_REQUESTS
     if resume_pending_article():
         return
 
