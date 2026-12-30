@@ -816,7 +816,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "    \"logo_position\": \"none\",\n"
         "    \"image_unsafe\": false,\n"
         "    \"image_has_watermark\": false,\n"
-        "    \"new_title\": \"عنوان عربي جذاب ومباشر يعكس جوهر الخبر (يُفضل بين 48-65 حرفاً) مع الرقم الحقيقي إن وجد\",\n"
+        "    \"new_title\": \"عنوان عربي صحفي قوي ومباشر يبدأ بالفاعل أو الدولة أو الحدث الرئيسي الواضح (ويُمنع البدء بكلمة نكرة مبهمة مثل: عالقون، قتلى، تقارير) بين 48 و65 حرفاً مع الرقم الحقيقي إن وجد\",\n"
         "    \"focus_keyword\": \"عبارة من 2 إلى 3 كلمات متتالية منسوخة حرفياً من new_title (انظر القاعدة 7)\",\n"
         "    \"custom_slug\": \"كلمات-focus_keyword-أولاً-ثم-2-إلى-3-كلمات-من-العنوان-مفصولة-بشرطة\",\n"
         "    \"key_takeaways\": [\"أبرز نقطة أولى لصندوق الملخص أعلى المقال\", \"أبرز نقطة ثانية\", \"أبرز نقطة ثالثة\"],\n"
@@ -2339,7 +2339,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
         "2. كشف النسخ الحرفي والتدقيق اللغوي الشامل: قارن المسودة بالنص الأصلي؛ إذا وجدت أي جملة منقولة بنسخ حرفي أو شبه حرفي من المصدر، أعد صياغتها فوراً بأسلوب صحفي بديل رفيع داخل fixes لمنع تكرار المحتوى. كما أصلح الركاكة والإملاء والنحو وتنوين النصب وعلامات الترقيم، ووحّد الياء المتطرفة المنقوطة (في، الذي، التي، السينمائي، المغني) بدلاً من (ى) غير المنقوطة، ويُمنع وضع علامات تنصيص « » حول أسماء المصادر والجهات الإعلامية.\n"
         "3. مراجعة الروابط الداخلية الموجودة (existing_internal_links): افحص سياق كل رابط؛ إذا كان سليماً أبقِ نص الرابط (anchor) كما هو؛ وإذا كان الرابط مقحماً في غير محله ضع نصه في قائمة remove_links لإزالة الرابط وإبقاء النص عادياً.\n"
         "4. مراجعة السيو: تأكد من بقاء focus_keyword سليمة في العنوان والفقرة الأولى وأحد العناوين الفرعية <h2> والوصف دون حشو، واضبط meta_description.\n"
-        "5. الفحص البصري للصورة (Vision): افحص كامل الصورة المرفقة بما في ذلك أي صور مصغرة مدمجة في الزوايا؛ إذا كانت مطابقة للخبر، محتشمة تماماً، وخالية من التقبيل والمشاهد العاطفية والحروف الخلفية المقطوعة اجعل replace_image تساوي false واكتب وصفاً بصرياً عربياً دقيقاً ومختصراً (لا يتجاوز 12 كلمة) في improved_image_alt. أما إذا أظهرت تقبيلاً، أو عناقاً حميمياً، أو ملابس جريئة، أو صورة مدمجة بها حروف مقطوعة، أو كانت غير مطابقة أو عليها علامة مائية، اجعل replace_image تساوي true واكتب في new_image_query اسم الشخصية الرئيسية بالإنجليزية فقط لجلب صورة فردية رسمية نظيفة.\n"
+        "5. الفحص البصري للصورة (Vision): افحص كامل الصورة المرفقة وزواياها بدقة بما في ذلك أي صور مصغرة مدمجة؛ إذا كانت مطابقة للخبر، محتشمة تماماً، وخالية من التقبيل والمشاهد العاطفية والحروف والأختام أو الشعارات الرسمية والعسكرية في الزوايا اجعل replace_image تساوي false واكتب وصفاً بصرياً عربياً دقيقاً ومختصراً (لا يتجاوز 12 كلمة) في improved_image_alt. أما إذا أظهرت تقبيلاً، أو عناقاً حميمياً، أو ملابس جريئة، أو صورة مدمجة بها حروف مقطوعة، أو ختماً/شعاراً في الزاوية، أو كانت غير مطابقة، اجعل replace_image تساوي true واكتب في new_image_query اسم الشخصية الرئيسية بالإنجليزية فقط لجلب صورة فردية رسمية نظيفة.\n"
         "6. القرار النهائي: إذا كان المقال صالحاً اجعل reject تساوي false، وإذا كان تافهاً أو غير صالح للنشر اجعل reject تساوي true.\n"
         "مهم جداً في قائمة fixes: أدرج جميع التصحيحات المطلوبة في المقال (حتى 25 تصحيحاً)؛ اكتب في old نسخاً حرفياً للعبارة التي تحتاج تصحيحاً من فقرة واحدة، وفي new العبارة المصححة والملمّعة بأسلوب صحفي رفيع، دون أي وسوم HTML.\n"
         "تحذير صارم: يُمنع استخدام علامة التنصيص المزدوجة (\") داخل القيم النصية؛ استعمل « » أو (') فقط، ولا تكتب أي نص خارج كائن JSON.\n"
@@ -2501,14 +2501,20 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
                 
 
         if primary_cat in SEC1_CATEGORY_IDS and source_name:
-         for p in soup_links.find_all("p"):
-             if source_name in p.get_text():
-                 already_bold = any(source_name in s.get_text() for s in p.find_all("strong"))
-                 if not already_bold:
-                     p_html = str(p).replace(f"«{source_name}»", source_name).replace(f"« {source_name} »", source_name)
-                     p_html = p_html.replace(source_name, f"<strong>{source_name}</strong>", 1)
-                     p.replace_with(BeautifulSoup(p_html, "html.parser"))
-                 break
+            for p in soup_links.find_all("p"):
+                p_str = str(p)
+                for w in source_name.split():
+                    if len(w) >= 3:
+                        p_str = p_str.replace(f"«{w}»", w).replace(f"« {w} »", w)
+                p_str = p_str.replace(f"«{source_name}»", source_name).replace(f"« {source_name} »", source_name)
+                if source_name in BeautifulSoup(p_str, "html.parser").get_text():
+                    p_soup = BeautifulSoup(p_str, "html.parser")
+                    already_bold = any(source_name in s.get_text() for s in p_soup.find_all("strong"))
+                    if not already_bold:
+                        p_str = p_str.replace(source_name, f"<strong>{source_name}</strong>", 1)
+                    p.replace_with(BeautifulSoup(p_str, "html.parser"))
+                    break
+
 
 
         ai_data["html_content"] = str(soup_links)
@@ -2630,7 +2636,8 @@ def resume_pending_article():
 def resolve_final_category(category_id, title, text):
     if category_id not in (985, 128, 129):
         return category_id
-    combined = f"{title} {text[:1200]}".lower()
+    plain_intro = _plain_text(text)[:350]
+    combined = f"{title} {plain_intro}".lower()
     arab_countries = [
         "egypt", "saudi", "uae", "emirates", "qatar", "kuwait", "bahrain", "oman",
         "jordan", "lebanon", "beirut", "syria", "damascus", "iraq", "baghdad",
