@@ -469,7 +469,9 @@ def fetch_article_data(url, summary):
         html_text = res.text
         print(f"جلب الصفحة: HTTP {res.status_code} | حجم HTML {len(html_text)} حرف")
         soup = BeautifulSoup(res.text, "html.parser")
-
+        if res.status_code == 403:
+            save_posted_url(url)
+            return "", final_url, None
         for meta_attr in ({"property": "og:image"}, {"property": "og:image:secure_url"}, {"name": "twitter:image"}):
             meta_img = soup.find("meta", attrs=meta_attr)
             if meta_img and meta_img.get("content"):
@@ -546,7 +548,12 @@ def fetch_article_data(url, summary):
 
 def is_topic_relevant(category_id, title, text):
     if _is_arabic_source(title, text):
+        if category_id == 5:
+            ar_noise = ("انفجار", "مصرع", "حادث", "سعر الدولار", "قطع المياه", "الثانوية العامة", "سكك حديد", "طقس", "التموين", "مقتل", "حريق")
+            if any(w in (title or "") for w in ar_noise):
+                return False, "خبر حوادث أو خدمات غير مرتبط بالفن والمشاهير"
         return True, "مصدر عربي معفى من فلتر الكلمات الأجنبية"
+
     rules = CATEGORY_KEYWORDS_FILTER.get(category_id)
     if not rules:
         return True, "لا توجد قيود مسبقة"
@@ -612,56 +619,68 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
     if not models:
         raise RuntimeError("429_DAILY_QUOTA_EXHAUSTED")
     last_err = None
-    for model_name in models:
-        for attempt in range(4):
-            try:
-                contents = [prompt]
-                if image_bytes:
-                    contents = [types.Part.from_bytes(data=image_bytes, mime_type=image_mime), prompt]
-                cfg = types.GenerateContentConfig(
-                    temperature=temperature,
-                    top_p=top_p,
-                    response_mime_type="application/json",
-                )
-                response = GEMINI_CLIENT.models.generate_content(model=model_name, contents=contents, config=cfg)
-                CURRENT_ARTICLE_REQUESTS += 1
-                if getattr(response, "usage_metadata", None):
-                    CURRENT_ARTICLE_TOKENS += response.usage_metadata.total_token_count or 0
-                time.sleep(2.5 if "lite" in model_name else 4.2)
-                LAST_MODEL_USED = model_name
-                return response.text
-            except Exception as e:
-                last_err = e
-                err_str = str(e)
-                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
-                    if "PerDay" in err_str or "per day" in err_str.lower():
-                        EXHAUSTED_MODELS.add(model_name)
-                        print(f"انتهت الحصة اليومية للنموذج ({model_name})، الانتقال للنموذج التالي...")
-                        break
-                    m2 = re.search(r"retry in ([\d.]+)s", err_str)
-                    wait = min(float(m2.group(1)) + 2, 65) if m2 else 20
-                    print(f"تجاوز حد الطلبات في الدقيقة، انتظار {wait:.0f} ثانية ثم إعادة المحاولة...")
-                    time.sleep(wait)
-                    continue
-                if "404" in err_str or "NOT_FOUND" in err_str:
-                    EXHAUSTED_MODELS.add(model_name)
-                    print(f"النموذج ({model_name}) غير متاح لحسابك، تم تجاوزه.")
-                    break
-                if "503" in err_str or "UNAVAILABLE" in err_str:
-                    if "lite" in model_name and attempt < 1:
-                        print(f"النموذج ({model_name}) مزدحم، انتظار 5 ثوانٍ ثم إعادة المحاولة...")
-                        time.sleep(5)
+    for outer_round in range(2):
+        models = [m for m in chain if m not in EXHAUSTED_MODELS]
+        if not models:
+            break
+        for model_name in models:
+            max_tries = 4 if "lite" in model_name else 2
+            for attempt in range(max_tries):
+                try:
+                    contents = [prompt]
+                    if image_bytes:
+                        contents = [types.Part.from_bytes(data=image_bytes, mime_type=image_mime), prompt]
+                    cfg = types.GenerateContentConfig(
+                        temperature=temperature,
+                        top_p=top_p,
+                        response_mime_type="application/json",
+                    )
+                    response = GEMINI_CLIENT.models.generate_content(model=model_name, contents=contents, config=cfg)
+                    CURRENT_ARTICLE_REQUESTS += 1
+                    if getattr(response, "usage_metadata", None):
+                        CURRENT_ARTICLE_TOKENS += response.usage_metadata.total_token_count or 0
+                    time.sleep(3.5 if "lite" in model_name else 4.5)
+                    LAST_MODEL_USED = model_name
+                    return response.text
+                except Exception as e:
+                    last_err = e
+                    err_str = str(e)
+                    if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                        if "PerDay" in err_str or "per day" in err_str.lower() or "limit: 20" in err_str:
+                            EXHAUSTED_MODELS.add(model_name)
+                            print(f"انتهت الحصة اليومية للنموذج ({model_name})، الانتقال للنموذج التالي...")
+                            break
+                        m2 = re.search(r"retry in ([\d.]+)s", err_str)
+                        wait = min(float(m2.group(1)) + 2, 65) if m2 else 20
+                        print(f"تجاوز حد الطلبات في الدقيقة، انتظار {wait:.0f} ثانية ثم إعادة المحاولة...")
+                        time.sleep(wait)
                         continue
-                    print(f"النموذج ({model_name}) مزدحم مؤقتاً، الانتقال الفوري للنموذج التالي...")
-                    time.sleep(1.5)
-                    break
+                    if "404" in err_str or "NOT_FOUND" in err_str:
+                        EXHAUSTED_MODELS.add(model_name)
+                        print(f"النموذج ({model_name}) غير متاح لحسابك، تم تجاوزه.")
+                        break
+                    if "503" in err_str or "UNAVAILABLE" in err_str:
+                        if "lite" in model_name and attempt < max_tries - 1:
+                            wait_503 = 6 * (attempt + 1)
+                            print(f"النموذج ({model_name}) مزدحم، انتظار {wait_503} ثوانٍ ثم إعادة المحاولة...")
+                            time.sleep(wait_503)
+                            continue
+                        print(f"النموذج ({model_name}) مزدحم مؤقتاً، الانتقال للنموذج التالي...")
+                        time.sleep(2)
+                        break
+                    raise
+        if any("lite" in m and m not in EXHAUSTED_MODELS for m in chain) and outer_round == 0:
+            print("النموذج الاحتياطي مستنفد يومياً؛ انتظار 15 ثانية لإعادة المحاولة على gemini-3.5-flash-lite...")
+            time.sleep(15)
+            continue
+        break
 
-                raise
     if all(m in EXHAUSTED_MODELS for m in chain):
         raise RuntimeError("429_DAILY_QUOTA_EXHAUSTED")
     if last_err:
         raise last_err
     raise RuntimeError("لا يوجد نموذج متاح")
+
 
 def log_article_token_summary():
     global CURRENT_ARTICLE_TOKENS, CURRENT_ARTICLE_REQUESTS
@@ -832,8 +851,17 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "}\n\n"
         f"### بيانات الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:14000]}"
     )
+    def _safe_load_json(raw_txt):
+
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", (raw_txt or "").strip(), flags=re.I | re.M).strip()
+        start = cleaned.find("{")
+        if start == -1:
+            raise ValueError("No JSON object")
+        obj, _ = json.JSONDecoder(strict=False).raw_decode(cleaned[start:])
+        return obj
+
     raw_json = generate_json_with_fallback(prompt, temperature=0.45, top_p=0.95, image_bytes=image_bytes, image_mime=image_mime)
-    data = json.loads(raw_json)
+    data = _safe_load_json(raw_json)
     if not data.get("skip"):
         word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
         src_words = len(content.split())
@@ -843,7 +871,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
                 + f"\n\nتنبيه هام: النص الأصلي يبلغ ({src_words} كلمة) بينما المقال الناتج قصير ({word_cnt} كلمة) وتم حذف تفاصيل مهمة منه. "
                 "أعد الكتابة مع تضمين كافة فقرات وتصريحات وأرقام النصف الثاني من المصدر بالكامل دون اختصار أو حذف."
             )
-            data = json.loads(generate_json_with_fallback(expand_prompt, temperature=0.55, top_p=0.95))
+            data = _safe_load_json(generate_json_with_fallback(expand_prompt, temperature=0.55, top_p=0.95))
 
         if _is_arabic_source(title, content):
             src_clean = _norm(re.sub(r"[^\w\u0600-\u06FF\s]", " ", content))
@@ -853,15 +881,16 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
                 src_4grams = {" ".join(src_w[i:i+4]) for i in range(len(src_w) - 3)}
                 gen_4grams = [" ".join(gen_w[i:i+4]) for i in range(len(gen_w) - 3)]
                 copy_ratio = sum(1 for g in gen_4grams if g in src_4grams) / max(len(gen_4grams), 1)
-                if copy_ratio > 0.25:
+                if copy_ratio > 0.48:
                     print(f"تنبيه: نسبة التطابق الحرفي مع المصدر العربي مرتفعة ({copy_ratio:.0%})، جاري إعادة الصياغة الجذرية...")
                     anti_copy_prompt = (
                         prompt
                         + "\n\nتحذير صارم: مسودتك السابقة نسخت جملاً كاملة من المصدر العربي! أعد كتابة المقال بأسلوب صحفي جديد كلياً، "
                         "بترتيب جمل ومفردات مختلفة تماماً بحيث لا تتطابق أي عبارة من 4 كلمات متتالية مع النص الأصلي (باستثناء الأسماء والأرقام والاقتباسات المباشرة)."
                     )
-                    data = json.loads(generate_json_with_fallback(anti_copy_prompt, temperature=0.75, top_p=0.95, skip_lite=True))
+                    data = _safe_load_json(generate_json_with_fallback(anti_copy_prompt, temperature=0.75, top_p=0.95))
     return data
+
 
 def has_foreign_letters(ai_data):
     def clean(s):
@@ -2119,7 +2148,7 @@ def download_and_process_image(url, logo_position="none", image_id="", raw_bytes
     if raw_bytes:
         img_data = raw_bytes
     else:
-        headers_dl = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+        headers_dl = {"User-Agent": "Mozilla/5.0 (compatible; MediaFetcher/1.0; +https://wikimedia.org) Python-requests"}
         res = requests.get(url, headers=headers_dl, timeout=15)
         res.raise_for_status()
         img_data = res.content
