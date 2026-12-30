@@ -1583,7 +1583,7 @@ def _build_meta_description_raw(ai_data, kw):
 # ---------------------------------------------------------
 _RECENT = {"ts": 0, "titles": []}
 
-def get_recent_titles(n=30):
+def get_recent_titles(n=100):
     if _RECENT["titles"] and time.time() - _RECENT["ts"] < 600:
         return _RECENT["titles"]
     titles = []
