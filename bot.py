@@ -2965,7 +2965,7 @@ def select_top_trending_entries(category, posted_urls, top_n=8):
     # 2. استشارة سريعة لـ Gemini لترتيب القائمة المختصرة حسب جاذبيتها للقارئ العربي
     if len(shortlist) > 1 and GEMINI_CLIENT:
         try:
-            recent_pub = get_recent_titles(20)
+            recent_pub = get_recent_titles(100)
             recent_block = ("\nآخر المقالات المنشورة في الموقع (احذف أرقام أي خبر مرشح يغطي نفس الحدث أو القصة ولو بصياغة مختلفة):\n" + "\n".join(f"- {rt}" for rt in recent_pub[:15])) if recent_pub else ""
             titles_block = "\n".join(f"{idx}. {item['title']}" for idx, item in enumerate(shortlist))
             pick_prompt = (
