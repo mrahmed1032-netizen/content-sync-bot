@@ -2558,11 +2558,12 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
 
             ai_data = apply_editorial_fixes(ai_data, review.get("fixes") or [], source_text)
 
-         if review.get("improved_image_alt"):
-             new_alt = str(review["improved_image_alt"]).strip()
-             if len(new_alt) > 125:
-                 new_alt = new_alt[:125].rsplit(" ", 1)[0]
-             ai_data["image_alt"] = new_alt
+            if review.get("improved_image_alt"):
+                new_alt = str(review["improved_image_alt"]).strip()
+                if len(new_alt) > 125:
+                    new_alt = new_alt[:125].rsplit(" ", 1)[0]
+                ai_data["image_alt"] = new_alt
+
 
 
             return ai_data, review
