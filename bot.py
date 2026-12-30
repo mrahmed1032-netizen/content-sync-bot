@@ -1877,7 +1877,7 @@ def hamming_distance(hash1, hash2):
     except Exception:
         return 64
 
-def is_visual_duplicate(dhash_str, threshold=12, min_days=14):
+def is_visual_duplicate(dhash_str, threshold=5, min_days=5):
     records = load_image_hashes()
     now_ts = int(time.time())
     min_seconds = min_days * 86400
