@@ -259,9 +259,9 @@ CATEGORY_KEYWORDS_FILTER = {
         "exclude": ["recipe", "obituary", "funeral", "airstrike", "war"]
     },
     989: {
-        "include": ["recipe", "cook", "cooking", "bake", "baking", "ingredients", "dish", "meal", "dinner", "lunch", "breakfast", "dessert", "cake", "chicken", "pasta", "salad", "sauce", "وصفة", "طبخ", "مقادير", "تحضير", "طبق", "حلويات"],
-        "exclude": ["election", "airstrike", "war", "firmware", "soccer"]
-    },
+      "include": ["recipe", "cook", "cooking", "bake", "baking", "ingredients", "dish", "meal", "dinner", "lunch", "breakfast", "dessert", "cake", "chicken", "pasta", "salad", "sauce", "وصفة", "طبخ", "مقادير", "تحضير", "طبق", "حلويات"],
+      "exclude": ["election", "airstrike", "war", "firmware", "soccer"]
+  },
     1: {
         "include": [],
         "exclude": ["recipe", "ingredients", "tablespoon", "teaspoon", "bake", "preheat", "oven", "horoscope", "zodiac", "crossword", "gift", "gifts", "advent calendar", "under $"]
