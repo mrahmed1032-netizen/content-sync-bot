@@ -3014,6 +3014,9 @@ def main():
                 update_pipeline_state("image_ready", media_id=media_id)
 
                 update_pipeline_state("publishing")
+                if not media_id:
+                    print("تعذر رفع الصورة، تم تخطي نشر المقال لتجنب النشر بدون صورة بارزة.")
+                    continue
                 print("جاري إنشاء وربط الوسوم (Tags)...")
                 tag_ids = get_or_create_tags(ai_data.get("tags", []))
 
