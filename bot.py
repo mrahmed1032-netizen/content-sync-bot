@@ -813,7 +813,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "1. **الشمولية وإعادة الصياغة الجذرية (ممنوع التلخيص وممنوع النسخ الحرفي):** انقل **100% من الحقائق والتفاصيل والتحديثات والاقتباسات** الواردة في المصدر من أول سطر إلى آخر سطر دون حذف أي فقرة أو تصريح، ولكن **أعد صياغة كل جملة بأسلوبك الصحفي الخاص** عبر تغيير التراكيب وبناء الجمل والمرادفات بحيث لا تتطابق أي جملة حرفياً مع المصدر الأصلي.\n"
         "2. **الدقة ومنع الهلوسة:** انقل كل رقم وتاريخ واسم ومؤشر زمني محدد (مثل: الأحد، الثلاثاء، الأسبوع الماضي، خلال الأسابيع المقبلة) كما ورد تماماً دون استبداله بكلمات عامة مثل قريباً أو مؤخراً، ودون حسابات جديدة أو تخمين. إذا ذكر العنوان عدداً معيناً (مثل: 4 مهارات أو 5 خطوات) التزم بذكر جميع العناصر كاملة بنفس العدد دون حذف أي نقطة. لا تضف أي معلومة أو رأي أو ردود فعل غير موجودة في المصدر.\n"
         "3. **التعريب والأرقام الحسابية:** اكتب جميع الأرقام والنسب والأحجام والمدد الزمنية بالأرقام الحسابية الواضحة (مثل: 11 دقيقة، 321 كيلوبايت، 3.5 ميغابايت، 16 بت) ويُمنع منعاً باتاً كتابة الأرقام بالحروف. عرّب الأسماء الأجنبية مع وضع الاسم الإنجليزي بين قوسين عند أول ذكر للشركات والأدوات والتطبيقات والنماذج التقنية فقط (مثل: كلود كود (Claude Code)، ويندوز 11 (Windows 11))، ويُمنع وضع أسماء الشهور أو الأيام أو الصفات العامة بالإنجليزية بين قوسين. ترجم المصطلحات بمكافئها العربي مثل: (ranking title = لقب في بطولات التصنيف، chronological age = العمر الزمني، longevity = طول العمر، local time = بتوقيت المدينة المذكورة).\n"
-        "4. **البنية والسرد:** ادخل في صلب الموضوع من أول جملة دون مقدمات تعريفية. حاكِ تفاوت أطوال الفقرات في المصدر. إذا خلا المصدر من العناوين الفرعية وكان طويلاً، قسّمه بـ 2 إلى 4 عناوين <h2> غنية بالكلمات المفتاحية. وإذا كان قائمة مرقمة، اسردها بالتسلسل الكامل دون حذف.\n"
+        "4. **البنية والسرد:** ادخل في صلب الموضوع من أول جملة دون مقدمات تعريفية، واذكر الاسم الكامل للشخصية أو الدولة المحورية في الجملة الأولى من الفقرة الأولى صراحةً. حاكِ تفاوت أطوال الفقرات في المصدر. إذا خلا المصدر من العناوين الفرعية وكان طويلاً، قسّمه بـ 2 إلى 4 عناوين <h2> محددة تضم اسم الشخصية أو الدولة. وإذا كان قائمة مرقمة، اسردها بالتسلسل الكامل دون حذف.\n"
         "5. **الاقتباسات والخاتمة:** انسب التصريحات صراحة لأصحابها ولا تقسّم الاقتباس على فقرتين. لا تنقل تشبيهات الكاتب ونكاته الخاصة. أنهِ المقال بآخر معلومة واقعية دون فقرة تلخيصية أو سؤال للقارئ (وإذا كان العنوان سؤالاً، أجب عنه في الخاتمة من واقع المصدر).\n"
         "6. **ممنوعات الأسلوب:** استخدم مفردات صحفية يومية بسيطة. يُمنع منعاً باتاً استخدام صفات المبالغة (مذهلة، فائقة، مثالية، ساحرة، رائدة، متكاملة، جبارة، مبتكرة، استثنائية) أو القوالب الجاهزة (في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه).\n"
         "7. **الكلمة المفتاحية (SEO):** اختر focus_keyword اسماً من كلمتين أو 3 (شخص أو جهة أو دولة أو موضوع) يظهر حرفياً في new_title، دون أي فعل. استعمله حيث يأتي طبيعياً فقط، ولا تحشره في جملة أو عنوان فرعي على حساب سلامة اللغة.\n"
@@ -1147,6 +1147,9 @@ def clean_plain_arabic(t):
     t = re.sub(rf"'([{AR_L}][^'\n]{{1,40}})'", r"«\1»", t)
     t = re.sub(rf"(?<![{AR_L}])((?:[وفبلك])?)(فى|الذى|التى|اللاتى|اللائى)(?![{AR_L}])", lambda m: m.group(1) + m.group(2).replace("ى", "ي"), t)
     t = re.sub(rf"(?<![{AR_L}])(?!(?:ترى|يرى|أرى|نرى|جرى|سرى|اشترى)(?![{AR_L}]))([{AR_L}]{{2,}})(ائى|صرى|ربى|فنى|هلى|شيدى|غنى|سينمائى|رياضى|سياسى|اقتصادى|فلسطينى|لبنانى|سعودى|تونسى|مغربى|جزائرى|عراقى|سورى)(?![{AR_L}])", lambda m: m.group(1) + m.group(2)[:-1] + "ي", t)
+    t = re.sub(rf"(?<![{AR_L}])([{AR_L}]{{3,}})\s+\1(?![{AR_L}])", r"\1", t)
+    # إزالة المسافة قبل الفاصلة العربية أو الإنجليزية
+    t = re.sub(r"\s+([،,؛؟!.])", r"\1", t)
     return normalize_arabic_spelling(t)
 
 
@@ -1390,8 +1393,9 @@ def pick_focus_keyword(title, html, model_kw="", takeaways=None, recent_titles=N
                 continue
             # خصم نقاط إذا تكررت العبارة كثيراً في عناوين الموقع الأخيرة لتجنب تنافس الكلمات المفتاحية
             prev_hits = used_kw_pool.count(norm_ph)
-            repeat_penalty = prev_hits * 18
-            score = occ * 12 + (2 if i == 0 else 0) + n + (6 if norm_ph == mk else 0) - repeat_penalty
+            repeat_penalty = min(prev_hits * 4, 12)
+            position_bonus = 15 if i == 0 else (6 if i == 1 else 0)
+            score = occ * 10 + position_bonus + n + (8 if norm_ph == mk else 0) - repeat_penalty
             cands[phrase] = max(cands.get(phrase, -999), score)
     if cands:
         best = max(cands.items(), key=lambda kv: kv[1])[0].split()
@@ -1439,9 +1443,13 @@ def build_kw_slug(kw, title, max_encoded=185, max_words=5):
 
     pos = next((i for i in range(len(words) - len(k) + 1) if words[i:i + len(k)] == k), None)
     if k and pos is not None:
-        start = max(0, pos + len(k) - max_words)
-        out = words[start:start + max_words]
-        first = pos - start
+        if pos <= 3:
+            out = words[:max_words]
+            first = pos
+        else:
+            start = max(0, pos + len(k) - max_words)
+            out = words[start:start + max_words]
+            first = pos - start
     else:
         out = (k + [w for w in words if w not in k])[:max_words]
         first = 0
@@ -1457,6 +1465,7 @@ def build_kw_slug(kw, title, max_encoded=185, max_words=5):
     while len(out) > 2 and (out[-1] in _SLUG_BAD_END or (out[-1].isdigit() and out[-1] not in k) or (len(out) > 3 and out[-1] not in k and (_canon(out[-1]) in _VERB_TOKENS or _canon(out[-1]) in _EXTRA_END_VERBS or re.match(r"^ل[ا-ي]{3,}(?:ها|هم|هما|هن|ه)$", _norm(out[-1]))))):
         out.pop()
     return "-".join(out)
+
 
 
 def seo_audit(ai_data, kw):
@@ -2352,6 +2361,13 @@ def refresh_seo(ai_data, recent_titles=None, suggested_meta=""):
                             ai_data.get("key_takeaways"), recent_titles=recent_titles)
     ai_data["focus_keyword"] = kw
     ai_data["custom_slug"] = build_kw_slug(kw, title) or build_contextual_slug("", title)
+
+    fails = seo_audit(ai_data, kw)
+    if fails and GEMINI_CLIENT:
+        critical_fails = [f for f in fails if f in ("first_p", "h2", "alt", "takeaway")]
+        if critical_fails:
+            ai_data = repair_seo_with_gemini(ai_data, kw, critical_fails)
+
     meta = (suggested_meta or "").strip()
     names = ai_data.get("_src_names") or []
     plain = title + " " + _plain_text(ai_data.get("html_content", ""))
@@ -2360,9 +2376,11 @@ def refresh_seo(ai_data, recent_titles=None, suggested_meta=""):
         ai_data["meta_description"] = meta
     else:
         ai_data["meta_description"] = build_meta_description(ai_data, kw)
+
     fails = seo_audit(ai_data, kw)
     print(f"السيو بعد التدقيق: {kw} | نواقص: {fails or 'لا شيء'}")
     return ai_data
+
 
 def _blocks_for_review(soup):
     """نص المقال مع وسم نوع كل فقرة، دون كسر السطر عند الروابط."""
