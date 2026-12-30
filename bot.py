@@ -1560,17 +1560,18 @@ def ensure_riddle_reveal(html):
 
 
 def looks_like_duplicate_event(new_title, recent_titles):
-    """يعتبر الخبر مكرراً إن شارك عنواناً حديثاً في 3 كلمات جوهرية أو نصف كلماته."""
+    """يعتبر الخبر مكرراً إن شارك عنواناً حديثاً في كلمتين محوريتين على الأقل أو 40% من كلماته."""
     cur = _tokset(new_title)
-    if len(cur) < 3:
+    if len(cur) < 2:
         return False
     for t in recent_titles or []:
         other = _tokset(t)
         shared = cur & other
         union = cur | other
-        if len(shared) >= 3 or (union and len(shared) / len(union) >= 0.5):
+        if len(shared) >= 2 or (union and len(shared) / len(union) >= 0.40):
             return True
     return False
+
 
 # ---------------------------------------------------------
 # 5) روابط داخلية ذكية برمجياً (الرابط يؤخذ من قاعدة البيانات لا من النموذج)
@@ -2703,14 +2704,17 @@ def select_top_trending_entries(category, posted_urls, top_n=8):
     # 2. استشارة سريعة لـ Gemini لترتيب القائمة المختصرة حسب جاذبيتها للقارئ العربي
     if len(shortlist) > 1 and GEMINI_CLIENT:
         try:
+            recent_pub = get_recent_titles(20)
+            recent_block = ("\nآخر المقالات المنشورة في الموقع (احذف أرقام أي خبر مرشح يغطي نفس الحدث أو القصة ولو بصياغة مختلفة):\n" + "\n".join(f"- {rt}" for rt in recent_pub[:15])) if recent_pub else ""
             titles_block = "\n".join(f"{idx}. {item['title']}" for idx, item in enumerate(shortlist))
             pick_prompt = (
                 f"أنت رئيس تحرير موقع إخباري عربي لقسم ({category['name']}). "
-                "رتّب أرقام العناوين التالية من الأقوى والأكثر إثارة لاهتمام القارئ العربي والأعلى بحثاً إلى الأقل، "
-                "واستبعد أي خبر محلي ضيق أو غير مهم.\n"
+                "رتّب أرقام العناوين المرشحة التالية من الأقوى والأكثر إثارة لاهتمام القارئ العربي إلى الأقل، "
+                "واستبعد تماماً أي خبر محلي ضيق أو مكرر لحدث منشور مؤخراً.\n"
                 "أرجع JSON فقط بهذا الشكل: {\"ranked_indices\": [2, 0, 1]}\n\n"
-                + titles_block
+                + titles_block + recent_block
             )
+
             res_json = json.loads(generate_json_with_fallback(pick_prompt, temperature=0.2, top_p=0.9))
             ranked = res_json.get("ranked_indices", [])
             ordered = []
