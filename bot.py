@@ -792,7 +792,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         f"{lead_source_rule}\n"
         "1. **الشمولية وإعادة الصياغة الجذرية (ممنوع التلخيص وممنوع النسخ الحرفي):** انقل **100% من الحقائق والتفاصيل والتحديثات والاقتباسات** الواردة في المصدر من أول سطر إلى آخر سطر دون حذف أي فقرة أو تصريح، ولكن **أعد صياغة كل جملة بأسلوبك الصحفي الخاص** عبر تغيير التراكيب وبناء الجمل والمرادفات بحيث لا تتطابق أي جملة حرفياً مع المصدر الأصلي.\n"
         "2. **الدقة ومنع الهلوسة:** انقل كل رقم وتاريخ واسم ومؤشر زمني محدد (مثل: الأحد، الثلاثاء، الأسبوع الماضي، خلال الأسابيع المقبلة) كما ورد تماماً دون استبداله بكلمات عامة مثل قريباً أو مؤخراً، ودون حسابات جديدة أو تخمين. إذا ذكر العنوان عدداً معيناً (مثل: 4 مهارات أو 5 خطوات) التزم بذكر جميع العناصر كاملة بنفس العدد دون حذف أي نقطة. لا تضف أي معلومة أو رأي أو ردود فعل غير موجودة في المصدر.\n"
-        "3. **التعريب والأرقام الحسابية:** اكتب جميع الأرقام والنسب والأحجام والمدد الزمنية بالأرقام الحسابية الواضحة (مثل: 11 دقيقة، 321 كيلوبايت، 3.5 ميغابايت، 16 بت) ويُمنع منعاً باتاً كتابة الأرقام بالحروف. عرّب الأسماء الأجنبية مع وضع الاسم الإنجليزي بين قوسين عند أول ذكر للشركات والأدوات والتطبيقات والنماذج التقنية (مثل: كلود كود (Claude Code)، ويندوز 11 (Windows 11)). ترجم المصطلحات بمكافئها العربي مثل: (ranking title = لقب في بطولات التصنيف، chronological age = العمر الزمني، longevity = طول العمر، local time = بتوقيت المدينة المذكورة).\n"
+        "3. **التعريب والأرقام الحسابية:** اكتب جميع الأرقام والنسب والأحجام والمدد الزمنية بالأرقام الحسابية الواضحة (مثل: 11 دقيقة، 321 كيلوبايت، 3.5 ميغابايت، 16 بت) ويُمنع منعاً باتاً كتابة الأرقام بالحروف. عرّب الأسماء الأجنبية مع وضع الاسم الإنجليزي بين قوسين عند أول ذكر للشركات والأدوات والتطبيقات والنماذج التقنية فقط (مثل: كلود كود (Claude Code)، ويندوز 11 (Windows 11))، ويُمنع وضع أسماء الشهور أو الأيام أو الصفات العامة بالإنجليزية بين قوسين. ترجم المصطلحات بمكافئها العربي مثل: (ranking title = لقب في بطولات التصنيف، chronological age = العمر الزمني، longevity = طول العمر، local time = بتوقيت المدينة المذكورة).\n"
         "4. **البنية والسرد:** ادخل في صلب الموضوع من أول جملة دون مقدمات تعريفية. حاكِ تفاوت أطوال الفقرات في المصدر. إذا خلا المصدر من العناوين الفرعية وكان طويلاً، قسّمه بـ 2 إلى 4 عناوين <h2> غنية بالكلمات المفتاحية. وإذا كان قائمة مرقمة، اسردها بالتسلسل الكامل دون حذف.\n"
         "5. **الاقتباسات والخاتمة:** انسب التصريحات صراحة لأصحابها ولا تقسّم الاقتباس على فقرتين. لا تنقل تشبيهات الكاتب ونكاته الخاصة. أنهِ المقال بآخر معلومة واقعية دون فقرة تلخيصية أو سؤال للقارئ (وإذا كان العنوان سؤالاً، أجب عنه في الخاتمة من واقع المصدر).\n"
         "6. **ممنوعات الأسلوب:** استخدم مفردات صحفية يومية بسيطة. يُمنع منعاً باتاً استخدام صفات المبالغة (مذهلة، فائقة، مثالية، ساحرة، رائدة، متكاملة، جبارة، مبتكرة، استثنائية) أو القوالب الجاهزة (في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه).\n"
@@ -2056,7 +2056,7 @@ def generate_brand_cover():
     img.save(output_path, "WEBP", quality=85, method=6)
     return output_path
 
-def download_and_process_image(url, logo_position="none", image_id="", raw_bytes=None, skip_dedup=False):
+def download_and_process_image(url, logo_position="none", image_id="", raw_bytes=None, skip_dedup=False, save_hash=True):
     if raw_bytes:
         img_data = raw_bytes
     else:
@@ -2089,8 +2089,10 @@ def download_and_process_image(url, logo_position="none", image_id="", raw_bytes
 
     img = ImageOps.fit(raw_img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.22))
     img = ImageEnhance.Contrast(img).enhance(1.03)
-    save_image_hash(dhash_val, url, image_id=image_id)
+    if save_hash:
+        save_image_hash(dhash_val, url, image_id=image_id)
     return img
+
 
 def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_photo=True, is_sports=False, preloaded_bytes=None, pixabay_url=None, wiki_url=None, pixabay_id="", return_bytes_only=False):
     try:
@@ -2109,7 +2111,14 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
             try:
                 logo_pos = ai_data.get("logo_position", "none") if ai_data else "none"
                 print(f"الترتيب 1: جاري معالجة صورة المصدر الأصلية (حالة الشعار: {logo_pos})...")
-                img = download_and_process_image(orig_image_url, logo_position=logo_pos, raw_bytes=preloaded_bytes, skip_dedup=bool(preloaded_bytes))
+                img = download_and_process_image(
+                    orig_image_url,
+                    logo_position=logo_pos,
+                    raw_bytes=preloaded_bytes,
+                    skip_dedup=(not return_bytes_only and bool(preloaded_bytes)),
+                    save_hash=(not return_bytes_only)
+                )
+
                 if not return_bytes_only:
                     save_used_image(orig_image_url)
 
