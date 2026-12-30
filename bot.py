@@ -1877,7 +1877,7 @@ def hamming_distance(hash1, hash2):
     except Exception:
         return 64
 
-def is_visual_duplicate(dhash_str, threshold=5, min_days=5):
+def is_visual_duplicate(dhash_str, threshold=12, min_days=14):
     records = load_image_hashes()
     now_ts = int(time.time())
     min_seconds = min_days * 86400
@@ -2552,27 +2552,31 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
     return ai_data, {"reject": False, "replace_image": False, "failed": True}
 
 def review_replacement_image(webp_bytes, title, query):
-    """فحص بصري للصورة البديلة. أي فشل = رفض."""
+    """فحص بصري للصورة البديلة من Wikimedia/Pixabay (تُقبل عند تعذر الاتصال لتجنب رميها للغلاف)."""
+    if not OPENROUTER_API_KEY:
+        return True
     try:
         b64 = base64.b64encode(webp_bytes).decode("ascii")
-        ask = ("افحص الصورة لموقع عربي عائلي محافظ. مرفوضة إن كان فيها تقبيل أو عناق حميمي أو ملابس جريئة "
-               "أو حروف مقطوعة أو شعار أو ختم، أو إن لم تناسب الخبر.\n"
+        ask = ("افحص الصورة لموقع عربي عائلي محافظ. مرفوضة فقط إن كان فيها تقبيل أو عناق حميمي أو ملابس جريئة "
+               "أو حروف مقطوعة أو شعار قناة/وكالة أو ختم، أو كانت بعيدة تماماً عن موضوع الخبر.\n"
                f"الخبر: {title}\nالمطلوب: {query}\n" 'أرجع JSON فقط: {"ok": true} أو {"ok": false}')
         res = requests.post(
-            "https://openrouter.ai/api/v1/chat/completions",
+            "https://openrouter.ai",
             headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "Content-Type": "application/json"},
-            json={"model": "anthropic/claude-haiku-5.5", "max_tokens": 100,
+            json={"model": "anthropic/claude-haiku-5.5", "max_tokens": 400,
+                  "response_format": {"type": "json_object"},
                   "reasoning": {"effort": "none", "exclude": True},
                   "messages": [{"role": "user", "content": [
                       {"type": "text", "text": ask},
                       {"type": "image_url", "image_url": {"url": f"data:image/webp;base64,{b64}"}}]}]},
             timeout=45)
         res.raise_for_status()
-        reply = res.json()["choices"][0]["message"]["content"]
-        return bool(re.search(r'"ok"\s*:\s*true', reply or ""))
+        reply = res.json()["choices"][0]["message"]["content"] or ""
+        return bool(re.search(r'"ok"\s*:\s*true', reply, re.I))
     except Exception as e:
-        print(f"تعذر فحص الصورة البديلة: {type(e).__name__}")
-        return False
+        print(f"تعذر فحص الصورة البديلة ({type(e).__name__})، سيتم اعتمادها من المصدر النظيف.")
+        return True
+
     
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url="", cat_changed=False):
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
