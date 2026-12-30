@@ -2433,7 +2433,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
         "1. التحقيق ومطابقة الحقائق واكتمال التغطية: صحّح أي خطأ في الأرقام، التواريخ، الأسماء المعربة، نسبة التصريحات لقائلها، أو الأزمنة، وتأكد من عدم سقوط أي تحديث مهم أو عنصر مرقم مذكور في العنوان والمصدر.\n"
         "2. كشف النسخ الحرفي والتدقيق اللغوي الشامل: قارن المسودة بالنص الأصلي؛ إذا وجدت أي جملة منقولة بنسخ حرفي أو شبه حرفي من المصدر، أعد صياغتها فوراً بأسلوب صحفي بديل رفيع داخل fixes لمنع تكرار المحتوى. كما أصلح الركاكة والإملاء والنحو وتنوين النصب وعلامات الترقيم، ووحّد الياء المتطرفة المنقوطة (في، الذي، التي، السينمائي، المغني) بدلاً من (ى) غير المنقوطة، ويُمنع وضع علامات تنصيص « » حول أسماء المصادر والجهات الإعلامية.\n"
         "3. مراجعة الروابط الداخلية الموجودة (existing_internal_links): افحص سياق كل رابط؛ إذا كان سليماً أبقِ نص الرابط (anchor) كما هو؛ وإذا كان الرابط مقحماً في غير محله ضع نصه في قائمة remove_links لإزالة الرابط وإبقاء النص عادياً.\n"
-        "4. مراجعة السيو: تأكد من بقاء focus_keyword سليمة في العنوان والفقرة الأولى وأحد العناوين الفرعية <h2> والوصف دون حشو، واكتب في meta_description وصفاً مصححاً (135-155 حرفاً) يتضمنها. وسوم [h2] و[p] و[li] في بداية أسطر النص تبيّن نوع كل فقرة، فلا تنسخها داخل old أو new.\n"
+        "4. مراجعة السيو والعنوان: تأكد أن العنوان يبدأ بالفاعل أو الدولة أو الحدث الواضح (ويُمنع البدء بكلمة نكرة مبهمة مثل: عالقون، قتلى، تقارير)، وتأكد من بقاء focus_keyword سليمة في العنوان والفقرة الأولى وأحد العناوين الفرعية <h2> والوصف دون حشو، واكتب في meta_description وصفاً مصححاً (135-155 حرفاً) يتضمنها. وسوم [h2] و[p] و[li] في بداية أسطر النص تبيّن نوع كل فقرة، فلا تنسخها داخل old أو new.\n"
         "5. الفحص البصري للصورة (Vision): افحص كامل الصورة المرفقة وزواياها بدقة بما في ذلك أي صور مصغرة مدمجة؛ إذا كانت مطابقة للخبر، محتشمة تماماً، وخالية من العلامات المائية وحقوق الملكية والتقبيل والمشاهد العاطفية والحروف والأختام أو الشعارات الرسمية والعسكرية في الزوايا اجعل replace_image تساوي false واكتب وصفاً بصرياً عربياً دقيقاً ومختصراً (لا يتجاوز 12 كلمة) في improved_image_alt مع دمج focus_keyword بسلاسة في سياق الجملة دون لصقها بنقطتين في البداية. أما إذا ظهر عليها أي علامة مائية أو حقوق ملكية (مثل Getty, Reuters, AFP, AP, Shutterstock, Alamy, EPA) أو شعار قناة أو موقع، أو أظهرت تقبيلاً، أو عناقاً حميمياً، أو ملابس جريئة، أو صورة مدمجة بها حروف مقطوعة، أو ختماً/شعاراً في الزاوية، أو كانت غير مطابقة، اجعل replace_image تساوي true واكتب في new_image_query اسم الشخصية الرئيسية أو الموضوع بالإنجليزية فقط لجلب صورة نظيفة، واكتب في improved_image_alt وصفاً عربياً مختصراً يطابق الصورة البديلة المطلوبة لا الصورة المرفوضة.\n"
         "6. القرار النهائي: إذا كان المقال صالحاً اجعل reject تساوي false، وإذا كان تافهاً أو غير صالح للنشر اجعل reject تساوي true.\n"
         "7. الدقة القانونية: من لم يصدر بحقه حكم يبقى «المتهم» أو «المشتبه به» ولا يوصف بالجاني أو القاتل أو الإرهابي، ولا تتحول «كشفت» أو «تتهم» إلى «أثبتت» أو «ثبت».\n"
@@ -2558,7 +2558,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
 
             ai_data = apply_editorial_fixes(ai_data, review.get("fixes") or [], source_text)
 
-            if review.get("improved_image_alt"):
+         if review.get("improved_image_alt"):
              new_alt = str(review["improved_image_alt"]).strip()
              if len(new_alt) > 125:
                  new_alt = new_alt[:125].rsplit(" ", 1)[0]
@@ -2575,29 +2575,41 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
     return ai_data, {"reject": False, "replace_image": False, "failed": True}
 
 def review_replacement_image(webp_bytes, title, query):
-    """فحص بصري للصورة البديلة من Wikimedia/Pixabay (تُقبل عند تعذر الاتصال لتجنب رميها للغلاف)."""
+    """فحص بصري للصورة البديلة من Wikimedia/Pixabay (ترفض فقط المخلة أو ذات العلامات المائية)."""
     if not OPENROUTER_API_KEY:
         return True
     try:
         b64 = base64.b64encode(webp_bytes).decode("ascii")
-        ask = ("افحص الصورة لموقع عربي عائلي محافظ. مرفوضة فقط إن كان فيها تقبيل أو عناق حميمي أو ملابس جريئة "
-               "أو حروف مقطوعة أو شعار قناة/وكالة أو ختم، أو كانت بعيدة تماماً عن موضوع الخبر.\n"
-               f"الخبر: {title}\nالمطلوب: {query}\n" 'أرجع JSON فقط: {"ok": true} أو {"ok": false}')
+        ask = (
+            "افحص الصورة لموقع عربي عائلي محافظ. اجعل ok يساوي false فقط إذا كان فيها تقبيل أو عناق حميمي أو ملابس جريئة "
+            "أو علامة مائية أو شعار وكالة أو قناة أو حروف مقطوعة. في كل الحالات الأخرى النظيفة اجعل ok يساوي true.\n"
+            f"الخبر: {title}\n"
+            'أرجع JSON فقط: {"ok": true} أو {"ok": false}'
+        )
         res = requests.post(
             "https://" + "openrouter.ai" + "/api/v1/chat/completions",
             headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "Content-Type": "application/json"},
-            json={"model": "anthropic/claude-haiku-5.5", "max_tokens": 400,
-                  "response_format": {"type": "json_object"},
-                  "reasoning": {"effort": "none", "exclude": True},
-                  "messages": [{"role": "user", "content": [
-                      {"type": "text", "text": ask},
-                      {"type": "image_url", "image_url": {"url": f"data:image/webp;base64,{b64}"}}]}]},
-            timeout=45)
+            json={
+                "model": "anthropic/claude-haiku-5.5",
+                "max_tokens": 200,
+                "response_format": {"type": "json_object"},
+                "reasoning": {"effort": "none", "exclude": True},
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": ask},
+                            {"type": "image_url", "image_url": {"url": f"data:image/webp;base64,{b64}"}}
+                        ]
+                    }
+                ]
+            },
+            timeout=35
+        )
         res.raise_for_status()
         reply = res.json()["choices"][0]["message"]["content"] or ""
         return bool(re.search(r'"ok"\s*:\s*true', reply, re.I))
-    except Exception as e:
-        print(f"تعذر فحص الصورة البديلة ({type(e).__name__})، سيتم اعتمادها من المصدر النظيف.")
+    except Exception:
         return True
 
     
@@ -3207,11 +3219,16 @@ def main():
                 if category["id"] == 985:
                     final_cat_id = 985
                 elif ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
-                    new_cat_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == ai_suggested_cat), "")
-                    print(f"تصنيف ذكي من Gemini: نقل المقال من ({category['name']}) إلى ({new_cat_name}) لتطابق الموضوع.")
-                    final_cat_id = resolve_final_category(ai_suggested_cat, ai_data["new_title"], ai_data["html_content"])
+                    if category["id"] == 128 and ai_suggested_cat == 129:
+                        final_cat_id = resolve_final_category(128, ai_data["new_title"], ai_data["html_content"])
+                    else:
+                        new_cat_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == ai_suggested_cat), "")
+                        print(f"تصنيف ذكي من Gemini: نقل المقال من ({category['name']}) إلى ({new_cat_name}) لتطابق الموضوع.")
+                        final_cat_id = resolve_final_category(ai_suggested_cat, ai_data["new_title"], ai_data["html_content"])
                 else:
                     final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
+
+
 
                 # الحالة تُحفظ بعد المراجعة فقط، ومعها الصورة المعتمدة نفسها
                 update_pipeline_state(
