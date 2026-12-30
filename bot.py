@@ -258,9 +258,9 @@ CATEGORY_KEYWORDS_FILTER = {
         "include": ["how to", "guide", "tutorial", "app", "phone", "android", "iphone", "ios", "windows", "mac", "ai", "battery", "wifi", "browser", "settings", "feature", "update", "fix", "شرح", "تطبيق", "هاتف", "أندرويد", "آيفون", "ويندوز", "ذكاء اصطناعي", "خطوات"],
         "exclude": ["recipe", "obituary", "funeral", "airstrike", "war"]
     },
-    989: {
+      989: {
       "include": ["recipe", "cook", "cooking", "bake", "baking", "ingredients", "dish", "meal", "dinner", "lunch", "breakfast", "dessert", "cake", "chicken", "pasta", "salad", "sauce", "وصفة", "طبخ", "مقادير", "تحضير", "طبق", "حلويات"],
-      "exclude": ["election", "airstrike", "war", "firmware", "soccer"]
+      "exclude": ["election", "airstrike", "war", "firmware", "soccer", "wine", "champagne", "beer", "vodka", "rum", "bourbon", "whiskey", "tequila", "cocktail", "cocktails", "jell-o shot", "jello shot", "liquor", "brandy", "pork", "bacon", "ham", "prosciutto", "نبيذ", "شمبانيا", "كحول", "خنزير"]
   },
     1: {
         "include": [],
