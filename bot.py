@@ -898,7 +898,8 @@ def apply_fixes(ai_data, fixes, source_text=""):
     for fx in fixes[:30]:
         if not isinstance(fx, dict):
             continue
-        old, new = str(fx.get("old") or "").strip(), str(fx.get("new") or "").strip()
+        old = re.sub(r"^\[(?:h2|h3|p|li|summary)\]\s*", "", str(fx.get("old") or "").strip(), flags=re.I).strip()
+        new = re.sub(r"^\[(?:h2|h3|p|li|summary)\]\s*", "", str(fx.get("new") or "").strip(), flags=re.I).strip()
         old_n = re.findall(r"\d+", old.translate(_AR_DIGITS))
         new_n = re.findall(r"\d+", new.translate(_AR_DIGITS))
         if (len(old) < 3 or len(old) > 450 or not new or old == new
@@ -2561,7 +2562,7 @@ def review_replacement_image(webp_bytes, title, query):
                "أو حروف مقطوعة أو شعار قناة/وكالة أو ختم، أو كانت بعيدة تماماً عن موضوع الخبر.\n"
                f"الخبر: {title}\nالمطلوب: {query}\n" 'أرجع JSON فقط: {"ok": true} أو {"ok": false}')
         res = requests.post(
-            "https://openrouter.ai",
+            "https://" + "openrouter.ai" + "/api/v1/chat/completions",
             headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "Content-Type": "application/json"},
             json={"model": "anthropic/claude-haiku-5.5", "max_tokens": 400,
                   "response_format": {"type": "json_object"},
