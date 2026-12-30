@@ -239,10 +239,13 @@ CATEGORY_KEYWORDS_FILTER = {
             "keanu reeves", "scarlett johansson", "margot robbie", "zendaya", "tom holland",
             "chris hemsworth", "robert downey", "cillian murphy", "christopher nolan", "timothee chalamet",
             "ariana grande", "kim kardashian", "kylie jenner", "kendall jenner", "david beckham",
-            "oscar", "oscars", "grammy", "grammys", "cannes", "met gala", "marvel", "dc studios", "netflix", "disney"
+            "jennifer aniston", "george clooney", "morgan freeman", "al pacino", "robert de niro",
+            "nicole kidman", "emma watson", "daniel radcliffe", "billie eilish", "dua lipa",
+            "ed sheeran", "drake", "kanye west", "miley cyrus", "katy perry", "britney spears"
         ],
-        "exclude": ["recipe", "ingredients", "firmware", "router", "linux", "strictly come dancing", "country music"]
+        "exclude": ["recipe", "ingredients", "firmware", "router", "linux", "strictly come dancing", "country music", "hallmark", "broadway"]
     },
+
     9: {
         "include": ["fashion", "style", "outfit", "dress", "trend", "wear", "designer", "runway", "beauty", "skincare", "makeup", "bag", "shoes", "collection", "vogue", "wardrobe", "aesthetic", "موضة", "أزياء", "إطلالة", "ملابس", "جمال", "بشرة", "مكياج", "حقيبة", "أحذية"],
         "exclude": ["war", "missile", "airstrike", "parliament", "election", "murder", "arrested"]
@@ -1109,6 +1112,8 @@ def clean_plain_arabic(t):
     t = re.sub(rf"(?<![{AR_L}])(رموز|أهداف|مكاسب|خسائر|ارتفاع|تراجع|انخفاض|صعود|هبوط|نمو)ا(?![{AR_L}\u064B-\u0652])", r"\1اً", t)
     t = re.sub(rf"(?<![{AR_L}])(هدف|دولي|عالمي|محلي|رسمي|سنوي|شهري|يومي|مباشر|سريع|كبير|جديد|هام|مهم|سابق|لاحق|أول|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)ا(?![{AR_L}\u064B-\u0652])", r"\1اً", t)
     t = re.sub(rf"'([{AR_L}][^'\n]{{1,40}})'", r"«\1»", t)
+    t = re.sub(rf"(?<![{AR_L}])((?:[وفبلك])?)(فى|الذى|التى|اللاتى|اللائى|نى|بى|لى|فينا|علينا)(?![{AR_L}])", lambda m: m.group(1) + m.group(2).replace("ى", "ي"), t)
+    t = re.sub(rf"([{AR_L}]{{2,}})(ائى|صرى|ربى|فنى|مى|تى|دى|رى|زى|سى|شى|ضى|طى|ظى|عى|غى|فى|قى|كى|لى|نى|هى|وى)(?![{AR_L}])", lambda m: m.group(1) + m.group(2)[:-1] + "ي", t)
     return normalize_arabic_spelling(t)
 
 
@@ -2321,7 +2326,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
         "أنت رئيس تحرير ومدقق لغوي ومدير فني صارم في موقع إخباري عربي.\n"
         "مهمتك مراجعة المسودة العربية بدقة متناهية ومقارنتها بالنص الأصلي وفحص الصورة المرفقة بصرياً قبل النشر النهائي:\n"
         "1. التحقيق ومطابقة الحقائق واكتمال التغطية: صحّح أي خطأ في الأرقام، التواريخ، الأسماء المعربة، نسبة التصريحات لقائلها، أو الأزمنة، وتأكد من عدم سقوط أي تحديث مهم أو عنصر مرقم مذكور في العنوان والمصدر.\n"
-        "2. كشف النسخ الحرفي والتدقيق اللغوي الشامل: قارن المسودة بالنص الأصلي؛ إذا وجدت أي جملة منقولة بنسخ حرفي أو شبه حرفي من المصدر، أعد صياغتها فوراً بأسلوب صحفي بديل رفيع داخل fixes لمنع تكرار المحتوى. كما أصلح الركاكة والإملاء والنحو وتنوين النصب وعلامات الترقيم، ويُمنع وضع علامات تنصيص « » حول أسماء المصادر والجهات الإعلامية.\n"
+        "2. كشف النسخ الحرفي والتدقيق اللغوي الشامل: قارن المسودة بالنص الأصلي؛ إذا وجدت أي جملة منقولة بنسخ حرفي أو شبه حرفي من المصدر، أعد صياغتها فوراً بأسلوب صحفي بديل رفيع داخل fixes لمنع تكرار المحتوى. كما أصلح الركاكة والإملاء والنحو وتنوين النصب وعلامات الترقيم، ووحّد الياء المتطرفة المنقوطة (في، الذي، التي، السينمائي، المغني) بدلاً من (ى) غير المنقوطة، ويُمنع وضع علامات تنصيص « » حول أسماء المصادر والجهات الإعلامية.\n"
         "3. مراجعة الروابط الداخلية الموجودة (existing_internal_links): افحص سياق كل رابط؛ إذا كان سليماً أبقِ نص الرابط (anchor) كما هو؛ وإذا كان الرابط مقحماً في غير محله ضع نصه في قائمة remove_links لإزالة الرابط وإبقاء النص عادياً.\n"
         "4. مراجعة السيو: تأكد من بقاء focus_keyword سليمة في العنوان والفقرة الأولى وأحد العناوين الفرعية <h2> والوصف دون حشو، واضبط meta_description.\n"
         "5. الفحص البصري للصورة (Vision): افحص الصورة المرفقة؛ إذا كانت مطابقة للخبر ونظيفة اجعل replace_image تساوي false واكتب وصفاً بصرياً عربياً دقيقاً ومختصراً (لا يتجاوز 12 كلمة) في improved_image_alt. وإذا كانت غير مطابقة، أو عليها علامة مائية، أو غير لائقة، أو غلافاً عاماً، اجعل replace_image تساوي true واكتب في new_image_query كلمتين أو 3 بالإنجليزية للبحث عن صورة بديلة دقيقة.\n"
