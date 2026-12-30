@@ -1506,10 +1506,22 @@ _GENERIC_PHRASES = {_canon(x) for x in [
 ]}
 
 def ensure_riddle_reveal(html):
-    """يعيد زر «كشف الحل» إن غاب: يلفّ فقرات قسم الحل داخل details."""
-    if not html or "<details" in html:
+    """يضمن وجود وسم details/summary مع كلاس القالب لإظهار الزر الأحمر الأنيق دائماً."""
+    if not html:
         return html
     soup = BeautifulSoup(html, "html.parser")
+    det = soup.find("details")
+    if det:
+        det["class"] = "tb-riddle-reveal"
+        summ = det.find("summary")
+        if summ:
+            summ.string = "اضغط هنا لكشف الحل والتفسير"
+        else:
+            new_sum = soup.new_tag("summary")
+            new_sum.string = "اضغط هنا لكشف الحل والتفسير"
+            det.insert(0, new_sum)
+        return str(soup)
+
     for h in soup.find_all(["h2", "h3"]):
         if re.search(r"(الحل|التفسير|الإجابة)", h.get_text()):
             parts = []
@@ -1517,17 +1529,30 @@ def ensure_riddle_reveal(html):
                 if getattr(sib, "name", None) in ("h2", "h3"):
                     break
                 parts.append(sib)
-            if not parts:
-                return html
-            det = soup.new_tag("details", attrs={"class": "tb-riddle-reveal"})
-            summ = soup.new_tag("summary")
-            summ.string = "اضغط هنا لكشف الحل والتفسير"
-            det.append(summ)
-            for part in parts:
-                det.append(part.extract())
-            h.replace_with(det)
-            return str(soup)
+            if parts:
+                det = soup.new_tag("details", attrs={"class": "tb-riddle-reveal"})
+                summ = soup.new_tag("summary")
+                summ.string = "اضغط هنا لكشف الحل والتفسير"
+                det.append(summ)
+                for part in parts:
+                    det.append(part.extract())
+                h.replace_with(det)
+                return str(soup)
+
+    paras = soup.find_all("p")
+    if len(paras) >= 2:
+        ans_p = paras[-1]
+        ans_html = str(ans_p)
+        ans_p.decompose()
+        details_box = BeautifulSoup(
+            f'<details class="tb-riddle-reveal"><summary>اضغط هنا لكشف الحل والتفسير</summary>{ans_html}</details>',
+            "html.parser"
+        )
+        soup.append(details_box)
+        return str(soup)
+
     return html
+
 
 def looks_like_duplicate_event(new_title, recent_titles):
     """يعتبر الخبر مكرراً إن شارك عنواناً حديثاً في 3 كلمات جوهرية أو نصف كلماته."""
