@@ -1052,10 +1052,7 @@ GENERIC_TOKENS = {
     "ألف", "آلاف", "مليون", "مليار", "مليارات", "دولار", "ملايين", "شخص", "أشخاص", "مواطن", "مواطنين",
     "مقال", "فيديو", "صور", "كشف", "يكشف", "تكشف", "أعلن", "تعلن", "يعلن", "قال", "تقول", "يقول",
     "رئيس", "وزير", "الأمريكي", "الأمريكية", "العالم", "عام", "سنة", "يوم", "دراسة", "مفاجأة", "تقرير",
-    "يشتبه", "تشتبه", "بأنها", "بأنه", "بأنهم", "يعتقد", "تعتقد", "محتمل", "محتملة", "حول", "بشأن", "إثر",
-    "الذكاء", "الاصطناعي", "ترامب", "دونالد", "الصين", "الصينية", "أمريكا", "الأميركية", "روسيا", "الروسية",
-    "أوكرانيا", "إيران", "الإيرانية", "إسرائيل", "الإسرائيلية", "غزة", "السعودية", "مصر", "الإمارات",
-    "شركة", "تطبيق", "هاتف", "مباراة", "دوري", "كأس", "فيلم", "مسلسل", "فنان", "نجم", "أسهم", "سوق"
+    "يشتبه", "تشتبه", "بأنها", "بأنه", "بأنهم", "يعتقد", "تعتقد", "محتمل", "محتملة", "حول", "بشأن", "إثر"
 }
 
 
@@ -1366,30 +1363,49 @@ def pick_focus_keyword(title, html, model_kw="", takeaways=None, recent_titles=N
             score = occ * 12 + (2 if i == 0 else 0) + n + (6 if norm_ph == mk else 0) - repeat_penalty
             cands[phrase] = max(cands.get(phrase, -999), score)
     if cands:
-        return max(cands.items(), key=lambda kv: kv[1])[0]
+        best = max(cands.items(), key=lambda kv: kv[1])[0].split()
+        # «بطائرة» تصبح «طائرة» إذا وردت الكلمة دونها في النص
+        if best[0].startswith("ب") and len(best[0]) > 3 and _norm(best[0][1:]) in _words(body):
+            best[0] = best[0][1:]
+        return " ".join(best)
     nouns = [w for w in toks if _canon(w) not in _STOP_CANON and _canon(w) not in _VERB_TOKENS and len(w) > 2]
     return " ".join(nouns[:2]) if len(nouns) >= 2 else (nouns[0] if nouns else (model_kw or ""))
 
 
+_SLUG_SKIP = {"في", "من", "على", "إلى", "عن", "مع", "أن", "إن", "بعد", "قبل", "خلال", "بين", "حتى", "ثم",
+              "يجب", "ينبغي", "يمكن", "يتعلمها", "يتعلم", "بلوغ", "سن", "عام", "عاما", "يعلق"}
+
 def build_kw_slug(kw, title, max_encoded=185, max_words=5):
-    """الكلمة المفتاحية أولاً ثم كلمات العنوان بترتيبها (5 كلمات كحد أقصى)، ولا يتجاوز
-    حد ووردبريس (200 حرف مشفّر) حتى لا تُقطع كلمة في آخره."""
+    """3 إلى 5 كلمات بترتيب العنوان تحتوي الكلمة المفتاحية، دون تجاوز حد ووردبريس."""
     from urllib.parse import quote
     clean = lambda w: re.sub(rf"[^{AR_L}0-9]", "", w)
-    kw_words = [clean(w) for w in kw.split() if clean(w)]
-    extra = []
-    for w in _words(title):
-        w2 = clean(w)
-        if w2 and w2 not in kw_words and _canon(w2) not in _STOP_CANON and len(w2) > 1 and w2 not in extra:
-            extra.append(w2)
+    k = [clean(w) for w in kw.split() if clean(w)]
     words = []
-    for w in kw_words + extra:
-        if len(words) >= max_words:
-            break
-        if len(quote("-".join(words + [w]), safe="-")) > max_encoded:
-            break
-        words.append(w)
-    return "-".join(words)
+    for w in _words(title):
+        w = clean(w)
+        if w.startswith("ب") and w[1:] in k:
+            w = w[1:]
+        if len(w) > 1 and (w in k or w not in _SLUG_SKIP):
+            words.append(w)
+    pos = next((i for i in range(len(words) - len(k) + 1) if words[i:i + len(k)] == k), None)
+    if k and pos is not None:
+        start = max(0, pos + len(k) - max_words)
+        out = words[start:start + max_words]
+        first = pos - start
+    else:
+        out = (k + [w for w in words if w not in k])[:max_words]
+        first = 0
+    fits = lambda x: len(quote("-".join(x), safe="-")) <= max_encoded
+    while len(out) > max(len(k), 1) and not fits(out):
+        if first > 0:
+            out.pop(0)
+            first -= 1
+        else:
+            out.pop()
+    # لا ينتهي الرابط برقم معزول
+    while len(out) > 3 and out[-1].isdigit() and out[-1] not in k:
+        out.pop()
+    return "-".join(out)
 
 def seo_audit(ai_data, kw):
     html = ai_data.get("html_content", "")
