@@ -1374,19 +1374,38 @@ def pick_focus_keyword(title, html, model_kw="", takeaways=None, recent_titles=N
 
 _SLUG_SKIP = {"في", "من", "على", "إلى", "عن", "مع", "أن", "إن", "بعد", "قبل", "خلال", "بين", "حتى", "ثم",
               "يجب", "ينبغي", "يمكن", "يتعلمها", "يتعلم", "بلوغ", "سن", "عام", "عاما", "يعلق"}
+_SLUG_BAD_END = {"وكيف", "كيف", "ولماذا", "لماذا", "وماذا", "ماذا", "وأين", "أين", "ومتى", "متى", "وهل", "هل",
+                 "الذي", "التي", "الذين", "والتي", "والذي", "كما", "حيث", "إذ", "وسط", "إثر", "ضد", "نحو", "حول"}
 
 def build_kw_slug(kw, title, max_encoded=185, max_words=5):
-    """3 إلى 5 كلمات بترتيب العنوان تحتوي الكلمة المفتاحية، دون تجاوز حد ووردبريس."""
+    """يستخرج 3 إلى 5 كلمات متصلة السياق من الشطر الأساسي للعنوان تحتوي الكلمة المفتاحية."""
     from urllib.parse import quote
     clean = lambda w: re.sub(rf"[^{AR_L}0-9]", "", w)
     k = [clean(w) for w in kw.split() if clean(w)]
+
+    clauses = re.split(
+        r"(?:\.\.+|[،؛:!؟\-—]|(?<=\s)(?:وكيف|ولماذا|وماذا|وأين|ومتى|وهل|وتكشف|وتعلن|ويكشف|ويعلن|وسط|إثر|بعد|خلال|بينما|فيما)(?=\s))",
+        title or ""
+    )
+    chosen_clause = next((c for c in clauses if _norm(kw) in _norm(c)), title or "")
+
     words = []
-    for w in _words(title):
+    for w in _words(chosen_clause):
         w = clean(w)
         if w.startswith("ب") and w[1:] in k:
             w = w[1:]
         if len(w) > 1 and (w in k or w not in _SLUG_SKIP):
             words.append(w)
+
+    if len(words) < 3 and chosen_clause != (title or ""):
+        words = []
+        for w in _words(title):
+            w = clean(w)
+            if w.startswith("ب") and w[1:] in k:
+                w = w[1:]
+            if len(w) > 1 and (w in k or w not in _SLUG_SKIP):
+                words.append(w)
+
     pos = next((i for i in range(len(words) - len(k) + 1) if words[i:i + len(k)] == k), None)
     if k and pos is not None:
         start = max(0, pos + len(k) - max_words)
@@ -1395,6 +1414,7 @@ def build_kw_slug(kw, title, max_encoded=185, max_words=5):
     else:
         out = (k + [w for w in words if w not in k])[:max_words]
         first = 0
+
     fits = lambda x: len(quote("-".join(x), safe="-")) <= max_encoded
     while len(out) > max(len(k), 1) and not fits(out):
         if first > 0:
@@ -1402,10 +1422,10 @@ def build_kw_slug(kw, title, max_encoded=185, max_words=5):
             first -= 1
         else:
             out.pop()
-    # لا ينتهي الرابط برقم معزول
-    while len(out) > 3 and out[-1].isdigit() and out[-1] not in k:
+    while len(out) > 2 and (out[-1] in _SLUG_BAD_END or (out[-1].isdigit() and out[-1] not in k)):
         out.pop()
     return "-".join(out)
+
 
 def seo_audit(ai_data, kw):
     html = ai_data.get("html_content", "")
