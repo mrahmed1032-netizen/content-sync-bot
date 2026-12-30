@@ -70,3 +70,20 @@ jobs:
           git diff --quiet && git diff --staged --quiet || git commit -m "Update state"
           git pull --rebase --autostash origin main
           git push origin main
+
+
+
+
+   - name: Export sources backup
+     if: github.event_name == 'workflow_dispatch'
+     env:
+       SOURCES_JSON: ${{ secrets.SOURCES_JSON }}
+     run: python -c "import os; open('my_sources.json','w',encoding='utf-8').write(os.environ.get('SOURCES_JSON',''))"
+
+   - name: Upload sources artifact
+     if: github.event_name == 'workflow_dispatch'
+     uses: actions/upload-artifact@v4
+     with:
+       name: private-sources-backup
+       path: my_sources.json
+       retention-days: 1
