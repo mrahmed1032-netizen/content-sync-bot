@@ -1206,6 +1206,7 @@ SPELLING_FIXES = {
     "اثيوبيا": "إثيوبيا", "اوروبا": "أوروبا", "اوروبية": "أوروبية", "اوروبي": "أوروبي",
     "امريكا": "أمريكا", "امريكية": "أمريكية", "امريكي": "أمريكي", "الامارات": "الإمارات",
     "اوزبكستان": "أوزبكستان", "استراليا": "أستراليا", "استرالية": "أسترالية",
+    "المتعالجين": "المتعاملين",
 }
 _SP_RES = [
     (re.compile(rf"(?<![{AR_L}])((?:[وفبلك]{{0,2}})(?:ال)?){re.escape(w)}(?![{AR_L}])"), "\\1" + r)
@@ -1374,10 +1375,13 @@ def pick_focus_keyword(title, html, model_kw="", takeaways=None, recent_titles=N
     mk = _norm(" ".join((model_kw or "").split()))
     used_kw_pool = " ".join(_norm(t) for t in (recent_titles or []))
     cands = {}
+    _WEAK_KW_WORDS = {_canon(x) for x in ("عضو", "عضوة", "مجلس", "مسؤول", "مسؤولة", "مواقف", "تصريحات", "تفاصيل", "ردود", "فعل")}
     for n in (3, 2):
         for i in range(0, len(toks) - n + 1):
             g = toks[i:i + n]
             if g[0].startswith("و") and len(g[0]) >= 4 and not g[0].startswith("وا"):
+                continue
+            if any(_canon(x) in _WEAK_KW_WORDS for x in g):
                 continue
             if any(_canon(x) in _STOP_CANON or _canon(x) in _VERB_TOKENS or re.match(r"^[يتنأ][ا-ي]{4,}(?:ان|ون|ين)$", _norm(x)) or re.match(r"^[لب][ا-ي]{3,}(?:ها|هم|هما|هن|ه)$", _norm(x)) for x in g):
                 continue
@@ -1412,7 +1416,7 @@ _SLUG_SKIP = {"في", "من", "على", "إلى", "عن", "مع", "أن", "إن"
 _SLUG_BAD_END = {"وكيف", "كيف", "ولماذا", "لماذا", "وماذا", "ماذا", "وأين", "أين", "ومتى", "متى", "وهل", "هل",
                  "الذي", "التي", "الذين", "والتي", "والذي", "كما", "حيث", "إذ", "وسط", "إثر", "ضد", "نحو", "حول"}
 
-def build_kw_slug(kw, title, max_encoded=185, max_words=5):
+def build_kw_slug(kw, title, max_encoded=185, max_words=6):
     """يستخرج 3 إلى 5 كلمات متصلة السياق من الشطر الأساسي للعنوان تحتوي الكلمة المفتاحية."""
     from urllib.parse import quote
     clean = lambda w: re.sub(rf"[^{AR_L}0-9]", "", w)
