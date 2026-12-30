@@ -62,20 +62,6 @@ jobs:
           AR_DICT_PATH: /tmp/ar_dict/ar
         run: python bot.py
 
-      - name: تصدير نسخة احتياطية من المصادر
-        if: github.event.inputs.source == 'manual'
-        env:
-          SOURCES_JSON: ${{ secrets.SOURCES_JSON }}
-        run: python -c "import os; open('my_sources.json','w',encoding='utf-8').write(os.environ.get('SOURCES_JSON',''))"
-
-      - name: رفع ملف المصادر الخاص
-        if: github.event.inputs.source == 'manual'
-        uses: actions/upload-artifact@v4
-        with:
-          name: private-sources-backup
-          path: my_sources.json
-          retention-days: 1
-
       - name: حفظ سجل الحالة والتصنيف التالي
         run: |
           git config --local user.email "bot@example.com"
