@@ -1757,7 +1757,7 @@ def image_matches_query(query, text, strict=True):
         return matched >= 1
     return matched >= (1 if len(toks) == 1 else 2)
 
-def validate_and_fix_seo(ai_data, source_text="", recent_titles=None):
+def validate_and_fix_seo(ai_data, source_text="", recent_titles=None, proofread=True):
     ai_data = sanitize_arabic_text_and_spacing(ai_data)
 
     title = (ai_data.get("new_title") or "").strip()
@@ -1812,7 +1812,8 @@ def validate_and_fix_seo(ai_data, source_text="", recent_titles=None):
     ai_data["image_alt"] = alt if alt else title
 
     # التدقيق قبل اختيار الكلمة المفتاحية، ليُبنى السيو على النص المصحح
-    ai_data = proofread_with_gemini(ai_data, source_text)
+    if proofread:
+        ai_data = proofread_with_gemini(ai_data, source_text)
     title = (ai_data.get("new_title") or title).strip()
 
     # الكلمة المفتاحية تُختار من النص الفعلي دون حشرها في الجمل
@@ -1887,7 +1888,11 @@ def is_visual_duplicate(dhash_str, threshold=12, min_days=14):
             return True
     return False
 
+REJECTED_IMAGES = set()
+
 def is_image_used(url, image_id=""):
+    if url and url.split("?")[0].strip() in REJECTED_IMAGES:
+        return True
     records = load_image_hashes()
     clean_id = str(image_id).strip()
     if clean_id:
@@ -2091,12 +2096,15 @@ def download_and_process_image(url, logo_position="none", image_id="", raw_bytes
     img = ImageEnhance.Contrast(img).enhance(1.03)
     if save_hash:
         save_image_hash(dhash_val, url, image_id=image_id)
+    img.info["dhash"] = dhash_val
     return img
 
 
 def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_photo=True, is_sports=False, preloaded_bytes=None, pixabay_url=None, wiki_url=None, pixabay_id="", return_bytes_only=False):
     try:
         img = None
+        if ai_data is not None:
+            ai_data["_img_source"] = None  # None = الغلاف الرسمي
 
         if ai_data and ai_data.get("image_has_watermark") and not ai_data.get("image_unsafe"):
             print("تنبيه: على صورة المصدر علامة وكالة أو شعار، تم تجاوزها والانتقال للخيارات التالية.")
@@ -2121,6 +2129,8 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
 
                 if not return_bytes_only:
                     save_used_image(orig_image_url)
+                if ai_data is not None:
+                    ai_data["_img_source"] = [orig_image_url, "", img.info.get("dhash", "")]
 
             except Exception as e:
                 print(f"تخطي صورة المصدر ({e})، الانتقال للخيارات الاحتياطية...")
@@ -2136,8 +2146,11 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
                     try:
                         label = "Wikimedia Commons" if src_type == "wiki" else "Pixabay"
                         print(f"الترتيب 2: جاري معالجة صورة بديلة نظيفة من {label}...")
-                        img = download_and_process_image(src_url, logo_position="none", image_id=src_id)
-                        save_used_image(src_url, image_id=src_id)
+                        img = download_and_process_image(src_url, logo_position="none", image_id=src_id, save_hash=not return_bytes_only)
+                        if not return_bytes_only:
+                            save_used_image(src_url, image_id=src_id)
+                        if ai_data is not None:
+                            ai_data["_img_source"] = [src_url, src_id, img.info.get("dhash", "")]
                     except Exception as e:
                         print(f"تخطي صورة {src_type}: {e}")
 
@@ -2151,8 +2164,14 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
         webp_data = webp_io.getvalue()
         if return_bytes_only:
             return webp_data
+        return upload_webp_to_wp(webp_data, alt_text, ai_data)
+    except Exception as e:
+        print(f"تعذر رفع الصورة: {type(e).__name__}")
+        return None
 
-
+def upload_webp_to_wp(webp_data, alt_text, ai_data=None):
+    """يرفع البايتات كما هي (دون بحث أو قص جديد)."""
+    try:
         raw_slug = (ai_data.get("image_query_primary") if ai_data else "") or "news-photo"
         clean_slug = re.sub(r"[^a-zA-Z0-9]+", "-", raw_slug.lower()).strip("-")[:45] or "news-photo"
         filename_webp = f"{clean_slug}-{random.randint(100, 999)}.webp"
@@ -2235,6 +2254,66 @@ def build_takeaways_box_html(ai_data, category_id):
         '</div>\n\n'
     )
 
+def refresh_seo(ai_data, recent_titles=None, suggested_meta=""):
+    """يعيد ضبط الكلمة المفتاحية والرابط والوصف بعد التصحيحات."""
+    title = (ai_data.get("new_title") or "").strip()
+    kw = pick_focus_keyword(title, ai_data.get("html_content", ""), ai_data.get("focus_keyword", ""),
+                            ai_data.get("key_takeaways"), recent_titles=recent_titles)
+    ai_data["focus_keyword"] = kw
+    ai_data["custom_slug"] = build_kw_slug(kw, title) or build_contextual_slug("", title)
+    meta = (suggested_meta or "").strip()
+    names = ai_data.get("_src_names") or []
+    plain = title + " " + _plain_text(ai_data.get("html_content", ""))
+    if (110 <= len(meta) <= 160 and _norm(kw) in _norm(meta)
+            and not any(n in meta for n in names) and _numbers_in(meta) <= _numbers_in(plain)):
+        ai_data["meta_description"] = meta
+    else:
+        ai_data["meta_description"] = build_meta_description(ai_data, kw)
+    fails = seo_audit(ai_data, kw)
+    print(f"السيو بعد التدقيق: {kw} | نواقص: {fails or 'لا شيء'}")
+    return ai_data
+
+def _blocks_for_review(soup):
+    """نص المقال مع وسم نوع كل فقرة، دون كسر السطر عند الروابط."""
+    out = []
+    for el in soup.find_all(["h2", "h3", "p", "li", "summary"]):
+        if el.name == "p" and el.find_parent("li"):
+            continue
+        txt = re.sub(r"\s+", " ", el.get_text()).strip()
+        if txt:
+            out.append(f"[{el.name}] {txt}")
+    return "\n".join(out)
+
+def _replace_across_nodes(block, old, new):
+    """يستبدل عبارة موزعة على عدة عقد (رابط، خط عريض) مع احترام حدود الكلمات والوسوم."""
+    nodes = [n for n in block.find_all(string=True) if type(n).__name__ == "NavigableString"]
+    texts = [str(n) for n in nodes]
+    body = r"\s+".join(re.escape(w) for w in old.split())
+    m = re.search(r"(?<![\w\u064B-\u0652])" + body + r"(?![\w\u064B-\u0652])", "".join(texts))
+    if not m:
+        return False
+    # نغيّر الجزء المختلف فقط حتى تبقى الروابط والخط العريض حول ما لم يتغير
+    found = m.group(0)
+    pre = len(os.path.commonprefix([found, new]))
+    suf = len(os.path.commonprefix([found[pre:][::-1], new[pre:][::-1]]))
+    a, b, repl = m.start() + pre, m.end() - suf, new[pre:len(new) - suf]
+    pos, placed = 0, False
+    for node, text in zip(nodes, texts):
+        start, end = pos, pos + len(text)
+        pos = end
+        inside = (start < b and end > a) if b > a else (not placed and start <= a <= end)
+        if not inside:
+            continue
+        cut = text[:max(a - start, 0)] + ("" if placed else repl) + text[max(b - start, 0):]
+        parent = node.parent
+        node.replace_with(cut)
+        placed = True
+        while parent is not None and parent.name in ("a", "strong", "em", "b") and not parent.get_text():
+            up = parent.parent
+            parent.decompose()
+            parent = up
+    return placed
+
 def apply_editorial_fixes(ai_data, fixes, source_text=""):
     """يطبق تصحيحات رئيس التحرير على كافة الفقرات مع الحفاظ التام على الروابط الداخلية وإعادتها لمكانها."""
     src = (source_text or "").translate(_AR_DIGITS)
@@ -2263,24 +2342,8 @@ def apply_editorial_fixes(ai_data, fixes, source_text=""):
                 hits += n
 
         if not hits:
-            for p in soup.find_all(["p", "h2", "li"]):
-                plain_p = re.sub(r"\s+", " ", p.get_text()).strip()
-                norm_old = re.sub(r"\s+", " ", old).strip()
-                if norm_old in plain_p:
-                    saved_links = [
-                        (a.get_text().strip(), a.get("href", ""))
-                        for a in p.find_all("a") if a.get("href") and a.get_text().strip()
-                    ]
-                    new_plain = plain_p.replace(norm_old, new, 1)
-                    for anchor_txt, href_url in saved_links:
-                        if anchor_txt in new_plain:
-                            new_plain = new_plain.replace(
-                                anchor_txt,
-                                f'<strong><a href="{href_url}">{anchor_txt}</a></strong>',
-                                1
-                            )
-                    p.clear()
-                    p.append(BeautifulSoup(new_plain, "html.parser"))
+            for block in soup.find_all(["p", "h2", "h3", "li", "summary"]):
+                if _replace_across_nodes(block, old, new):
                     hits += 1
                     break
 
@@ -2311,9 +2374,9 @@ def apply_editorial_fixes(ai_data, fixes, source_text=""):
 def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
     """رئيس التحرير (Claude Haiku 5.5 عبر OpenRouter): تحقيق + تلميع + فحص الروابط + فحص الصورة البصري + قرار النشر."""
     if not OPENROUTER_API_KEY:
-        return ai_data, {"reject": False, "replace_image": False}
+        return ai_data, {"reject": False, "replace_image": False, "failed": True, "no_key": True}
 
-    models_to_try = ["anthropic/claude-haiku-5.5"]
+    models_to_try = ["anthropic/claude-haiku-5.5"] * 2  # محاولة ثانية عند الفشل
     soup = BeautifulSoup(ai_data.get("html_content", "") or "", "html.parser")
     existing_links = [
         {"anchor": a.get_text().strip(), "href": a.get("href", "")}
@@ -2329,7 +2392,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
         "meta_description": ai_data.get("meta_description", ""),
         "image_alt": ai_data.get("image_alt", ""),
         "existing_internal_links": existing_links,
-        "text": soup.get_text("\n")
+        "text": _blocks_for_review(soup)
     }
 
     system_prompt = (
@@ -2338,13 +2401,13 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
         "1. التحقيق ومطابقة الحقائق واكتمال التغطية: صحّح أي خطأ في الأرقام، التواريخ، الأسماء المعربة، نسبة التصريحات لقائلها، أو الأزمنة، وتأكد من عدم سقوط أي تحديث مهم أو عنصر مرقم مذكور في العنوان والمصدر.\n"
         "2. كشف النسخ الحرفي والتدقيق اللغوي الشامل: قارن المسودة بالنص الأصلي؛ إذا وجدت أي جملة منقولة بنسخ حرفي أو شبه حرفي من المصدر، أعد صياغتها فوراً بأسلوب صحفي بديل رفيع داخل fixes لمنع تكرار المحتوى. كما أصلح الركاكة والإملاء والنحو وتنوين النصب وعلامات الترقيم، ووحّد الياء المتطرفة المنقوطة (في، الذي، التي، السينمائي، المغني) بدلاً من (ى) غير المنقوطة، ويُمنع وضع علامات تنصيص « » حول أسماء المصادر والجهات الإعلامية.\n"
         "3. مراجعة الروابط الداخلية الموجودة (existing_internal_links): افحص سياق كل رابط؛ إذا كان سليماً أبقِ نص الرابط (anchor) كما هو؛ وإذا كان الرابط مقحماً في غير محله ضع نصه في قائمة remove_links لإزالة الرابط وإبقاء النص عادياً.\n"
-        "4. مراجعة السيو: تأكد من بقاء focus_keyword سليمة في العنوان والفقرة الأولى وأحد العناوين الفرعية <h2> والوصف دون حشو، واضبط meta_description.\n"
-        "5. الفحص البصري للصورة (Vision): افحص كامل الصورة المرفقة وزواياها بدقة بما في ذلك أي صور مصغرة مدمجة؛ إذا كانت مطابقة للخبر، محتشمة تماماً، وخالية من العلامات المائية وحقوق الملكية والتقبيل والمشاهد العاطفية والحروف والأختام أو الشعارات الرسمية والعسكرية في الزوايا اجعل replace_image تساوي false واكتب وصفاً بصرياً عربياً دقيقاً ومختصراً (لا يتجاوز 12 كلمة) في improved_image_alt. أما إذا ظهر عليها أي علامة مائية أو حقوق ملكية (مثل Getty, Reuters, AFP, AP, Shutterstock, Alamy, EPA) أو شعار قناة أو موقع، أو أظهرت تقبيلاً، أو عناقاً حميمياً، أو ملابس جريئة، أو صورة مدمجة بها حروف مقطوعة، أو ختماً/شعاراً في الزاوية، أو كانت غير مطابقة، اجعل replace_image تساوي true واكتب في new_image_query اسم الشخصية الرئيسية أو الموضوع بالإنجليزية فقط لجلب صورة نظيفة، واكتب في improved_image_alt وصفاً عربياً مختصراً يطابق الصورة البديلة المطلوبة لا الصورة المرفوضة.\n"
+        "4. مراجعة السيو: تأكد من بقاء focus_keyword سليمة في العنوان والفقرة الأولى وأحد العناوين الفرعية <h2> والوصف دون حشو، واكتب في meta_description وصفاً مصححاً (135-155 حرفاً) يتضمنها. وسوم [h2] و[p] و[li] في بداية أسطر النص تبيّن نوع كل فقرة، فلا تنسخها داخل old أو new.\n"
+        "5. الفحص البصري للصورة (Vision): افحص كامل الصورة المرفقة وزواياها بدقة بما في ذلك أي صور مصغرة مدمجة؛ إذا كانت مطابقة للخبر، محتشمة تماماً، وخالية من التقبيل والمشاهد العاطفية والحروف والأختام أو الشعارات الرسمية والعسكرية في الزوايا اجعل replace_image تساوي false واكتب وصفاً بصرياً عربياً دقيقاً ومختصراً (لا يتجاوز 12 كلمة) في improved_image_alt. أما إذا أظهرت تقبيلاً، أو عناقاً حميمياً، أو ملابس جريئة، أو صورة مدمجة بها حروف مقطوعة، أو ختماً/شعاراً في الزاوية، أو كانت غير مطابقة، اجعل replace_image تساوي true واكتب في new_image_query اسم الشخصية الرئيسية بالإنجليزية فقط لجلب صورة فردية رسمية نظيفة، واكتب في improved_image_alt وصفاً عربياً مختصراً يطابق الصورة البديلة المطلوبة لا الصورة المرفوضة.\n"
         "6. القرار النهائي: إذا كان المقال صالحاً اجعل reject تساوي false، وإذا كان تافهاً أو غير صالح للنشر اجعل reject تساوي true.\n"
         "مهم جداً في قائمة fixes: أدرج جميع التصحيحات المطلوبة في المقال (حتى 25 تصحيحاً)؛ اكتب في old نسخاً حرفياً للعبارة التي تحتاج تصحيحاً من فقرة واحدة، وفي new العبارة المصححة والملمّعة بأسلوب صحفي رفيع، دون أي وسوم HTML.\n"
         "تحذير صارم: يُمنع استخدام علامة التنصيص المزدوجة (\") داخل القيم النصية؛ استعمل « » أو (') فقط، ولا تكتب أي نص خارج كائن JSON.\n"
         'أرجع JSON صالحاً فقط بهذا الشكل:\n'
-        '{"reject": false, "reject_reason": "", "fixes": [{"old": "...", "new": "..."}], "remove_links": [], "improved_image_alt": "", "replace_image": false, "new_image_query": ""}'
+        '{"reject": false, "reject_reason": "", "fixes": [{"old": "...", "new": "..."}], "remove_links": [], "meta_description": "", "improved_image_alt": "", "replace_image": false, "new_image_query": ""}'
     )
 
     user_text = (
@@ -2391,7 +2454,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             payload_or = {
                 "model": model_id,
                 "temperature": 0.2,
-                "max_tokens": 4000,
+                "max_tokens": 6500,
                 "reasoning": {"effort": "none", "exclude": True},
                 "response_format": {"type": "json_object"},
                 "messages": [
@@ -2432,13 +2495,15 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
                 raw_reply = (content_field or "").strip()
 
             if finish_reason == "length":
-                print("تنبيه: رد رئيس التحرير قُصّ بسبب بلوغ حد max_tokens.")
-            if not raw_reply and finish_reason == "length":
-                raise ValueError("Reasoning exhausted max_tokens before emitting JSON")
+                raise ValueError("رد مقطوع بسبب بلوغ حد max_tokens")
 
             review = _parse_json_object(raw_reply)
             if not isinstance(review, dict):
                 raise ValueError("Parsed JSON is not an object")
+            if "reject" not in review or not isinstance(review.get("fixes"), list):
+                raise ValueError("JSON ناقص الحقول")
+            for flag in ("reject", "replace_image"):
+                review[flag] = str(review.get(flag)).strip().lower() == "true"
 
             if review.get("reject"):
                 return ai_data, review
@@ -2474,8 +2539,31 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
             print(f"ملاحظة في رئيس التحرير ({model_id}): {type(e).__name__}: {e} | عينة: {sample}")
             continue
 
-    print("تعذر الاتصال برئيس التحرير، سيتم الاعتماد على التدقيق الأساسي.")
-    return ai_data, {"reject": False, "replace_image": False}
+    print("فشل رئيس التحرير: تدقيق احتياطي بـ Gemini وحفظ المقال كمسودة.")
+    return ai_data, {"reject": False, "replace_image": False, "failed": True}
+
+def review_replacement_image(webp_bytes, title, query):
+    """فحص بصري للصورة البديلة. أي فشل = رفض."""
+    try:
+        b64 = base64.b64encode(webp_bytes).decode("ascii")
+        ask = ("افحص الصورة لموقع عربي عائلي محافظ. مرفوضة إن كان فيها تقبيل أو عناق حميمي أو ملابس جريئة "
+               "أو حروف مقطوعة أو شعار أو ختم، أو إن لم تناسب الخبر.\n"
+               f"الخبر: {title}\nالمطلوب: {query}\n" 'أرجع JSON فقط: {"ok": true} أو {"ok": false}')
+        res = requests.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "Content-Type": "application/json"},
+            json={"model": "anthropic/claude-haiku-5.5", "max_tokens": 100,
+                  "reasoning": {"effort": "none", "exclude": True},
+                  "messages": [{"role": "user", "content": [
+                      {"type": "text", "text": ask},
+                      {"type": "image_url", "image_url": {"url": f"data:image/webp;base64,{b64}"}}]}]},
+            timeout=45)
+        res.raise_for_status()
+        reply = res.json()["choices"][0]["message"]["content"]
+        return bool(re.search(r'"ok"\s*:\s*true', reply or ""))
+    except Exception as e:
+        print(f"تعذر فحص الصورة البديلة: {type(e).__name__}")
+        return False
     
 def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, final_url="", cat_changed=False):
     post_endpoint = f"{WP_URL}/wp-json/wp/v2/posts"
@@ -2544,7 +2632,7 @@ def publish_to_wordpress(ai_data, category_id, media_id, tag_ids, source_name, f
         "slug": final_slug,
         "content": content_html,
         "excerpt": ai_data.get("meta_description", ""),
-        "status": "publish",
+        "status": "draft" if ai_data.get("review_failed") else "publish",
         "categories": cats_list,
         "tags": tag_ids,
         "meta": {
@@ -2592,7 +2680,7 @@ def resume_pending_article():
     stage = state.get("stage", "")
     ai_data = state.get("ai_data")
     updated_ts = state.get("updated_at_ts", 0)
-    if stage not in ("validated", "image_ready", "publishing") or not isinstance(ai_data, dict):
+    if stage not in ("validated", "image_ready", "publishing") or not isinstance(ai_data, dict) or not state.get("reviewed"):
         return False
     if (int(time.time()) - updated_ts) > 21600:
         return False
@@ -2606,6 +2694,15 @@ def resume_pending_article():
         orig_image_url = state.get("orig_image_url")
         use_stock = state.get("use_stock_photo", True)
         media_id = state.get("media_id")
+
+        if not media_id and state.get("image_b64"):
+            media_id = upload_webp_to_wp(base64.b64decode(state["image_b64"]),
+                                         ai_data.get("image_alt") or ai_data["new_title"], ai_data)
+            if media_id == "AUTH_ERROR":
+                return True
+            if not media_id:
+                return False
+            update_pipeline_state("image_ready", media_id=media_id)
 
         if not media_id:
             img_alt = ai_data.get("image_alt") or ai_data["new_title"]
@@ -2622,7 +2719,7 @@ def resume_pending_article():
 
         update_pipeline_state("publishing")
         tag_ids = get_or_create_tags(ai_data.get("tags", []))
-        final_cat_id = resolve_final_category(cat_id, ai_data["new_title"], ai_data["html_content"])
+        final_cat_id = state.get("final_cat_id") or resolve_final_category(cat_id, ai_data["new_title"], ai_data["html_content"])
         post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url)
         if source_url:
             save_posted_url(source_url)
@@ -2825,7 +2922,7 @@ def main():
                 ai_data["html_content"] = ensure_riddle_reveal(ai_data.get("html_content", ""))
                 ai_data = clean_article_language(ai_data)
                 ai_data, _ = validate_and_fix_seo(ai_data)
-                update_pipeline_state("validated", ai_data=ai_data, source_name="", use_stock_photo=True)
+                update_pipeline_state("validated", ai_data=ai_data, source_name="", use_stock_photo=True, reviewed=True)
 
                 fallback_queries = [
                     "antique pocket watch", "chess board strategy", "vintage key lock",
@@ -2884,6 +2981,7 @@ def main():
             CURRENT_ARTICLE_TOKENS = 0
             CURRENT_ARTICLE_REQUESTS = 0
             try:
+                clear_pipeline_state()
                 update_pipeline_state("found", url=link, title=entry_title, category_id=category["id"], category=category["name"])
                 recent_titles_cache = get_recent_titles()
                 if looks_like_duplicate_event(entry_title, recent_titles_cache):
@@ -2979,16 +3077,8 @@ def main():
                     save_posted_url(link)
                     continue
 
-                ai_data, seo_score = validate_and_fix_seo(ai_data, raw_text, recent_titles=recent_titles_cache)
+                ai_data, seo_score = validate_and_fix_seo(ai_data, raw_text, recent_titles=recent_titles_cache, proofread=False)
 
-
-                update_pipeline_state(
-                    "validated",
-                    ai_data=ai_data,
-                    source_name=source_name,
-                    final_url=final_url,
-                    use_stock_photo=category.get("use_stock_photo", True)
-                )
 
                 print("جاري تجهيز الصورة المبدئية في الذاكرة بمقاس 1200x675 WebP...")
                 img_alt = ai_data.get("image_alt") or ai_data["new_title"]
@@ -3015,55 +3105,79 @@ def main():
                         print(f"رابط داخلي مبدئي: [{ph}] -> {t}")
                     ai_data["html_content"] = str(soup_pre)
 
+                is_cover = not ai_data.get("_img_source")
                 ai_data, editorial_decision = editorial_chief_review(
                     ai_data,
                     source_text=raw_text,
-                    image_webp_bytes=preview_webp if isinstance(preview_webp, bytes) else None
+                    image_webp_bytes=preview_webp if isinstance(preview_webp, bytes) and not is_cover else None
                 )
                 if editorial_decision.get("reject"):
                     print(f"قرار رئيس التحرير: رفض المقال وحفظه في السجل ({editorial_decision.get('reject_reason', 'غير مناسب')}).")
                     save_posted_url(link)
+                    clear_pipeline_state()
                     continue
+
+                if editorial_decision.get("failed"):
+                    ai_data = proofread_with_gemini(ai_data, raw_text)
+                    # بدون مفتاح OpenRouter يبقى النشر المباشر كما كان
+                    ai_data["review_failed"] = not editorial_decision.get("no_key")
 
                 ai_data = clean_article_language(ai_data)
                 if category["id"] in SEC1_CATEGORY_IDS:
                     ai_data = strip_source_from_lead(ai_data, source_name)
+                ai_data = refresh_seo(ai_data, recent_titles_cache, editorial_decision.get("meta_description", ""))
                 img_alt = ai_data.get("image_alt") or ai_data["new_title"]
 
+                if editorial_decision.get("replace_image") and not is_cover:
+                    rejected = ai_data.get("_img_source")
+                    REJECTED_IMAGES.add(rejected[0].split("?")[0].strip())
+                    new_q = str(editorial_decision.get("new_image_query") or "").strip()
+                    preview_webp = None
+                    if new_q:
+                        print(f"رئيس التحرير طلب استبدال الصورة، جاري البحث عن بديل لـ: ({new_q})...")
+                        ai_data["image_query_primary"] = new_q
+                        preview_webp = prepare_and_upload_image(
+                            orig_image_url=None, alt_text=img_alt, ai_data=ai_data,
+                            use_stock_photo=True, is_sports=(category["id"] == 130),
+                            return_bytes_only=True)
+                    if (preview_webp and ai_data.get("_img_source")
+                            and not review_replacement_image(preview_webp, ai_data["new_title"], new_q)):
+                        print("الصورة البديلة لم تجتز الفحص، سيُستخدم الغلاف الرسمي.")
+                        preview_webp = None
+                    if not preview_webp or not ai_data.get("_img_source"):
+                        ai_data["_img_source"] = None
+                        with open(generate_brand_cover(), "rb") as f:
+                            preview_webp = f.read()
+                        img_alt = ai_data["image_alt"] = ai_data["new_title"]
 
-                if editorial_decision.get("replace_image") and editorial_decision.get("new_image_query"):
-                    new_q = str(editorial_decision["new_image_query"]).strip()
-                    if not editorial_decision.get("improved_image_alt"):
-                        img_alt = ai_data["new_title"]
-                    print(f"رئيس التحرير طلب استبدال الصورة، جاري البحث عن بديل دقيق لـ: ({new_q})...")
-                    ai_data["image_query_primary"] = new_q
-                    media_id = prepare_and_upload_image(
-                        orig_image_url=None,
-                        alt_text=img_alt,
-                        ai_data=ai_data,
-                        use_stock_photo=True,
-                        is_sports=(category["id"] == 130)
-                    )
+                if not isinstance(preview_webp, bytes):
+                    print("تعذر تجهيز الصورة، تم تخطي المقال.")
+                    continue
 
-                elif isinstance(preview_webp, bytes):
-                    print("رئيس التحرير اعتمد الصورة، جاري رفعها إلى ووردبريس...")
-                    media_id = prepare_and_upload_image(
-                        orig_image_url=orig_image_url,
-                        alt_text=img_alt,
-                        ai_data=ai_data,
-                        use_stock_photo=category.get("use_stock_photo", True),
-                        is_sports=(category["id"] == 130),
-                        preloaded_bytes=preview_webp
-                    )
+                valid_cat_ids = {c["id"] for c in CATEGORIES_CONFIG if c["id"] != 11}
+                raw_suggested = ai_data.get("suggested_category_id")
+                ai_suggested_cat = int(raw_suggested) if str(raw_suggested).isdigit() else None
+                if category["id"] == 985:
+                    final_cat_id = 985
+                elif ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
+                    new_cat_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == ai_suggested_cat), "")
+                    print(f"تصنيف ذكي من Gemini: نقل المقال من ({category['name']}) إلى ({new_cat_name}) لتطابق الموضوع.")
+                    final_cat_id = resolve_final_category(ai_suggested_cat, ai_data["new_title"], ai_data["html_content"])
                 else:
-                    media_id = prepare_and_upload_image(
-                        orig_image_url=orig_image_url,
-                        alt_text=img_alt,
-                        ai_data=ai_data,
-                        use_stock_photo=category.get("use_stock_photo", True),
-                        is_sports=(category["id"] == 130),
-                        preloaded_bytes=vision_bytes
-                    )
+                    final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
+
+                # الحالة تُحفظ بعد المراجعة فقط، ومعها الصورة المعتمدة نفسها
+                update_pipeline_state(
+                    "validated", ai_data=ai_data, source_name=source_name, final_url=final_url,
+                    use_stock_photo=category.get("use_stock_photo", True), reviewed=True,
+                    final_cat_id=final_cat_id, image_b64=base64.b64encode(preview_webp).decode("ascii"))
+
+                media_id = upload_webp_to_wp(preview_webp, img_alt, ai_data)
+                src = ai_data.get("_img_source")
+                if src and media_id and media_id != "AUTH_ERROR":
+                    save_used_image(src[0], image_id=src[1])
+                    if src[2]:
+                        save_image_hash(src[2], src[0], image_id=src[1])
 
                 if media_id == "AUTH_ERROR":
                     return
@@ -3077,26 +3191,13 @@ def main():
                 tag_ids = get_or_create_tags(ai_data.get("tags", []))
 
                 print("جاري نشر المقال مباشرة مع بيانات السيو والرابط الدائم...")
-                valid_cat_ids = {c["id"] for c in CATEGORIES_CONFIG if c["id"] != 11}
-                raw_suggested = ai_data.get("suggested_category_id")
-                ai_suggested_cat = int(raw_suggested) if str(raw_suggested).isdigit() else None
-                if category["id"] == 985:
-                    final_cat_id = 985
-                elif ai_suggested_cat in valid_cat_ids and ai_suggested_cat != category["id"]:
-                    new_cat_name = next((c["name"] for c in CATEGORIES_CONFIG if c["id"] == ai_suggested_cat), "")
-                    print(f"تصنيف ذكي من Gemini: نقل المقال من ({category['name']}) إلى ({new_cat_name}) لتطابق الموضوع.")
-                    final_cat_id = resolve_final_category(ai_suggested_cat, ai_data["new_title"], ai_data["html_content"])
-                else:
-                    final_cat_id = resolve_final_category(category["id"], ai_data["new_title"], ai_data["html_content"])
-
-
                 cat_was_changed = (final_cat_id != category["id"])
                 post_link = publish_to_wordpress(ai_data, final_cat_id, media_id, tag_ids, source_name, final_url, cat_changed=cat_was_changed)
                 save_posted_url(link)
                 if not target_cat:
                     save_next_category_index((current_idx + 1) % len(CATEGORIES_CONFIG))
                 clear_pipeline_state(completed_link=post_link)
-                print("تم النشر بنجاح!")
+                print("حُفظ المقال كمسودة للمراجعة اليدوية." if ai_data.get("review_failed") else "تم النشر بنجاح!")
                 log_article_token_summary()
                 return
 
