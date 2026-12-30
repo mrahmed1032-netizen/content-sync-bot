@@ -63,10 +63,11 @@ jobs:
         run: python bot.py
 
       - name: حفظ سجل الحالة والتصنيف التالي
+        if: always()
         run: |
           git config --local user.email "bot@example.com"
           git config --local user.name "github-actions[bot]"
           git add state.txt token_stats.json image_hashes.json 2>/dev/null || true
-          git diff --quiet && git diff --staged --quiet || git commit -m "Update state"
-          git pull --rebase --autostash origin main
+          git diff --quiet && git diff --staged --quiet || git commit -m "Update state [skip ci]"
+          git pull --rebase -X ours --autostash origin main
           git push origin main
