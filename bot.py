@@ -772,6 +772,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
     else:
         extra_instructions += (
             "14. ممنوع ذكر اسم المصدر الإخباري نهائياً في هذا القسم، لا في بداية المقال ولا في وسطه ولا في نهايته.\n"
+            "15. التكييف الثقافي للجمهور العربي: كيّف الأمثلة والسياقات الاجتماعية والتربوية لتناسب الأسرة العربية المحافظة؛ استبدل أرقام الطوارئ الأمريكية بعبارة «رقم الطوارئ المحلي»، وتجنب ذكر الكحول والمخدرات أو قيادة المراهقين للسيارة في سن 15، ويُمنع نقل أي عنوان كتاب أجنبي يحتوي على شتائم أو ألفاظ بذيئة.\n"
         )
 
     prompt = (
@@ -2333,21 +2334,37 @@ def apply_editorial_fixes(ai_data, fixes, source_text=""):
     for fx in fixes[:30]:
         if not isinstance(fx, dict):
             continue
-        old, new = str(fx.get("old") or "").strip(), str(fx.get("new") or "").strip()
+        old = re.sub(r"^\[(?:h2|h3|p|li|summary)\]\s*", "", str(fx.get("old") or "").strip(), flags=re.I).strip()
+        new = re.sub(r"^\[(?:h2|h3|p|li|summary)\]\s*", "", str(fx.get("new") or "").strip(), flags=re.I).strip()
         old_n = re.findall(r"\d+", old.translate(_AR_DIGITS))
         new_n = re.findall(r"\d+", new.translate(_AR_DIGITS))
-        if (len(old) < 3 or len(old) > 450 or not new or old == new
-                or len(new) > 2.2 * len(old) + 50
-                or any(c in old + new for c in "<>")
-                or any(n not in old_n and n not in src for n in new_n)
-                or any(n not in new_n and n in src for n in old_n)
-                or (re.search(r"[A-Za-z]", new) and not re.search(r"[A-Za-z]", old))):
+
+        guard_reason = ""
+        if len(old) < 3 or len(old) > 450 or not new or old == new:
+            guard_reason = "طول غير مناسب أو متطابق"
+        elif len(new) > 2.2 * len(old) + 50:
+            guard_reason = "النص الجديد أطول من المسموح"
+        elif any(c in old + new for c in "<>"):
+            guard_reason = "يحتوي وسوم HTML"
+        elif any(n not in old_n and n not in src for n in new_n):
+            guard_reason = f"أضاف رقماً غير موجود ({new_n})"
+        elif any(n not in new_n and n in src for n in old_n):
+            guard_reason = f"حذف رقماً أصلياً ({old_n})"
+        elif re.search(r"[A-Za-z]", new) and not re.search(r"[A-Za-z]", old):
+            guard_reason = "أضاف حروفاً إنجليزية"
+
+        if guard_reason:
             skipped += 1
+            print(f"تجاهل ({guard_reason}): {old[:45]}...")
             continue
-        pat = re.compile(r"(?<![\w\u064B-\u0652])" + re.escape(old) + r"(?![\w\u064B-\u0652])")
+
+        allow_pre = "" if (old.startswith("ال") or (old and old[0] in "وفبلك")) else "([وفبلك]?)"
+        pat = re.compile(r"(?<![\w\u064B-\u0652])" + allow_pre + re.escape(old) + r"(?![\w\u064B-\u0652])")
+        repl_fn = (lambda m: m.group(1) + new) if allow_pre else (lambda m: new)
+
         hits = 0
         for node in list(soup.find_all(string=True)):
-            text, n = pat.subn(lambda m: new, str(node))
+            text, n = pat.subn(repl_fn, str(node))
             if n and type(node).__name__ == "NavigableString":
                 node.replace_with(text)
                 hits += n
@@ -2360,12 +2377,12 @@ def apply_editorial_fixes(ai_data, fixes, source_text=""):
 
         for key in ("new_title", "meta_description", "image_alt", "poll_question"):
             if isinstance(ai_data.get(key), str):
-                ai_data[key], n = pat.subn(lambda m: new, ai_data[key])
+                ai_data[key], n = pat.subn(repl_fn, ai_data[key])
                 hits += n
         if isinstance(ai_data.get("key_takeaways"), list):
             items = []
             for item in ai_data["key_takeaways"]:
-                text, n = pat.subn(lambda m: new, str(item))
+                text, n = pat.subn(repl_fn, str(item))
                 items.append(text)
                 hits += n
             ai_data["key_takeaways"] = items
@@ -3088,7 +3105,8 @@ def main():
                 update_pipeline_state("rewritten", title=ai_data.get("new_title", ""))
 
                 print("جاري التدقيق اللغوي وتنوع البنية وضبط السيو...")
-                ai_data = strip_source_from_lead(ai_data, source_name)
+                if category["id"] in SEC1_CATEGORY_IDS:
+                    ai_data = strip_source_from_lead(ai_data, source_name)
                 ai_data = clean_article_language(ai_data)
                 print(f"النموذج المستخدم في آخر طلب: {LAST_MODEL_USED}")
                 if not verify_facts_against_source(raw_text, ai_data.get("html_content", "")):
