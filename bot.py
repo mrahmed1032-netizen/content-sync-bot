@@ -20,6 +20,7 @@ sys.stdout.reconfigure(line_buffering=True)
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "").strip()
 PIXABAY_API_KEY = os.environ.get("PIXABAY_API_KEY", "").strip()
+UNSPLASH_ACCESS_KEY = os.environ.get("UNSPLASH_ACCESS_KEY", "").strip()
 WP_URL = os.environ.get("WP_URL", "").strip().rstrip("/")
 WP_USER = os.environ.get("WP_USER", "").strip()
 WP_APP_PASS = os.environ.get("WP_APP_PASS", "").replace(" ", "").strip()
@@ -2119,6 +2120,59 @@ def search_wikimedia_image(query, strict=True):
         print(f"ملاحظة في Wikimedia API: {type(e).__name__}")
     return None
 
+def search_unsplash_image(query, is_sports=False, strict=True):
+    if not UNSPLASH_ACCESS_KEY or not query:
+        return None, ""
+    clean_query = query.strip().lower()
+    if re.search(r"[\u0600-\u06FF]", clean_query):
+        return None, ""
+
+    if is_sports or "football" in clean_query:
+        clean_query = re.sub(r"\bfootball\b", "soccer", clean_query)
+        if "soccer" not in clean_query:
+            clean_query = f"soccer {clean_query}"
+
+    banned_tags = ("american football", "nfl", "helmet", "rugby", "touchdown", "quarterback")
+    api_url = "https://" + "api." + "unsplash" + ".com/search/photos"
+    try:
+        params = {
+            "query": clean_query,
+            "orientation": "landscape",
+            "content_filter": "high",
+            "per_page": 20
+        }
+        headers = {
+            "Authorization": f"Client-ID {UNSPLASH_ACCESS_KEY}",
+            "Accept-Version": "v1"
+        }
+        res = requests.get(api_url, params=params, headers=headers, timeout=10)
+        res.raise_for_status()
+        results = res.json().get("results", [])
+        random.shuffle(results)
+        for item in results:
+            w = item.get("width", 0)
+            h = item.get("height", 1)
+            if w < 800 or (w / max(h, 1)) < 1.2:
+                continue
+            desc_parts = [
+                str(item.get("description") or ""),
+                str(item.get("alt_description") or ""),
+                " ".join(str(t.get("title") or "") for t in (item.get("tags") or []) if isinstance(t, dict))
+            ]
+            blob = " ".join(desc_parts).lower()
+            if any(bt in blob for bt in banned_tags):
+                continue
+            if _NSFW_IMG_RE.search(blob) or not image_matches_query(clean_query, blob, strict=strict):
+                continue
+            uns_id = f"uns_{item.get('id', '')}".strip()
+            img_url = (item.get("urls") or {}).get("regular") or (item.get("urls") or {}).get("full")
+            if img_url and not is_image_used(img_url, image_id=uns_id):
+                return img_url, uns_id
+    except Exception as e:
+        print(f"ملاحظة في Unsplash API: {type(e).__name__}")
+    return None, ""
+
+
 def find_candidate_images(ai_data, use_stock_photo, is_sports=False):
     q_primary = (ai_data.get("image_query_primary") or ai_data.get("image_query") or "").strip()
     q_fallback = (ai_data.get("image_query_fallback") or "").strip()
@@ -2140,21 +2194,30 @@ def find_candidate_images(ai_data, use_stock_photo, is_sports=False):
                 search_steps.append((f"{country_word} flag", False))
 
     wiki_url = None
-    pixabay_url = None
-    pixabay_id = ""
+    stock_url = None
+    stock_id = ""
+    stock_label = "Pixabay"
 
     for q, is_strict in search_steps:
         print(f"الترتيب 2: البحث عن صورة بديلة بالكلمات ({q})...")
         if not wiki_url:
             wiki_url = search_wikimedia_image(q, strict=is_strict)
-        if not wiki_url and use_stock_photo and not is_person and not pixabay_url:
-            pixabay_url, pixabay_id = search_pixabay_image(q, is_sports=is_sports, strict=is_strict)
-        if wiki_url or pixabay_url:
+        if not wiki_url and use_stock_photo and not is_person and not stock_url:
+            stock_url, stock_id = search_unsplash_image(q, is_sports=is_sports, strict=is_strict)
+            if stock_url:
+                stock_label = "Unsplash"
+            else:
+                stock_url, stock_id = search_pixabay_image(q, is_sports=is_sports, strict=is_strict)
+                stock_label = "Pixabay"
+        if wiki_url or stock_url:
+            if ai_data is not None and stock_url:
+                ai_data["_stock_label"] = stock_label
             break
         else:
             print(f"لم يتم العثور على صورة مناسبة لـ ({q})...")
 
-    return pixabay_url, pixabay_id, wiki_url
+    return stock_url, stock_id, wiki_url
+
 
 
 def generate_brand_cover():
@@ -2264,7 +2327,7 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
             for src_type, src_url, src_id in fallback_sources:
                 if img is None and src_url:
                     try:
-                        label = "Wikimedia Commons" if src_type == "wiki" else "Pixabay"
+                        label = "Wikimedia Commons" if src_type == "wiki" else ((ai_data.get("_stock_label") if isinstance(ai_data, dict) else None) or "Pixabay")
                         print(f"الترتيب 2: جاري معالجة صورة بديلة نظيفة من {label}...")
                         img = download_and_process_image(src_url, logo_position="none", image_id=src_id, save_hash=not return_bytes_only)
                         if not return_bytes_only:
