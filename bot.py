@@ -3009,7 +3009,7 @@ MANUAL_SKIP_CATS = {11}
 IS_MANUAL_RUN = os.environ.get("GITHUB_EVENT_NAME", "") == "workflow_dispatch" and os.environ.get("RUN_SOURCE", "manual").strip().lower() != "cron"
 
 def select_top_trending_entries(category, posted_urls, top_n=8):
-    """يجمع أحدث العناوين من مصادر القسم، يقيّمها حسب إجماع المصادر والحداثة، ثم يختار الأقوى عبر Gemini."""
+    """يجمع أحدث العناوين من مصادر القسم، يقيّمها حسب إجماع المصادر والحداثة والتنوّع، ثم يختار الأقوى عبر Gemini."""
     candidates = []
     seen_links = set()
     now_ts = time.time()
@@ -3020,7 +3020,6 @@ def select_top_trending_entries(category, posted_urls, top_n=8):
             link = entry.get("link", "").strip()
             title = entry.get("title", "").strip()
             if not link or not title or _hash_item(link) in posted_urls or link in seen_links:
-
                 continue
             if looks_like_deal(link, title):
                 save_posted_url(link)
@@ -3052,7 +3051,29 @@ def select_top_trending_entries(category, posted_urls, top_n=8):
     if not candidates:
         return []
 
-    # 1. التقييم البرمجي: تكرار الحدث في أكثر من مصدر + الحداثة + وجود أرقام أو اقتباسات
+    # 0. فحص تكرار الشخصيات والملفات في آخر 12 مقالاً منشوراً لفرض التنوّع
+    recent_pub = get_recent_titles(100)
+    _HOT_ENTITIES = [
+        ("trump", ("trump", "ترامب", "ترمب")),
+        ("iran", ("iran", "tehran", "إيران", "طهران")),
+        ("cuba", ("cuba", "havana", "كوبا", "هافانا")),
+        ("ukraine", ("ukraine", "zelensky", "russia", "putin", "أوكرانيا", "روسيا", "بوتين")),
+        ("gaza", ("gaza", "israel", "netanyahu", "غزة", "إسرائيل")),
+    ]
+    entity_recent_counts = {}
+    for key, aliases in _HOT_ENTITIES:
+        entity_recent_counts[key] = sum(
+            1 for rt in recent_pub[:12] if any(a in rt.lower() for a in aliases)
+        )
+
+    def _detect_entity(txt):
+        low = (txt or "").lower()
+        for key, aliases in _HOT_ENTITIES:
+            if any(a in low for a in aliases):
+                return key
+        return "other"
+
+    # 1. التقييم البرمجي مع عقوبة التكرار (Cooldown) لضمان تنوّع الأخبار
     for i, c in enumerate(candidates):
         overlap_sources = 0
         for j, other in enumerate(candidates):
@@ -3060,21 +3081,34 @@ def select_top_trending_entries(category, posted_urls, top_n=8):
                 overlap_sources += 1
         freshness_bonus = max(0.0, 12.0 - c["age_hours"]) * 0.5
         has_num_or_quote = 2.5 if re.search(r'(\d+|"|\'|«|»|:)', c["title"]) else 0.0
-        c["score"] = (overlap_sources * 5.0) + freshness_bonus + has_num_or_quote
+        ent = _detect_entity(c["title"])
+        c["entity"] = ent
+        cooldown_penalty = entity_recent_counts.get(ent, 0) * 6.0 if ent != "other" else 0.0
+        c["score"] = (overlap_sources * 5.0) + freshness_bonus + has_num_or_quote - cooldown_penalty
 
     candidates.sort(key=lambda x: -x["score"])
-    shortlist = candidates[:top_n]
 
-    # 2. استشارة سريعة لـ Gemini لترتيب القائمة المختصرة حسب جاذبيتها للقارئ العربي
+    # 2. سقف تنوّع صارم في القائمة المختصرة: لا يُسمح لأي ملف/شخصية بأكثر من مقعدين من أصل 8
+    shortlist = []
+    ent_slots = {}
+    for c in candidates:
+        ent = c["entity"]
+        cap = 2 if ent != "other" else top_n
+        if ent_slots.get(ent, 0) < cap:
+            shortlist.append(c)
+            ent_slots[ent] = ent_slots.get(ent, 0) + 1
+        if len(shortlist) >= top_n:
+            break
+
+    # 3. استشارة سريعة لـ Gemini لترتيب القائمة المختصرة مع أولوية التنوّع
     if len(shortlist) > 1 and GEMINI_CLIENT:
         try:
-            recent_pub = get_recent_titles(100)
             recent_block = ("\nآخر المقالات المنشورة في الموقع (احذف أرقام أي خبر مرشح يغطي نفس الحدث أو القصة ولو بصياغة مختلفة):\n" + "\n".join(f"- {rt}" for rt in recent_pub[:40])) if recent_pub else ""
             titles_block = "\n".join(f"{idx}. {item['title']}" for idx, item in enumerate(shortlist))
             pick_prompt = (
                 f"أنت رئيس تحرير موقع إخباري عربي لقسم ({category['name']}). "
-                "رتّب أرقام العناوين المرشحة التالية من الأقوى والأكثر إثارة لاهتمام القارئ العربي إلى الأقل، "
-                "واستبعد تماماً أي خبر محلي ضيق أو مكرر لحدث منشور مؤخراً.\n"
+                "رتّب أرقام العناوين المرشحة التالية من الأقوى والأكثر إثارة لاهتمام القارئ العربي إلى الأقل. "
+                "قاعدة التنوّع الإلزامية: أعطِ الأولوية القصوى لتنويع الملفات والقادة والدول، وأخّر أي خبر يتحدث عن شخصية أو دولة تتكرر كثيراً في آخر المقالات المنشورة (مثل ترامب أو كوبا) لصالح ملفات وقادة جدد، واستبعد تماماً أي خبر محلي ضيق أو مكرر.\n"
                 "أرجع JSON فقط بهذا الشكل: {\"ranked_indices\": [2, 0, 1]}\n\n"
                 + titles_block + recent_block
             )
@@ -3091,13 +3125,11 @@ def select_top_trending_entries(category, posted_urls, top_n=8):
                 if idx not in used:
                     ordered.append(item)
             shortlist = ordered
-            print(f"صائد الترندات: تم اختيار أقوى {len(shortlist)} أخبار مرشحة في قسم ({category['name']}).")
+            print(f"صائد الترندات: تم اختيار أقوى {len(shortlist)} أخبار متنوعة في قسم ({category['name']}).")
         except Exception as e:
             print(f"ملاحظة في ترتيب الترندات ({type(e).__name__})، سيتم الاعتماد على الترتيب البرمجي.")
 
     return [item["entry"] for item in shortlist]
-
-
 
 def main():
     global CURRENT_ARTICLE_TOKENS, CURRENT_ARTICLE_REQUESTS
