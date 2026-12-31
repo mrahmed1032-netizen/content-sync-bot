@@ -2267,8 +2267,9 @@ def download_and_process_image(url, logo_position="none", crop_percent=0, image_
 
     raw_img = Image.open(BytesIO(img_data)).convert("RGB")
 
-    if raw_img.width < 650 or raw_img.height < 340:
+    if raw_img.width < 580 or raw_img.height < 310:
         raise ValueError(f"دقة الصورة منخفضة ({raw_img.width}x{raw_img.height})")
+
 
     dhash_val = compute_dhash(raw_img)
     if not skip_dedup and is_visual_duplicate(dhash_val, threshold=12, min_days=14):
