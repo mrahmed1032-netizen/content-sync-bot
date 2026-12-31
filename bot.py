@@ -1426,16 +1426,26 @@ def pick_focus_keyword(title, html, model_kw="", takeaways=None, recent_titles=N
 
 _SLUG_SKIP = {"في", "من", "على", "إلى", "عن", "مع", "أن", "إن", "بعد", "قبل", "خلال", "بين", "حتى", "ثم",
               "يجب", "ينبغي", "يمكن", "يتعلمها", "يتعلم", "بلوغ", "سن", "عام", "عاما", "يعلق",
-              "تفاصيل", "مواقف", "تصريحات", "ردود", "فعل", "تطورات", "مستجدات", "كواليس"}
+              "تفاصيل", "مواقف", "تصريحات", "ردود", "فعل", "تطورات", "مستجدات", "كواليس",
+              "قانونا", "قانون", "قرارا", "قرار", "بيانا", "بيان"}
 _SLUG_BAD_END = {"وكيف", "كيف", "ولماذا", "لماذا", "وماذا", "ماذا", "وأين", "أين", "ومتى", "متى", "وهل", "هل",
                  "الذي", "التي", "الذين", "والتي", "والذي", "كما", "حيث", "إذ", "وسط", "إثر", "ضد", "نحو", "حول"}
 
-def build_kw_slug(kw, title, max_encoded=185, max_words=6):
-    """يستخرج 3 إلى 6 كلمات متصلة السياق من الشطر الأساسي للعنوان تحتوي الفاعل والكلمة المفتاحية."""
+def _is_arabic_verb_token(w):
+    nw = _norm(w)
+    if _canon(nw) in _VERB_TOKENS:
+        return True
+    if nw.startswith("ال") or len(nw) < 4:
+        return False
+    if re.match(r"^[يت][ا-ي]{3,}$", nw) and not nw.endswith(("ية", "ات", "ين", "ون", "ان")):
+        return True
+    return False
+
+def build_kw_slug(kw, title, max_encoded=198, max_words=6):
+    """يستخرج 4 إلى 5 كلمات محورية متصلة من العنوان تجمع الفاعل والحدث والكلمة المفتاحية."""
     from urllib.parse import quote
     clean = lambda w: re.sub(rf"[^{AR_L}0-9]", "", w)
     k = [clean(w) for w in kw.split() if clean(w)]
-    _ALL_VERBS = _VERB_TOKENS | {_canon(v) for v in ("يدير", "تدير", "يطلق", "تطلق", "يبدأ", "تبدأ", "يحقق", "تحقق", "يسجل", "تسجل", "يفتح", "تفتح", "يغلق", "تغلق", "يرفع", "ترفع", "يخفض", "تخفض", "يحذر", "تحذر", "يهدد", "تهدد", "يواصل", "تواصل", "يستعد", "تستعد", "يواجه", "تواجه", "يعلن", "تعلن", "يكشف", "تكشف", "يدرس", "تدرس")}
 
     clauses = re.split(
         r"(?:\.\.+|[،؛:!؟\-—]|(?<=\s)(?:وكيف|ولماذا|وماذا|وأين|ومتى|وهل|وتكشف|وتعلن|ويكشف|ويعلن|وسط|إثر|بعد|خلال|بينما|فيما)(?=\s))",
@@ -1446,8 +1456,9 @@ def build_kw_slug(kw, title, max_encoded=185, max_words=6):
     words = []
     for w in _words(chosen_clause):
         w = clean(w)
-        if w.startswith("ب") and w[1:] in k:
-            w = w[1:]
+        if (w.startswith("ب") or w.startswith("ل")) and len(w) >= 4 and not w.startswith(("ال", "با", "لا")):
+            if w[1:] in k or not w[1:].startswith("ال"):
+                w = w[1:]
         if len(w) > 1 and (w in k or w not in _SLUG_SKIP):
             words.append(w)
 
@@ -1455,42 +1466,36 @@ def build_kw_slug(kw, title, max_encoded=185, max_words=6):
         words = []
         for w in _words(title):
             w = clean(w)
-            if w.startswith("ب") and w[1:] in k:
-                w = w[1:]
+            if (w.startswith("ب") or w.startswith("ل")) and len(w) >= 4 and not w.startswith(("ال", "با", "لا")):
+                if w[1:] in k or not w[1:].startswith("ال"):
+                    w = w[1:]
             if len(w) > 1 and (w in k or w not in _SLUG_SKIP):
                 words.append(w)
 
     pos = next((i for i in range(len(words) - len(k) + 1) if words[i:i + len(k)] == k), None)
     if k and pos is not None:
-        if pos <= 4:
-            # إذا وُجد فعل يفصل بين الفاعل في البداية والكلمة المفتاحية (مثل: البيت الأبيض يكشف قانون صلاحيات الحرب)
-            # نحذف الفعل الفاصل ليبقى الفاعل + الكلمة المفتاحية مباشرة: البيت-الأبيض-قانون-صلاحيات-الحرب
-            prefix = [w for w in words[:pos] if _canon(w) not in _ALL_VERBS]
+        if pos <= 5:
+            prefix = [w for w in words[:pos] if not _is_arabic_verb_token(w)]
             out = (prefix + k + words[pos + len(k):])[:max_words]
-            first = len(prefix)
         else:
             start = max(0, pos + len(k) - max_words)
             out = words[start:start + max_words]
-            first = pos - start
     else:
         out = (k + [w for w in words if w not in k])[:max_words]
-        first = 0
 
     fits = lambda x: len(quote("-".join(x), safe="-")) <= max_encoded
     while len(out) > max(len(k), 1) and not fits(out):
-        if first > 0:
-            out.pop(0)
-            first -= 1
-        else:
+        if out[-1] not in k:
             out.pop()
-    while len(out) > 2 and out[0] not in k and _canon(out[0]) in _ALL_VERBS:
+        elif out[0] not in k:
+            out.pop(0)
+        else:
+            break
+    while len(out) > 2 and out[0] not in k and _is_arabic_verb_token(out[0]):
         out.pop(0)
-    while len(out) > 2 and (out[-1] in _SLUG_BAD_END or (out[-1].isdigit() and out[-1] not in k) or (len(out) > 3 and out[-1] not in k and (_canon(out[-1]) in _ALL_VERBS or re.match(r"^ل[ا-ي]{3,}(?:ها|هم|هما|هن|ه)$", _norm(out[-1]))))):
+    while len(out) > 2 and (out[-1] in _SLUG_BAD_END or (out[-1].isdigit() and out[-1] not in k) or (len(out) > 3 and out[-1] not in k and (_is_arabic_verb_token(out[-1]) or re.match(r"^ل[ا-ي]{3,}(?:ها|هم|هما|هن|ه)$", _norm(out[-1]))))):
         out.pop()
     return "-".join(out)
-
-
-
 
 def seo_audit(ai_data, kw):
     html = ai_data.get("html_content", "")
