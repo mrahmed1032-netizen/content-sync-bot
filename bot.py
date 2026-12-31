@@ -836,7 +836,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "### المرحلة 3: تحليل الصورة والتصنيف\n"
         "- **الصورة المرفقة (إن وُجدت):** حدد في `logo_position` مكان أي شعار قناة أو علامة مائية أو شريط نصي مطبوع عليها بدقة من هذه القيم فقط: (\"none\"، \"bottom\"، \"top\"، \"corners\"). صف في `image_alt` ما يظهر فعلاً في الصورة دون تخمين.\n"
         "- **سلامة الصورة:** افحص كامل الصورة بما في ذلك أي صور مصغرة مدمجة في الزوايا؛ إذا أظهرت الصورة تقبيلاً (على الفم أو الخد)، أو عناقاً حميمياً، أو وضعيات رومانسية جريئة، أو عُرياً أو شبه عُري أو ملابس شفافة أو فاضحة أو ملابس سباحة أو داخلية أو إيحاءً جنسياً أو أي مشهد لا يليق بموقع عربي عائلي محافظ، اجعل `image_unsafe` يساوي true، وإلا فاجعله false.\n"
-        "- **العلامات المائية والقص التلقائي:** إذا ظهر شعار قناة أو علامة وكالة صغيرة (مثل AFP أو Reuters أو AP أو EPA) في أسفل الصورة أو أعلاها أو زواياها فقط، فحدّد مكانها بدقة في `logo_position` (\"bottom\" أو \"top\" أو \"corners\") واجعل `image_has_watermark` يساوي false ليتم قصّها تلقائياً؛ واجعل `image_has_watermark` يساوي true فقط إذا كانت العلامة المائية تغطي منتصف الصورة أو لا يمكن قصّها.\n"
+        "- **العلامات المائية والقص البصري الذكي:** افحص حواف الصورة وزواياها بعينك؛ إذا ظهر شعار قناة أو علامة وكالة (مثل AFP أو Reuters أو GETTY IMAGES أو AP) في أسفل الصورة أو أعلاها أو زواياها، فحدّد مكانها في `logo_position` (\"bottom\" أو \"top\" أو \"corners\") وقدّر بعينك النسبة المئوية الدقيقة اللازمة لإخفاء الكلمة أو الشعار بالكامل دون المساس بالوجه أو الموضوع الرئيسي وضعها كرقم صحيح بين 10 و 25 في `crop_percent`، واجعل `image_has_watermark` يساوي false. وإذا كانت الصورة نظيفة فاجعل `logo_position` يساوي \"none\" و `crop_percent` يساوي 0؛ واجعل `image_has_watermark` يساوي true فقط إذا كانت العلامة المائية تغطي منتصف الصورة.\n"
         "- **كلمات البحث البصرية:** ادمج وصف الصورة مع موضوع المقال لصياغة `image_query_primary` و `image_query_fallback` بالإنجليزية لجلب صورة بديلة مطابقة. إذا كان الخبر أو الصورة عن شخصية حقيقية معروفة، اجعل `about_person: true` وضع اسمها بالإنجليزية في `image_query_primary`.\n"
         "- **التصنيف الإلزامي الدقيق (مراجعة شاملة):** اقرأ موضوع المقال الأساسي بعناية وحدد التصنيف الأنسب له بنسبة 100% من القائمة التالية، ولا تُبقِ المقال في قسم عام (مثل أخبار عاجلة 985 أو أخبار دولية 128) إذا كان ينتمي بوضوح لقسم متخصص (مثلاً: أي خبر عن كرة القدم أو البطولات أو المدربين يُنقل فوراً إلى 130، الشركات والأسواق والعملات إلى 986، الذكاء الاصطناعي والفضاء والعلوم إلى 987، السينما والموسيقى والمشاهير إلى 5، الصحة والغذاء والبشرة إلى 1، الموضة إلى 9، الغرائب إلى 4، وأخبار الدول العربية إلى 129). اختر الرقم الدقيق من: (985: أخبار عاجلة، 128: أخبار دولية، 129: أخبار عربية، 130: رياضة ومباريات، 5: الفن والمشاهير، 986: اقتصاد وأعمال، 987: تكنولوجيا وعلوم، 9: أزياء وموضة، 1: تغذية وجمال، 4: عجائب وغرائب، 6: قصص وحكايات، 2: أفكار وحيل ذكية، شروحات تقنية، 989: الطبخ والوصفات، 123: نصائح ومنوعات).\n\n"
         "### تنسيق المخرجات (JSON فقط)\n"
@@ -846,6 +846,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         f"    \"suggested_category_id\": {category_id},\n"
         "    \"about_person\": false,\n"
         "    \"logo_position\": \"none\",\n"
+        "    \"crop_percent\": 0,\n"
         "    \"image_unsafe\": false,\n"
         "    \"image_has_watermark\": false,\n"
         "    \"new_title\": \"عنوان عربي صحفي قوي ومباشر يبدأ بالفاعل أو الدولة أو الحدث الرئيسي الواضح (ويُمنع البدء بكلمة نكرة مبهمة مثل: عالقون، قتلى، تقارير) بين 48 و65 حرفاً مع الرقم الحقيقي إن وجد\",\n"
@@ -2244,7 +2245,7 @@ def generate_brand_cover():
     img.save(output_path, "WEBP", quality=85, method=6)
     return output_path
 
-def download_and_process_image(url, logo_position="none", image_id="", raw_bytes=None, skip_dedup=False, save_hash=True):
+def download_and_process_image(url, logo_position="none", crop_percent=0, image_id="", raw_bytes=None, skip_dedup=False, save_hash=True):
     if raw_bytes:
         img_data = raw_bytes
     else:
@@ -2262,18 +2263,24 @@ def download_and_process_image(url, logo_position="none", image_id="", raw_bytes
     if not skip_dedup and is_visual_duplicate(dhash_val, threshold=12, min_days=14):
         raise ValueError("صورة متشابهة بصرياً مع صورة منشورة خلال آخر 14 يوماً")
 
-
     w, h = raw_img.size
     pos = (logo_position or "none").lower().strip()
-    if pos == "bottom":
-        print("تم رصد شعار/نص في أسفل الصورة: جاري القص من الأسفل فقط...")
-        raw_img = raw_img.crop((0, 0, w, int(h * 0.86)))
-    elif pos == "top":
-        print("تم رصد شعار/نص في الأعلى: جاري القص من الأعلى فقط...")
-        raw_img = raw_img.crop((0, int(h * 0.14), w, h))
-    elif pos == "corners":
-        print("تم رصد شعار في الزوايا: جاري عمل زوم 16% لإزالة الشعار...")
-        raw_img = raw_img.crop((int(w * 0.16), int(h * 0.14), int(w * 0.84), int(h * 0.86)))
+    try:
+        pct = int(crop_percent or 0)
+    except Exception:
+        pct = 0
+    if pos in ("bottom", "top", "corners"):
+        ratio = min(max(pct, 10), 25) / 100.0 if pct > 0 else 0.14
+        if pos == "bottom":
+            print(f"تم رصد شعار/نص في أسفل الصورة: جاري القص التلقائي بنسبة {int(ratio*100)}%...")
+            raw_img = raw_img.crop((0, 0, w, int(h * (1.0 - ratio))))
+        elif pos == "top":
+            print(f"تم رصد شعار/نص في أعلى الصورة: جاري القص التلقائي بنسبة {int(ratio*100)}%...")
+            raw_img = raw_img.crop((0, int(h * ratio), w, h))
+        elif pos == "corners":
+            print(f"تم رصد شعار في الزوايا: جاري عمل زوم بصري بنسبة {int(ratio*100)}% لإزالته...")
+            raw_img = raw_img.crop((int(w * ratio), int(h * ratio), int(w * (1.0 - ratio)), int(h * (1.0 - ratio))))
+
 
     img = ImageOps.fit(raw_img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.22))
     img = ImageEnhance.Contrast(img).enhance(1.03)
@@ -2305,10 +2312,11 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
                 img = download_and_process_image(
                     orig_image_url,
                     logo_position=logo_pos,
+                    crop_percent=ai_data.get("crop_percent", 0),
                     raw_bytes=preloaded_bytes,
-                    skip_dedup=(not return_bytes_only and bool(preloaded_bytes)),
-                    save_hash=(not return_bytes_only)
+                    save_hash=False
                 )
+
 
                 if not return_bytes_only:
                     save_used_image(orig_image_url)
