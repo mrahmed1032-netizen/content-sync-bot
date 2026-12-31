@@ -2267,13 +2267,13 @@ def download_and_process_image(url, logo_position="none", image_id="", raw_bytes
     pos = (logo_position or "none").lower().strip()
     if pos == "bottom":
         print("تم رصد شعار/نص في أسفل الصورة: جاري القص من الأسفل فقط...")
-        raw_img = raw_img.crop((0, 0, w, int(h * 0.88)))
+        raw_img = raw_img.crop((0, 0, w, int(h * 0.86)))
     elif pos == "top":
-        print("تم رصد شعار/نص في أعلى الصورة: جاري القص من الأعلى فقط...")
-        raw_img = raw_img.crop((0, int(h * 0.12), w, h))
+        print("تم رصد شعار/نص في الأعلى: جاري القص من الأعلى فقط...")
+        raw_img = raw_img.crop((0, int(h * 0.14), w, h))
     elif pos == "corners":
-        print("تم رصد شعار في الزوايا: جاري عمل زوم 11% لإزالة الشعار...")
-        raw_img = raw_img.crop((int(w * 0.11), int(h * 0.11), int(w * 0.89), int(h * 0.89)))
+        print("تم رصد شعار في الزوايا: جاري عمل زوم 16% لإزالة الشعار...")
+        raw_img = raw_img.crop((int(w * 0.16), int(h * 0.14), int(w * 0.84), int(h * 0.86)))
 
     img = ImageOps.fit(raw_img, (1200, 675), method=Image.Resampling.LANCZOS, centering=(0.5, 0.22))
     img = ImageEnhance.Contrast(img).enhance(1.03)
