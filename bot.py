@@ -2307,14 +2307,11 @@ def prepare_and_upload_image(orig_image_url, alt_text, ai_data=None, use_stock_p
         if ai_data is not None:
             ai_data["_img_source"] = None  # None = الغلاف الرسمي
 
-        if ai_data and ai_data.get("image_has_watermark") and not ai_data.get("image_unsafe"):
-            print("تنبيه: على صورة المصدر علامة وكالة أو شعار، تم تجاوزها والانتقال للخيارات التالية.")
-            orig_image_url = None
-            preloaded_bytes = None
         if ai_data and ai_data.get("image_unsafe"):
             print("تنبيه: صورة المصدر غير مناسبة لجمهور عربي، تم تجاوزها والانتقال للخيارات التالية.")
             orig_image_url = None
             preloaded_bytes = None
+
 
         if orig_image_url and not is_bad_logo_url(orig_image_url) and not is_image_used(orig_image_url):
             try:
