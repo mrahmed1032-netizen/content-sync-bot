@@ -834,7 +834,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         f"{extra_instructions}\n\n"
         "### المرحلة 3: تحليل الصورة والتصنيف\n"
         "- **الصورة المرفقة (إن وُجدت):** حدد في `logo_position` مكان أي شعار قناة أو علامة مائية أو شريط نصي مطبوع عليها بدقة من هذه القيم فقط: (\"none\"، \"bottom\"، \"top\"، \"corners\"). صف في `image_alt` ما يظهر فعلاً في الصورة دون تخمين.\n"
-        "- **سلامة الصورة:** افحص كامل الصورة بما في ذلك أي صور مصغرة مدمجة في الزوايا؛ إذا أظهرت الصورة تقبيلاً (على الفم أو الخد)، أو عناقاً حميمياً، أو وضعيات رومانسية جريئة، أو عُرياً أو شبه عُري أو ملابس شفافة أو فاضحة أو ملابس سباحة أو داخلية أو إيحاءً جنسياً أو أي مشهد لا يليق بموقع عربي عائلي محافظ، اجعل `image_unsafe` يساوي true، وإلا فاجعله false.\n"
+        "- **سلامة الصورة:** افحص كامل الصورة بما في ذلك أي صور مصغرة مدمجة في الزوايا؛ إذا أظهرت الصورة تقبيلاً (على الفم أو الخد)، أو عناقاً حميمياً، أو وضعيات رومانسية جريئة، أو عُرياً أو شبه عُري أو ملابس شفافة أو فاضحة أو ملابس سباحة أو داخلية أو إيحاءً جنسياً أو كؤوس خمر أو شمبانيا أو نبيذ أو بيرة أو مشروبات كحولية أو أي مشهد لا يليق بموقع عربي عائلي محافظ، اجعل `image_unsafe` يساوي true، وإلا فاجعله false.\n"
         "- **العلامات المائية والقص البصري الذكي:** افحص حواف الصورة وزواياها بعينك؛ إذا ظهر شعار قناة أو علامة وكالة (مثل AFP أو Reuters أو GETTY IMAGES أو AP) في أسفل الصورة أو أعلاها أو زواياها، فحدّد مكانها في `logo_position` (\"bottom\" أو \"top\" أو \"corners\") وقدّر بعينك النسبة المئوية الدقيقة اللازمة لإخفاء الكلمة أو الشعار بالكامل دون المساس بالوجه أو الموضوع الرئيسي وضعها كرقم صحيح بين 10 و 25 في `crop_percent`، واجعل `image_has_watermark` يساوي false. وإذا كانت الصورة نظيفة فاجعل `logo_position` يساوي \"none\" و `crop_percent` يساوي 0؛ واجعل `image_has_watermark` يساوي true فقط إذا كانت العلامة المائية تغطي منتصف الصورة.\n"
         "- **كلمات البحث البصرية:** ادمج وصف الصورة مع موضوع المقال لصياغة `image_query_primary` و `image_query_fallback` بالإنجليزية لجلب صورة بديلة مطابقة. إذا كان الخبر أو الصورة عن شخصية حقيقية معروفة، اجعل `about_person: true` وضع اسمها بالإنجليزية في `image_query_primary`.\n"
         "- **التصنيف الإلزامي الدقيق (مراجعة شاملة):** اقرأ موضوع المقال الأساسي بعناية وحدد التصنيف الأنسب له بنسبة 100% من القائمة التالية، ولا تُبقِ المقال في قسم عام (مثل أخبار عاجلة 985 أو أخبار دولية 128) إذا كان ينتمي بوضوح لقسم متخصص (مثلاً: أي خبر عن كرة القدم أو البطولات أو المدربين يُنقل فوراً إلى 130، الشركات والأسواق والعملات إلى 986، الذكاء الاصطناعي والفضاء والعلوم إلى 987، السينما والموسيقى والمشاهير إلى 5، الصحة والغذاء والبشرة إلى 1، الموضة إلى 9، الغرائب إلى 4، وأخبار الدول العربية إلى 129). اختر الرقم الدقيق من: (985: أخبار عاجلة، 128: أخبار دولية، 129: أخبار عربية، 130: رياضة ومباريات، 5: الفن والمشاهير، 986: اقتصاد وأعمال، 987: تكنولوجيا وعلوم، 9: أزياء وموضة، 1: تغذية وجمال، 4: عجائب وغرائب، 6: قصص وحكايات، 2: أفكار وحيل ذكية، شروحات تقنية، 989: الطبخ والوصفات، 123: نصائح ومنوعات).\n\n"
@@ -848,7 +848,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "    \"crop_percent\": 0,\n"
         "    \"image_unsafe\": false,\n"
         "    \"image_has_watermark\": false,\n"
-        "    \"new_title\": \"عنوان عربي صحفي قوي ومباشر يبدأ بالفاعل أو الدولة أو الحدث الرئيسي الواضح (ويُمنع البدء بكلمة نكرة مبهمة مثل: عالقون، قتلى، تقارير) بين 48 و65 حرفاً مع الرقم الحقيقي إن وجد\",\n"
+        "    \"new_title\": \"عنوان عربي خبري مكتمل المعنى يحتوي على فعل وحدث واضح (يُمنع منعاً باتاً العنوان الاسمي المبتور بلا خبر أو فعل، ولا يتجاوز 60 حرفاً أبداً) مع ذكر الرقم الحقيقي إن وجد\",\n"
         "    \"focus_keyword\": \"عبارة من 2 إلى 3 كلمات متتالية منسوخة حرفياً من new_title (انظر القاعدة 7)\",\n"
         "    \"custom_slug\": \"كلمات-focus_keyword-أولاً-ثم-2-إلى-3-كلمات-من-العنوان-مفصولة-بشرطة\",\n"
         "    \"key_takeaways\": [\"أبرز نقطة أولى لصندوق الملخص أعلى المقال\", \"أبرز نقطة ثانية\", \"أبرز نقطة ثالثة\"],\n"
@@ -858,8 +858,8 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "    \"poll_question\": \"سؤال استطلاع رأي قصير مرتبط بالخبر؟\",\n"
         "    \"poll_options\": [\"الخيار الأول\", \"الخيار الثاني\", \"الخيار الثالث\"],\n"
         "    \"image_alt\": \"وصف بصري عربي دقيق لما يظهر في الصورة\",\n"
-        "    \"image_query_primary\": \"2-3 concrete English keywords (use 'soccer' instead of 'football', or full English name if about_person is true)\",\n"
-        "    \"image_query_fallback\": \"2 broad English keywords for the main topic or country\"\n"
+        "    \"image_query_primary\": \"2-3 concrete english keywords for clean family-friendly stock photo (NO alcohol, wine, champagne, beer, bar, or couple kissing)\",\n"
+        "    \"image_query_fallback\": \"2 broader clean english keywords (NO alcohol or bars)\",\n"
         "}\n\n"
         f"### بيانات الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:14000]}"
     )
@@ -1822,7 +1822,7 @@ def add_smart_internal_links(soup, ai_data, forbidden_anchors=None, pool=None, m
 # ---------------------------------------------------------
 # 6) فلاتر المحتوى (للكبار/تسوّق/أخبار محلية) وملاءمة الصور البديلة
 # ---------------------------------------------------------
-_ADULT_RE = re.compile(r"(?:\b(?:nsfw|x-rated|sex toys?|sexually explicit|erotic|lingerie|raunchy|kinky|vibrators?|strippers?|porn\w*|adult toys?|adult humou?r|adult games?|naughty gifts?|gag gifts?|white elephant|yankee swap|dirty santa|exploding kittens|nightclub|nightclubs|pub|pubs|tavern|champagne|wine|beer|vodka|whiskey|cocktail|cocktails|liquor)\b|(?<![\u0621-\u064A])(?:بار|بارات|حانة|حانات|ملهي ليلي|ملهى ليلي|ملاهي ليلية|نبيذ|شامبانيا|شمبانيا|خمور|كحول)(?![\u0621-\u064A]))", re.I)
+_ADULT_RE = re.compile(r"(?:\b(?:nsfw|x-rated|sex toys?|sexually explicit|erotic|lingerie|raunchy|kinky|vibrators?|strippers?|porn\w*|adult toys?|adult humou?r|adult games?|naughty gifts?|gag gifts?|white elephant|yankee swap|dirty santa|exploding kittens|nightclub|nightclubs|pub|pubs|tavern|champagne|wine|beer|vodka|whiskey|cocktail|cocktails|liquor|open and closed|store hours|holiday hours)\b|(?<![\u0621-\u064A])(?:بار|بارات|حانة|حانات|ملهي ليلي|ملهى ليلي|ملاهي ليلية|نبيذ|شامبانيا|شمبانيا|خمور|كحول)(?![\u0621-\u064A]))", re.I)
 _PRICE_RE = re.compile(r"\$\s?\d+(?:[.,]\d{2})?")
 _LOCAL_MARKERS = re.compile(r"\b(county|sheriff|school board|city council|township|borough|state trooper|parish|district attorney|police department|high school|village board|mayor of|local residents|neighborhood|zoning|homeowners)\b", re.I)
 _US_PLACES = re.compile(r"\b(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|west virginia|wisconsin|wyoming|chicago|houston|dallas|phoenix|philadelphia|san antonio|san diego|seattle|denver|boston|atlanta|miami|detroit|minneapolis|portland|baltimore|cleveland|pittsburgh|las vegas|orlando|tampa|charlotte|nashville|sacramento|kansas city)\b", re.I)
