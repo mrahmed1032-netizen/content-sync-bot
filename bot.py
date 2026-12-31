@@ -7,6 +7,7 @@ import re
 import unicodedata
 import urllib.parse
 import base64
+import hashlib
 from io import BytesIO
 import feedparser
 import requests
@@ -282,12 +283,21 @@ def load_lines(filepath):
     with open(filepath, "r", encoding="utf-8") as f:
         return [line.strip() for line in f if line.strip()]
 
+def _hash_item(val):
+    clean = (val or "").split("?")[0].strip().lower()
+    if not clean:
+        return ""
+    if re.fullmatch(r"[0-9a-f]{24}", clean):
+        return clean
+    return hashlib.sha256(clean.encode("utf-8")).hexdigest()[:24]
+
 def save_posted_url(url):
-    if not url:
+    h = _hash_item(url)
+    if not h:
         return
-    lines = load_lines(POSTED_FILE)
-    if url not in lines:
-        lines.append(url)
+    lines = [_hash_item(x) for x in load_lines(POSTED_FILE) if _hash_item(x)]
+    if h not in lines:
+        lines.append(h)
     lines = lines[-3000:]
     with open(POSTED_FILE, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
@@ -624,7 +634,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
         if not models:
             break
         for model_name in models:
-            max_tries = 4 if "lite" in model_name else 2
+            max_tries = 2
             for attempt in range(max_tries):
                 try:
                     contents = [prompt]
@@ -661,7 +671,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                         break
                     if "503" in err_str or "UNAVAILABLE" in err_str:
                         if "lite" in model_name and attempt < max_tries - 1:
-                            wait_503 = 6 * (attempt + 1)
+                            wait_503 = 4
                             print(f"النموذج ({model_name}) مزدحم، انتظار {wait_503} ثوانٍ ثم إعادة المحاولة...")
                             time.sleep(wait_503)
                             continue
@@ -670,8 +680,8 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                         break
                     raise
         if any("lite" in m and m not in EXHAUSTED_MODELS for m in chain) and outer_round == 0:
-            print("النموذج الاحتياطي مستنفد يومياً؛ انتظار 15 ثانية لإعادة المحاولة على gemini-3.5-flash-lite...")
-            time.sleep(15)
+            print("النموذج الاحتياطي مستنفد يومياً؛ انتظار 6 ثوانٍ لإعادة المحاولة على gemini-3.5-flash-lite...")
+            time.sleep(6)
             continue
         break
 
@@ -680,6 +690,7 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
     if last_err:
         raise last_err
     raise RuntimeError("لا يوجد نموذج متاح")
+
 
 
 def log_article_token_summary():
@@ -2001,20 +2012,25 @@ def is_image_used(url, image_id=""):
             return True
     if not url:
         return False
-    used = set(load_lines(USED_IMAGES_FILE))
-    base_url = url.split("?")[0].strip()
-    if any(base_url == u.split("?")[0].strip() for u in used):
+    used = {_hash_item(u) for u in load_lines(USED_IMAGES_FILE)}
+    h_url = _hash_item(url)
+    if h_url and h_url in used:
         return True
+    base_url = url.split("?")[0].strip()
     return any(isinstance(r, dict) and base_url == r.get("url", "") for r in records)
 
 def save_used_image(url, image_id=""):
+    lines = load_lines(USED_IMAGES_FILE)
     clean_id = str(image_id).strip()
-    if clean_id:
-        with open(USED_IMAGES_FILE, "a", encoding="utf-8") as f:
-            f.write(f"id:{clean_id}\n")
-    if url:
-        with open(USED_IMAGES_FILE, "a", encoding="utf-8") as f:
-            f.write(url.split("?")[0].strip() + "\n")
+    if clean_id and f"id:{clean_id}" not in lines:
+        lines.append(f"id:{clean_id}")
+    h_url = _hash_item(url)
+    if h_url and h_url not in lines:
+        lines.append(h_url)
+    lines = [x if x.startswith("id:") else _hash_item(x) for x in lines if x][-3000:]
+    with open(USED_IMAGES_FILE, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
 def search_pixabay_image(query, is_sports=False, strict=True):
     if not PIXABAY_API_KEY or not query:
         return None, ""
@@ -2917,7 +2933,8 @@ def select_top_trending_entries(category, posted_urls, top_n=8):
         for entry in feed.entries[:10]:
             link = entry.get("link", "").strip()
             title = entry.get("title", "").strip()
-            if not link or not title or link in posted_urls or link in seen_links:
+            if not link or not title or _hash_item(link) in posted_urls or link in seen_links:
+
                 continue
             if looks_like_deal(link, title):
                 save_posted_url(link)
@@ -2966,7 +2983,7 @@ def select_top_trending_entries(category, posted_urls, top_n=8):
     if len(shortlist) > 1 and GEMINI_CLIENT:
         try:
             recent_pub = get_recent_titles(100)
-            recent_block = ("\nآخر المقالات المنشورة في الموقع (احذف أرقام أي خبر مرشح يغطي نفس الحدث أو القصة ولو بصياغة مختلفة):\n" + "\n".join(f"- {rt}" for rt in recent_pub[:15])) if recent_pub else ""
+            recent_block = ("\nآخر المقالات المنشورة في الموقع (احذف أرقام أي خبر مرشح يغطي نفس الحدث أو القصة ولو بصياغة مختلفة):\n" + "\n".join(f"- {rt}" for rt in recent_pub[:40])) if recent_pub else ""
             titles_block = "\n".join(f"{idx}. {item['title']}" for idx, item in enumerate(shortlist))
             pick_prompt = (
                 f"أنت رئيس تحرير موقع إخباري عربي لقسم ({category['name']}). "
@@ -3001,7 +3018,7 @@ def main():
     if resume_pending_article():
         return
 
-    posted_urls = set(load_lines(POSTED_FILE))
+    posted_urls = {_hash_item(x) for x in load_lines(POSTED_FILE) if _hash_item(x)}
     target_cat = os.environ.get("TARGET_CAT", "").strip()
 
     if target_cat:
@@ -3114,7 +3131,7 @@ def main():
         for entry in top_entries:
             link = entry.get("link", "").strip()
             entry_title = entry.get("title", "").strip()
-            if not link or link in posted_urls:
+            if not link or _hash_item(link) in posted_urls:
                 continue
             if looks_like_deal(link, entry_title):
                 save_posted_url(link)
