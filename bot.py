@@ -1401,7 +1401,7 @@ def pick_focus_keyword(title, html, model_kw="", takeaways=None, recent_titles=N
             if any(len(x) < 2 for x in g) or g[0].isdigit() or g[-1].isdigit():
                 continue
             phrase = " ".join(g)
-            if _AR_DIAC.search(phrase):
+            if _AR_DIAC.search(phrase) or _norm(phrase) not in _norm(title):
                 continue
             norm_ph = _norm(phrase)
             occ = body.count(norm_ph)
