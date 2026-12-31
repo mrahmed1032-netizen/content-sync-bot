@@ -1425,15 +1425,17 @@ def pick_focus_keyword(title, html, model_kw="", takeaways=None, recent_titles=N
 
 
 _SLUG_SKIP = {"في", "من", "على", "إلى", "عن", "مع", "أن", "إن", "بعد", "قبل", "خلال", "بين", "حتى", "ثم",
-              "يجب", "ينبغي", "يمكن", "يتعلمها", "يتعلم", "بلوغ", "سن", "عام", "عاما", "يعلق"}
+              "يجب", "ينبغي", "يمكن", "يتعلمها", "يتعلم", "بلوغ", "سن", "عام", "عاما", "يعلق",
+              "تفاصيل", "مواقف", "تصريحات", "ردود", "فعل", "تطورات", "مستجدات", "كواليس"}
 _SLUG_BAD_END = {"وكيف", "كيف", "ولماذا", "لماذا", "وماذا", "ماذا", "وأين", "أين", "ومتى", "متى", "وهل", "هل",
                  "الذي", "التي", "الذين", "والتي", "والذي", "كما", "حيث", "إذ", "وسط", "إثر", "ضد", "نحو", "حول"}
 
 def build_kw_slug(kw, title, max_encoded=185, max_words=6):
-    """يستخرج 3 إلى 5 كلمات متصلة السياق من الشطر الأساسي للعنوان تحتوي الكلمة المفتاحية."""
+    """يستخرج 3 إلى 6 كلمات متصلة السياق من الشطر الأساسي للعنوان تحتوي الفاعل والكلمة المفتاحية."""
     from urllib.parse import quote
     clean = lambda w: re.sub(rf"[^{AR_L}0-9]", "", w)
     k = [clean(w) for w in kw.split() if clean(w)]
+    _ALL_VERBS = _VERB_TOKENS | {_canon(v) for v in ("يدير", "تدير", "يطلق", "تطلق", "يبدأ", "تبدأ", "يحقق", "تحقق", "يسجل", "تسجل", "يفتح", "تفتح", "يغلق", "تغلق", "يرفع", "ترفع", "يخفض", "تخفض", "يحذر", "تحذر", "يهدد", "تهدد", "يواصل", "تواصل", "يستعد", "تستعد", "يواجه", "تواجه", "يعلن", "تعلن", "يكشف", "تكشف", "يدرس", "تدرس")}
 
     clauses = re.split(
         r"(?:\.\.+|[،؛:!؟\-—]|(?<=\s)(?:وكيف|ولماذا|وماذا|وأين|ومتى|وهل|وتكشف|وتعلن|ويكشف|ويعلن|وسط|إثر|بعد|خلال|بينما|فيما)(?=\s))",
@@ -1460,9 +1462,12 @@ def build_kw_slug(kw, title, max_encoded=185, max_words=6):
 
     pos = next((i for i in range(len(words) - len(k) + 1) if words[i:i + len(k)] == k), None)
     if k and pos is not None:
-        if pos <= 3:
-            out = words[:max_words]
-            first = pos
+        if pos <= 4:
+            # إذا وُجد فعل يفصل بين الفاعل في البداية والكلمة المفتاحية (مثل: البيت الأبيض يكشف قانون صلاحيات الحرب)
+            # نحذف الفعل الفاصل ليبقى الفاعل + الكلمة المفتاحية مباشرة: البيت-الأبيض-قانون-صلاحيات-الحرب
+            prefix = [w for w in words[:pos] if _canon(w) not in _ALL_VERBS]
+            out = (prefix + k + words[pos + len(k):])[:max_words]
+            first = len(prefix)
         else:
             start = max(0, pos + len(k) - max_words)
             out = words[start:start + max_words]
@@ -1478,10 +1483,12 @@ def build_kw_slug(kw, title, max_encoded=185, max_words=6):
             first -= 1
         else:
             out.pop()
-    _EXTRA_END_VERBS = {_canon(v) for v in ("يدير", "تدير", "يطلق", "تطلق", "يبدأ", "تبدأ", "يحقق", "تحقق", "يسجل", "تسجل", "يفتح", "تفتح", "يغلق", "تغلق", "يرفع", "ترفع", "يخفض", "تخفض", "يحذر", "تحذر", "يهدد", "تهدد", "يواصل", "تواصل", "يستعد", "تستعد", "يواجه", "تواجه", "يعلن", "تعلن", "يكشف", "تكشف")}
-    while len(out) > 2 and (out[-1] in _SLUG_BAD_END or (out[-1].isdigit() and out[-1] not in k) or (len(out) > 3 and out[-1] not in k and (_canon(out[-1]) in _VERB_TOKENS or _canon(out[-1]) in _EXTRA_END_VERBS or re.match(r"^ل[ا-ي]{3,}(?:ها|هم|هما|هن|ه)$", _norm(out[-1]))))):
+    while len(out) > 2 and out[0] not in k and _canon(out[0]) in _ALL_VERBS:
+        out.pop(0)
+    while len(out) > 2 and (out[-1] in _SLUG_BAD_END or (out[-1].isdigit() and out[-1] not in k) or (len(out) > 3 and out[-1] not in k and (_canon(out[-1]) in _ALL_VERBS or re.match(r"^ل[ا-ي]{3,}(?:ها|هم|هما|هن|ه)$", _norm(out[-1]))))):
         out.pop()
     return "-".join(out)
+
 
 
 
