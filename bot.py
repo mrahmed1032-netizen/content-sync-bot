@@ -2122,14 +2122,16 @@ def search_wikimedia_image(query, strict=True):
 def find_candidate_images(ai_data, use_stock_photo, is_sports=False):
     q_primary = (ai_data.get("image_query_primary") or ai_data.get("image_query") or "").strip()
     q_fallback = (ai_data.get("image_query_fallback") or "").strip()
-    tags = [str(t).strip() for t in (ai_data.get("tags") or []) if str(t).strip()]
     is_person = bool(ai_data.get("about_person"))
 
     search_steps = []
     if q_primary:
         search_steps.append((q_primary, not is_person))
-        if is_person and len(q_primary.split()) >= 2:
-            search_steps.append((q_primary.split()[-1], False))
+        parts_p = q_primary.split()
+        if len(parts_p) >= 3:
+            search_steps.append((" ".join(parts_p[:2]), False))
+        elif is_person and len(parts_p) >= 2:
+            search_steps.append((parts_p[-1], False))
     if q_fallback:
         search_steps.append((q_fallback, False))
         if not is_sports and "flag" not in q_fallback.lower():
@@ -2153,6 +2155,7 @@ def find_candidate_images(ai_data, use_stock_photo, is_sports=False):
             print(f"لم يتم العثور على صورة مناسبة لـ ({q})...")
 
     return pixabay_url, pixabay_id, wiki_url
+
 
 def generate_brand_cover():
     output_path = "final_featured_image.webp"
