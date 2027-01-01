@@ -744,6 +744,20 @@ def fetch_image_bytes_for_vision(url):
         return None, None
 
 
+MAX_COPY_RATIO = 0.30
+
+def _copy_ratio(source, html):
+    """نسبة العبارات الرباعية المنسوخة من المصدر، دون احتساب الاقتباسات المباشرة."""
+    def words(x):
+        x = re.sub(r"«[^»]*»|<[^>]+>", " ", x or "")
+        return _norm(re.sub(r"[^\w\u0600-\u06FF\s]|[«»،؛؟]", " ", x)).split()
+    s, g = words(source), words(html)
+    if len(s) < 20 or len(g) < 20:
+        return 0.0
+    grams = {tuple(s[i:i+4]) for i in range(len(s) - 3)}
+    out = [tuple(g[i:i+4]) for i in range(len(g) - 3)]
+    return sum(x in grams for x in out) / len(out)
+
 def rewrite_with_gemini(title, content, style, category_name, category_id=0, source_name="", internal_links="", is_riddle=False, image_bytes=None, image_mime="image/jpeg", recent_titles=None):
     recent_rule = ""
     if recent_titles:
@@ -752,6 +766,10 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
             + "\n".join(f"  • {t}" for t in recent_titles[:30]) + "\n"
         )
     chosen_structure = random.choice(NARRATIVE_MODES)
+    paragraph_rule = (
+        "المصدر عربي: لا تحاكِ فقراته ولا ترتيب جمله؛ أعد ترتيب التفاصيل وادمج الفقرات أو قسّمها بأسلوبك."
+        if _is_arabic_source(title, content) else "حاكِ تفاوت أطوال الفقرات في المصدر."
+    )
     is_sec1_news = category_id in SEC1_CATEGORY_IDS
     lead_source_rule = (
         f"0. قاعدة إلزامية لأقسام القسم الأول: اذكر اسم المصدر ({source_name}) مرة واحدة داخل المتن من **الفقرة الثانية فصاعداً** (ويفضّل الثانية أو الثالثة)، بأسلوب صحفي بشري طبيعي نصاً فقط بدون أي رابط أو وسم <a> (مثل: ووفقاً لتقارير {source_name}، أو بحسب ما نقلته {source_name}). يُمنع منعاً باتاً ذكر المصدر أو أي عبارة إسناد إليه (نقلاً عن، وفقاً لـ، بحسب، أفادت تقارير) في الفقرة الأولى أو العنوان أو النقاط الملخصة أو meta_description، وافتح المقال بالخبر نفسه مباشرة. يُمنع تسليم المقال دون ذكر المصدر داخل المتن.\n"
@@ -817,6 +835,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "- إذا كان الخبر عرضاً تجارياً، تخفيضات أسعار، أو قائمة تسوق لمنتجات.\n"
         "- إذا كان الخبر محلياً ضيقاً أو ترفيهياً غير مهم للقارئ العربي العام (مثل: متجر أو خدمة أو عرف محلي، حوادث طرق، جرائم فردية، أخبار محافظات وبلديات، طقس مدينة، حفلات موسيقية أو أعمال شغب لفنانين أجانب محليين ومغمورين، أندية الدرجة الثانية، أو مشاهير غير معروفين على مستوى الوطن العربي)؛ وفي أقسام أخبار عاجلة (985) وأخبار دولية (128) وأخبار عربية (129) اقبل حصراً الأخبار السياسية والدبلوماسية والعسكرية والاقتصادية الكبرى ذات التأثير الإقليمي أو الدولي وارفض أي خبر فني أو ترفيهي أو اجتماعي محلي.\n"
         "- إذا كان القسم (تغذية وجمال) وكان المحتوى وصفة طبخ دسمة أو حلويات غير متعلقة بالتغذية الصحية.\n"
+        "- إذا كان الخبر شأناً داخلياً أو خدمياً لدولة غير عربية (فواتير، أسعار محلية، ضرائب، إعانات، تأمين صحي أو اجتماعي، قوانين عمل أو مرور أو تعليم تخص سكانها فقط) ولا يمس العرب وليس له أثر دولي كبير.\n"
         f"{recent_rule}"
         "*(ملاحظة: اقبل المقال فوراً إذا كان عن أخبار إقليمية ودولية مؤثرة، قادة عالميين، اقتصاد وعملات رقمية وشركات عالمية، منتخبات وأندية الصف الأول عربياً وعالمياً، نجوم الفن الصف الأول عربياً وعالمياً، علوم، شروحات تقنية، وصفات طبخ، صحة وتغذية، حيل، موضة، أو غرائب ومواقف إنسانية)*.\n\n"
         "### المرحلة 2: قواعد التحرير والالتزام بالوقائع\n"
@@ -824,13 +843,15 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "1. **الشمولية وإعادة الصياغة الجذرية (ممنوع التلخيص وممنوع النسخ الحرفي):** انقل **100% من الحقائق والتفاصيل والتحديثات والاقتباسات** الواردة في المصدر من أول سطر إلى آخر سطر دون حذف أي فقرة أو تصريح، ولكن **أعد صياغة كل جملة بأسلوبك الصحفي الخاص** عبر تغيير التراكيب وبناء الجمل والمرادفات بحيث لا تتطابق أي جملة حرفياً مع المصدر الأصلي.\n"
         "2. **الدقة ومنع الهلوسة:** انقل كل رقم وتاريخ واسم ومؤشر زمني محدد (مثل: الأحد، الثلاثاء، الأسبوع الماضي، خلال الأسابيع المقبلة) كما ورد تماماً دون استبداله بكلمات عامة مثل قريباً أو مؤخراً، ودون حسابات جديدة أو تخمين. إذا ذكر العنوان عدداً معيناً (مثل: 4 مهارات أو 5 خطوات) التزم بذكر جميع العناصر كاملة بنفس العدد دون حذف أي نقطة. لا تضف أي معلومة أو رأي أو ردود فعل غير موجودة في المصدر.\n"
         "3. **التعريب والأرقام الحسابية:** اكتب جميع الأرقام والنسب والأحجام والمدد الزمنية بالأرقام الحسابية الواضحة (مثل: 11 دقيقة، 321 كيلوبايت، 3.5 ميغابايت، 16 بت) ويُمنع منعاً باتاً كتابة الأرقام بالحروف. عرّب الأسماء الأجنبية مع وضع الاسم الإنجليزي بين قوسين عند أول ذكر للشركات والأدوات والتطبيقات والنماذج التقنية فقط (مثل: كلود كود (Claude Code)، ويندوز 11 (Windows 11))، ويُمنع وضع أسماء الشهور أو الأيام أو الصفات العامة بالإنجليزية بين قوسين. ترجم المصطلحات بمكافئها العربي مثل: (ranking title = لقب في بطولات التصنيف، chronological age = العمر الزمني، longevity = طول العمر، local time = بتوقيت المدينة المذكورة).\n"
-        "4. **البنية والسرد:** ادخل في صلب الموضوع من أول جملة دون مقدمات تعريفية، واذكر الاسم الكامل للشخصية أو الدولة المحورية في الجملة الأولى من الفقرة الأولى صراحةً. حاكِ تفاوت أطوال الفقرات في المصدر. إذا خلا المصدر من العناوين الفرعية وكان طويلاً، قسّمه بـ 2 إلى 4 عناوين <h2> محددة تضم اسم الشخصية أو الدولة. وإذا كان قائمة مرقمة، اسردها بالتسلسل الكامل دون حذف.\n"
+        f"4. **البنية والسرد:** ادخل في صلب الموضوع من أول جملة دون مقدمات تعريفية، واذكر الاسم الكامل للشخصية أو الدولة المحورية في الجملة الأولى من الفقرة الأولى صراحةً. {paragraph_rule} إذا خلا المصدر من العناوين الفرعية وكان طويلاً، قسّمه بـ 2 إلى 4 عناوين <h2> محددة تضم اسم الشخصية أو الدولة. وإذا كان قائمة مرقمة، اسردها بالتسلسل الكامل دون حذف.\n"
         "5. **الاقتباسات والخاتمة:** انسب التصريحات صراحة لأصحابها ولا تقسّم الاقتباس على فقرتين. لا تنقل تشبيهات الكاتب ونكاته الخاصة. أنهِ المقال بآخر معلومة واقعية دون فقرة تلخيصية أو سؤال للقارئ (وإذا كان العنوان سؤالاً، أجب عنه في الخاتمة من واقع المصدر).\n"
         "6. **ممنوعات الأسلوب:** استخدم مفردات صحفية يومية بسيطة. يُمنع منعاً باتاً استخدام صفات المبالغة (مذهلة، فائقة، مثالية، ساحرة، رائدة، متكاملة، جبارة، مبتكرة، استثنائية) أو القوالب الجاهزة (في عالمنا المتسارع، في الختام، خلاصة القول، علاوة على ذلك، تجدر الإشارة إلى، يُعد بمثابة، في ظل التطور، في سياق متصل، مما لا شك فيه).\n"
         "7. **الكلمة المفتاحية (SEO):** اختر focus_keyword اسماً من كلمتين أو 3 (شخص أو جهة أو دولة أو موضوع) يظهر حرفياً في new_title، دون أي فعل. استعمله حيث يأتي طبيعياً فقط، ولا تحشره في جملة أو عنوان فرعي على حساب سلامة اللغة.\n"
         "7ب. **دقة الأزمنة:** لا تحوّل فعلاً مستقبلياً أو مخططاً له إلى ماضٍ أو حاضر منجز (سينفذ ليست نفّذ، ويستعد لتنفيذ ليست ينفذ)، وتأكد أن العنوان لا يوحي بحدث لم يقع بعد.\n"
         "7ج. **الاقتباسات:** لا تتجاوز 3 اقتباسات مباشرة من تصريحات المصدر ولخّص الباقي بكلماتك، وانسب التصريحات صراحة إلى مصدرها في النص (مثل: في تصريحات لسكاي سبورتس)، ولا تقسّم الاقتباس الواحد على فقرتين، واكتب الاقتباس المباشر بين علامتي « » لا بين أقواس عادية.\n"
         "7د. **الدقة:** لا تخلط بين فريق الرجال وفريق السيدات، ولا بين شخصين يحملان الاسم نفسه، ولا تنسب ترشيحاً أو تصريحاً إلى جهة غير التي ذكرها المصدر، ولا تكرر الكلمة نفسها في الجملة (مثل: تتصدر صدارة).\n"
+        "7هـ. **كاتب المصدر:** يُمنع منعاً باتاً ذكر اسم كاتب المقال الأصلي أو محرره أو مصوره في العنوان أو المتن أو الملخص أو وصف الصورة، ولا تعتبره الشخصية المحورية. وإذا كتب المصدر بصيغة المتكلم (أنا، جربت، لاحظت) فحوّلها إلى أسلوب خبري دون ذكر الكاتب.\n"
+        "7و. **المفردات:** استعمل الكلمة العربية المعروفة متى وُجدت ولا تخترع تعريباً (sweater = سترة، hoodie = سترة بقلنسوة، pop-up = نافذة منبثقة). لا تكتب أي كلمة لا وجود لها في العربية.\n"
         f"{extra_instructions}\n\n"
         "### المرحلة 3: تحليل الصورة والتصنيف\n"
         "- **الصورة المرفقة (إن وُجدت):** حدد في `logo_position` مكان أي شعار قناة أو علامة مائية أو شريط نصي مطبوع عليها بدقة من هذه القيم فقط: (\"none\"، \"bottom\"، \"top\"، \"corners\"). صف في `image_alt` ما يظهر فعلاً في الصورة دون تخمين.\n"
@@ -886,21 +907,19 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
             data = _safe_load_json(generate_json_with_fallback(expand_prompt, temperature=0.55, top_p=0.95))
 
         if _is_arabic_source(title, content):
-            src_clean = _norm(re.sub(r"[^\w\u0600-\u06FF\s]", " ", content))
-            gen_clean = _norm(re.sub(r"<[^>]+>|[^\w\u0600-\u06FF\s]", " ", data.get("html_content", "")))
-            src_w, gen_w = src_clean.split(), gen_clean.split()
-            if len(gen_w) >= 20 and len(src_w) >= 20:
-                src_4grams = {" ".join(src_w[i:i+4]) for i in range(len(src_w) - 3)}
-                gen_4grams = [" ".join(gen_w[i:i+4]) for i in range(len(gen_w) - 3)]
-                copy_ratio = sum(1 for g in gen_4grams if g in src_4grams) / max(len(gen_4grams), 1)
-                if copy_ratio > 0.48:
-                    print(f"تنبيه: نسبة التطابق الحرفي مع المصدر العربي مرتفعة ({copy_ratio:.0%})، جاري إعادة الصياغة الجذرية...")
-                    anti_copy_prompt = (
-                        prompt
-                        + "\n\nتحذير صارم: مسودتك السابقة نسخت جملاً كاملة من المصدر العربي! أعد كتابة المقال بأسلوب صحفي جديد كلياً، "
-                        "بترتيب جمل ومفردات مختلفة تماماً بحيث لا تتطابق أي عبارة من 4 كلمات متتالية مع النص الأصلي (باستثناء الأسماء والأرقام والاقتباسات المباشرة)."
-                    )
-                    data = _safe_load_json(generate_json_with_fallback(anti_copy_prompt, temperature=0.75, top_p=0.95))
+            ratio = _copy_ratio(content, data.get("html_content", ""))
+            if ratio > MAX_COPY_RATIO:
+                print(f"تنبيه: نسبة التطابق الحرفي مع المصدر العربي مرتفعة ({ratio:.0%})، جاري إعادة الصياغة الجذرية...")
+                anti_copy_prompt = (
+                    prompt
+                    + "\n\nتحذير صارم: مسودتك السابقة نسخت جملاً كاملة من المصدر العربي! أعد كتابة المقال بأسلوب صحفي جديد كلياً، "
+                    "بترتيب جمل ومفردات مختلفة تماماً بحيث لا تتطابق أي عبارة من 4 كلمات متتالية مع النص الأصلي (باستثناء الأسماء والأرقام والاقتباسات المباشرة)."
+                )
+                data = _safe_load_json(generate_json_with_fallback(anti_copy_prompt, temperature=0.75, top_p=0.95))
+                ratio = _copy_ratio(content, data.get("html_content", ""))
+                if not data.get("skip") and ratio > MAX_COPY_RATIO:
+                    print(f"تخطي الخبر: بقيت المسودة منسوخة من المصدر ({ratio:.0%}).")
+                    return {"skip": True}
     return data
 
 
@@ -2640,6 +2659,12 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
         "10. المصطلح المفتاحي: إن غاب focus_keyword عن أول نقطة في key_takeaways أو عن كل عناوين [h2]، فأضف تصحيحاً في fixes يدرجه فيهما بصياغة طبيعية دون حشو.\n"
         "مهم جداً في قائمة fixes: أدرج جميع التصحيحات المطلوبة في المقال (حتى 25 تصحيحاً)؛ اكتب في old نسخاً حرفياً للعبارة التي تحتاج تصحيحاً من فقرة واحدة، وفي new العبارة المصححة والملمّعة بأسلوب صحفي رفيع، دون أي وسوم HTML.\n"
         "تحذير صارم: يُمنع استخدام علامة التنصيص المزدوجة (\") داخل القيم النصية؛ استعمل « » أو (') فقط، ولا تكتب أي نص خارج كائن JSON.\n"
+        "11. تدقيق لغوي إلزامي جملةً جملة وكلمةً كلمة (العنوان، النقاط الملخصة، العناوين الفرعية، كل فقرة): لا تكتف بالأخطاء الظاهرة. افحص: الكلمات المحرفة أو المكررة الحروف (تتختبئ ← تختبئ)، تطابق الصفة والموصوف في التعريف (صفقة التاريخية ← الصفقة التاريخية)، التذكير والتأنيث، المثنى والجمع، العدد والمعدود، إعراب إن وكان وأخواتهما، الهمزات، التاء المربوطة والهاء، حروف الجر الخاطئة، تكرار حروف العطف (وبدوره، وقال ← وبدوره، قال)، والجمل الناقصة أو المترجمة حرفياً. كل خطأ تجده يجب أن يظهر في fixes، وأخطاء العنوان صححها ضمن fixes أيضاً.\n"
+        "12. استبدل أي كلمة مختلقة أو تعريب غريب بالكلمة العربية المعروفة (الأكيواس ← السترات) في كل مواضعها.\n"
+        "13. احذف أي ذكر لاسم كاتب المقال الأصلي أو محرره أو مصوره، وأعد صياغة العنوان والجملة دونه.\n"
+        "14. improved_image_alt يصف الصورة المرفقة أمامك فقط؛ وصف image_alt في المسودة قد يخص صورة أخرى فلا تعتمد عليه، ولا تذكر شخصاً أو شيئاً لا يظهر.\n"
+        "15. ارفض (reject) أي خبر يخص شأناً داخلياً أو خدمياً لدولة غير عربية ولا يمس العرب وليس له أثر دولي كبير.\n"
+        "16. التصحيح لغوي وتحريري فقط: لا تغيّر بنية المقال ولا ترتيب فقراته ولا وسومه.\n"
         'أرجع JSON صالحاً فقط بهذا الشكل:\n'
         '{"reject": false, "reject_reason": "", "fixes": [{"old": "...", "new": "..."}], "remove_links": [], "meta_description": "", "improved_image_alt": "", "replace_image": false, "new_image_query": ""}'
     )
@@ -2773,7 +2798,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
     print("فشل رئيس التحرير: تدقيق احتياطي بـ Gemini وحفظ المقال كمسودة.")
     return ai_data, {"reject": False, "replace_image": False, "failed": True}
 
-def review_replacement_image(webp_bytes, title, query):
+def review_replacement_image(webp_bytes, title, query, out=None):
     """فحص بصري للصورة البديلة من Wikimedia/Pixabay (ترفض فقط المخلة أو ذات العلامات المائية)."""
     if not OPENROUTER_API_KEY:
         return True
@@ -2783,7 +2808,8 @@ def review_replacement_image(webp_bytes, title, query):
             "افحص الصورة لموقع عربي عائلي محافظ. اجعل ok يساوي false فقط إذا كان فيها تقبيل أو عناق حميمي أو ملابس جريئة "
             "أو علامة مائية أو شعار وكالة أو قناة أو حروف مقطوعة. في كل الحالات الأخرى النظيفة اجعل ok يساوي true.\n"
             f"الخبر: {title}\n"
-            'أرجع JSON فقط: {"ok": true} أو {"ok": false}'
+            "واكتب في alt وصفاً عربياً لما يظهر فعلاً في الصورة لا يتجاوز 12 كلمة.\n"
+            'أرجع JSON فقط: {"ok": true, "alt": "..."} أو {"ok": false, "alt": ""}'
         )
         res = requests.post(
             "https://" + "openrouter.ai" + "/api/v1/chat/completions",
@@ -2807,6 +2833,9 @@ def review_replacement_image(webp_bytes, title, query):
         )
         res.raise_for_status()
         reply = res.json()["choices"][0]["message"]["content"] or ""
+        m = re.search(r'"alt"\s*:\s*"([^"]*)"', reply)
+        if out is not None and m:
+            out["alt"] = m.group(1).strip()[:125]
         return bool(re.search(r'"ok"\s*:\s*true', reply, re.I))
     except Exception:
         return True
@@ -3377,6 +3406,9 @@ def main():
                     ai_data["html_content"] = str(soup_pre)
 
                 is_cover = not ai_data.get("_img_source")
+                swapped = is_cover or ai_data["_img_source"][0] != orig_image_url
+                if swapped:
+                    ai_data["image_alt"] = ai_data["new_title"]  # وصف المسودة يخص صورة المصدر
                 ai_data, editorial_decision = editorial_chief_review(
                     ai_data,
                     source_text=raw_text,
@@ -3397,6 +3429,8 @@ def main():
                 if category["id"] in SEC1_CATEGORY_IDS:
                     ai_data = strip_source_from_lead(ai_data, source_name)
                 ai_data = refresh_seo(ai_data, recent_titles_cache, editorial_decision.get("meta_description", ""))
+                if swapped and (is_cover or not editorial_decision.get("improved_image_alt")):
+                    ai_data["image_alt"] = ai_data["new_title"]
                 img_alt = ai_data.get("image_alt") or ai_data["new_title"]
 
                 if editorial_decision.get("replace_image") and not is_cover:
@@ -3404,6 +3438,7 @@ def main():
                     REJECTED_IMAGES.add(rejected[0].split("?")[0].strip())
                     new_q = str(editorial_decision.get("new_image_query") or "").strip()
                     preview_webp = None
+                    replacement_info = {}
                     if new_q:
                         print(f"رئيس التحرير طلب استبدال الصورة، جاري البحث عن بديل لـ: ({new_q})...")
                         ai_data["image_query_primary"] = new_q
@@ -3412,9 +3447,11 @@ def main():
                             use_stock_photo=True, is_sports=(category["id"] == 130),
                             return_bytes_only=True)
                     if (preview_webp and ai_data.get("_img_source")
-                            and not review_replacement_image(preview_webp, ai_data["new_title"], new_q)):
+                            and not review_replacement_image(preview_webp, ai_data["new_title"], new_q, replacement_info)):
                         print("الصورة البديلة لم تجتز الفحص، سيُستخدم الغلاف الرسمي.")
                         preview_webp = None
+                    if preview_webp and ai_data.get("_img_source"):
+                        img_alt = ai_data["image_alt"] = replacement_info.get("alt") or ai_data["new_title"]
                     if not preview_webp or not ai_data.get("_img_source"):
                         if category["id"] in (985, 128, 129):
                             ai_data["_img_source"] = None
