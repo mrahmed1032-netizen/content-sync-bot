@@ -769,6 +769,7 @@ def _extract_facts(title, content):
         "- اذكر في كل نقطة صاحب القول بدقة كما ورد (الجهة أو الوزارة أو الشخص) ولا تخلط بينهم.\n"
         "- احتفظ بالأسماء والأرقام والتواريخ، وبالاقتباسات المباشرة المهمة بين «».\n"
         "- رتّب النقاط حسب الأهمية لا حسب ترتيب المصدر: أهم نتيجة أولاً، ثم تفاصيلها، ثم الشهادات والردود، ثم الخلفية.\n"
+        "- حافظ على درجة اليقين كما في المصدر: (من المتوقع، يدرس، يُرجّح، بحسب، اتهم) لا تتحول إلى خبر مؤكد، وما لم يقع بعد لا يُكتب بصيغة الماضي.\n"
         "- لا تضف أي معلومة من خارج النص.\n"
         'أرجع JSON فقط: {"facts": ["...", "..."]}\n\n'
         f"العنوان: {title}\nالنص: {content[:14000]}"
@@ -882,6 +883,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "7هـ. **كاتب المصدر:** يُمنع منعاً باتاً ذكر اسم كاتب المقال الأصلي أو محرره أو مصوره في العنوان أو المتن أو الملخص أو وصف الصورة، ولا تعتبره الشخصية المحورية. وإذا كتب المصدر بصيغة المتكلم (أنا، جربت، لاحظت) فحوّلها إلى أسلوب خبري دون ذكر الكاتب.\n"
         "7و. **المفردات:** استعمل الكلمة العربية المعروفة متى وُجدت ولا تخترع تعريباً (sweater = سترة، hoodie = سترة بقلنسوة، pop-up = نافذة منبثقة). لا تكتب أي كلمة لا وجود لها في العربية.\n"
         "7ز. **الدولة في العنوان:** إذا ورد في العنوان جهة رسمية (جيش، مخابرات، شرطة، وزارة، حكومة، برلمان، قضاء) فاذكر دولتها صراحةً، مثل (جهاز المخابرات الوطني العراقي)، ولو جاء اسم الدولة بعد الكلمة المفتاحية.\n"
+        "7ح. **دقة اليقين:** حافظ على درجة اليقين كما في المصدر: (من المتوقع، يدرس، يُرجّح، بحسب، اتهم) لا تتحول إلى خبر مؤكد، وما لم يقع بعد لا يُكتب بصيغة الماضي.\n"
         f"{extra_instructions}\n\n"
         "### المرحلة 3: تحليل الصورة والتصنيف\n"
         "- **الصورة المرفقة (إن وُجدت):** حدد في `logo_position` مكان أي شعار قناة أو علامة مائية أو شريط نصي مطبوع عليها بدقة من هذه القيم فقط: (\"none\"، \"bottom\"، \"top\"، \"corners\"). صف في `image_alt` ما يظهر فعلاً في الصورة دون تخمين.\n"
@@ -923,8 +925,13 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         obj, _ = json.JSONDecoder(strict=False).raw_decode(cleaned[start:])
         return obj
 
-    raw_json = generate_json_with_fallback(prompt, temperature=0.45, top_p=0.95, image_bytes=image_bytes, image_mime=image_mime)
-    data = _safe_load_json(raw_json)
+    def _generate_parsed(p, **kwargs):
+        try:
+            return _safe_load_json(generate_json_with_fallback(p, **kwargs))
+        except ValueError:
+            print("تنبيه: رد JSON غير صالح، إعادة المحاولة مرة واحدة...")
+            return _safe_load_json(generate_json_with_fallback(p, **kwargs))
+    data = _generate_parsed(prompt, temperature=0.45, top_p=0.95, image_bytes=image_bytes, image_mime=image_mime)
     if not data.get("skip"):
         word_cnt = len(re.sub(r"<[^>]+>", " ", data.get("html_content", "")).split())
         src_words = len(content.split())
@@ -934,7 +941,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
                 + f"\n\nتنبيه هام: النص الأصلي يبلغ ({src_words} كلمة) بينما المقال الناتج قصير ({word_cnt} كلمة) وتم حذف تفاصيل مهمة منه. "
                 "أعد الكتابة مع تضمين كافة فقرات وتصريحات وأرقام النصف الثاني من المصدر بالكامل دون اختصار أو حذف."
             )
-            data = _safe_load_json(generate_json_with_fallback(expand_prompt, temperature=0.55, top_p=0.95))
+            data = _generate_parsed(expand_prompt, temperature=0.55, top_p=0.95)
 
         if _is_arabic_source(title, content):
             ratio = _copy_ratio(content, data.get("html_content", ""))
@@ -945,7 +952,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
                     + "\n\nتحذير صارم: مسودتك السابقة نسخت جملاً كاملة من المصدر العربي! أعد كتابة المقال بأسلوب صحفي جديد كلياً، "
                     "بترتيب جمل ومفردات مختلفة تماماً بحيث لا تتطابق أي عبارة من 4 كلمات متتالية مع النص الأصلي (باستثناء الأسماء والأرقام والاقتباسات المباشرة)."
                 )
-                data = _safe_load_json(generate_json_with_fallback(anti_copy_prompt, temperature=0.75, top_p=0.95))
+                data = _generate_parsed(anti_copy_prompt, temperature=0.75, top_p=0.95)
                 ratio = _copy_ratio(content, data.get("html_content", ""))
                 if not data.get("skip") and ratio > MAX_COPY_RATIO:
                     print(f"تخطي الخبر: بقيت المسودة منسوخة من المصدر ({ratio:.0%}).")
@@ -1593,6 +1600,7 @@ def repair_seo_with_gemini(ai_data, kw, fails):
             f"(دون إضافة أو حذف أي حرف منها): «{kw}».\n"
             "قواعد: أبقِ المعنى والوقائع والأرقام والأسماء ووسوم HTML كما هي، ولا تضف معلومة جديدة، ولا تُطل العنصر أكثر من 30%، "
             "وتجنب تكرار الكلمة نفسها مرتين في الجملة الواحدة عند دمج العبارة (مثلاً لا تكتب: ترامب وإدارة ترامب، بل اكتب: الرئيس الأمريكي وإدارة ترامب)، "
+            "إذا كان دمج العبارة في عنصر يغيّر المعنى أو ينسب مكاناً أو فعلاً غير صحيح (مثل: اجتماعات أمريكية في مدينة إيرانية) فأعد ذلك العنصر كما هو دون تعديل. "
             "واجعل الصياغة طبيعية وسليمة نحوياً. العنصر image_alt وصف للصورة فقط.\n"
             "أرجع JSON بالمفاتيح نفسها فقط:\n" + json.dumps(req, ensure_ascii=False)
         )
@@ -2706,6 +2714,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
         "19. أمثلة أخطاء يجب التقاطها: (صاروخ باليستياً ← صاروخاً باليستياً)، (وفي الأربعاء ← ويوم الأربعاء)، (موجهاً للقاطنين ← موجهاً إلى القاطنين)، علامات ترقيم متتالية مثل (،.)، وأخطاء إملائية في أسماء الدول (السعوية ← السعودية) بما فيها الوسوم.\n"
         "20. المضاف المثنى أو الجمع تُحذف نونه: (صحفيا بي بي سي) و(مسؤولو الإطفاء) صحيحة، فلا تغيّرها.\n"
         "21. إذا ورد في العنوان جهة رسمية (جيش، مخابرات، شرطة، وزارة، حكومة، برلمان، قضاء) فاذكر دولتها صراحةً، مثل (جهاز المخابرات الوطني العراقي)، ولو جاء اسم الدولة بعد الكلمة المفتاحية. وإن غابت فأضفها بتصحيح للعنوان في fixes.\n"
+        "22. حافظ على درجة اليقين كما في المصدر: (من المتوقع، يدرس، يُرجّح، بحسب، اتهم) لا تتحول إلى خبر مؤكد، وما لم يقع بعد لا يُكتب بصيغة الماضي. وصحّح أي مخالفة لذلك.\n"
         'أرجع JSON صالحاً فقط بهذا الشكل:\n'
         '{"reject": false, "reject_reason": "", "fixes": [{"old": "...", "new": "..."}], "remove_links": [], "meta_description": "", "improved_image_alt": "", "replace_image": false, "new_image_query": ""}'
     )
