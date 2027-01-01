@@ -1177,7 +1177,7 @@ def clean_plain_arabic(t):
     t = re.sub(rf"(?<![{AR_L}])(هدف|دولي|عالمي|محلي|رسمي|سنوي|شهري|يومي|مباشر|سريع|كبير|جديد|هام|مهم|سابق|لاحق|أول|ثاني|ثالث|رابع|خامس|سادس|سابع|ثامن|تاسع|عاشر)ا(?![{AR_L}\u064B-\u0652])", r"\1اً", t)
     t = re.sub(rf"'([{AR_L}][^'\n]{{1,40}})'", r"«\1»", t)
     t = re.sub(rf"(?<![{AR_L}])((?:[وفبلك])?)(فى|الذى|التى|اللاتى|اللائى)(?![{AR_L}])", lambda m: m.group(1) + m.group(2).replace("ى", "ي"), t)
-    t = re.sub(rf"(?<![{AR_L}])(?!(?:ترى|يرى|أرى|نرى|جرى|سرى|اشترى)(?![{AR_L}]))([{AR_L}]{{2,}})(ائى|صرى|ربى|فنى|هلى|شيدى|غنى|سينمائى|رياضى|سياسى|اقتصادى|فلسطينى|لبنانى|سعودى|تونسى|مغربى|جزائرى|عراقى|سورى)(?![{AR_L}])", lambda m: m.group(1) + m.group(2)[:-1] + "ي", t)
+    t = re.sub(rf"(?<![{AR_L}])(?!(?:ترى|يرى|أرى|نرى|جرى|سرى|اشترى)(?![{AR_L}]))([{AR_L}]{{2,}})(ائى|صرى|ربى|فنى|هلى|شيدى|مغنى|سينمائى|رياضى|سياسى|اقتصادى|فلسطينى|لبنانى|سعودى|تونسى|مغربى|جزائرى|عراقى|سورى)(?![{AR_L}])", lambda m: m.group(1) + m.group(2)[:-1] + "ي", t)
     t = re.sub(rf"(?<![{AR_L}])([{AR_L}]{{4,}})\s+\1(?![{AR_L}])", r"\1", t)
     # إزالة المسافة قبل الفاصلة العربية أو الإنجليزية
     t = re.sub(r"\s+([،,؛؟!.])", r"\1", t)
@@ -3451,7 +3451,11 @@ def main():
                         print("الصورة البديلة لم تجتز الفحص، سيُستخدم الغلاف الرسمي.")
                         preview_webp = None
                     if preview_webp and ai_data.get("_img_source"):
-                        img_alt = ai_data["image_alt"] = replacement_info.get("alt") or ai_data["new_title"]
+                        img_alt = replacement_info.get("alt") or ai_data["new_title"]
+                        kw = (ai_data.get("focus_keyword") or "").strip()
+                        if kw and kw not in img_alt:
+                            img_alt = f"{img_alt} ضمن خبر عن {kw}"
+                        ai_data["image_alt"] = img_alt
                     if not preview_webp or not ai_data.get("_img_source"):
                         if category["id"] in (985, 128, 129):
                             ai_data["_img_source"] = None
