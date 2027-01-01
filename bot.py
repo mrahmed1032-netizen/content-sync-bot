@@ -760,6 +760,29 @@ def _copy_ratio(source, html):
     out = [tuple(g[i:i+4]) for i in range(len(g) - 3)]
     return sum(x in grams for x in out) / len(out)
 
+def _extract_facts(title, content):
+    """للمصادر العربية: يستخلص الوقائع ليُكتب المقال منها دون رؤية صياغة المصدر."""
+    prompt = (
+        "استخلص كل وقائع الخبر التالي في نقاط قصيرة مستقلة، بصياغتك أنت لا بجمل المصدر.\n"
+        "- لا تُسقط أي واقعة أو طرف أو اتهام أو رد.\n"
+        "- اذكر في كل نقطة صاحب القول بدقة كما ورد (الجهة أو الوزارة أو الشخص) ولا تخلط بينهم.\n"
+        "- احتفظ بالأسماء والأرقام والتواريخ، وبالاقتباسات المباشرة المهمة بين «».\n"
+        "- لا تضف أي معلومة من خارج النص.\n"
+        'أرجع JSON فقط: {"facts": ["...", "..."]}\n\n'
+        f"العنوان: {title}\nالنص: {content[:14000]}"
+    )
+    try:
+        raw = generate_json_with_fallback(prompt, temperature=0.2, top_p=0.9)
+        facts = json.loads(raw[raw.find("{"):raw.rfind("}") + 1]).get("facts") or []
+        facts = [str(f).strip() for f in facts if str(f).strip()]
+        if len(facts) >= 5:
+            print(f"المصدر عربي: استُخلصت {len(facts)} واقعة، والكتابة منها دون نص المصدر.")
+            return "وقائع الخبر (اكتب منها مقالاً بأسلوبك، ولا تنقلها نقاطاً):\n- " + "\n- ".join(facts)
+        print("تنبيه: الوقائع المستخلصة قليلة، سيُستخدم نص المصدر.")
+    except Exception as e:
+        print(f"تنبيه: تعذر استخلاص الوقائع ({type(e).__name__})، سيُستخدم نص المصدر.")
+    return content[:14000]
+
 def rewrite_with_gemini(title, content, style, category_name, category_id=0, source_name="", internal_links="", is_riddle=False, image_bytes=None, image_mime="image/jpeg", recent_titles=None):
     recent_rule = ""
     if recent_titles:
@@ -826,6 +849,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
             "15. التكييف الثقافي للجمهور العربي: كيّف الأمثلة والسياقات الاجتماعية والتربوية لتناسب الأسرة العربية المحافظة؛ استبدل أرقام الطوارئ الأمريكية بعبارة «رقم الطوارئ المحلي»، وتجنب ذكر الكحول والمخدرات أو قيادة المراهقين للسيارة في سن 15، ويُمنع نقل أي عنوان كتاب أجنبي يحتوي على شتائم أو ألفاظ بذيئة.\n"
         )
 
+    source_block = _extract_facts(title, content) if _is_arabic_source(title, content) else content[:14000]
     prompt = (
         f"أنت صحفي عربي محترف تكتب لموقع إخباري عربي بأسلوب بشري طبيعي، رشيق، وممتع للقارئ.\n"
         f"القسم الحالي: {category_name} (رقم {category_id})\n"
@@ -885,7 +909,7 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "    \"image_query_primary\": \"2-3 concrete english keywords for clean family-friendly stock photo (NO alcohol, wine, champagne, beer, bar, or couple kissing)\",\n"
         "    \"image_query_fallback\": \"2 broader clean english keywords (NO alcohol or bars)\",\n"
         "}\n\n"
-        f"### بيانات الخبر الأصلي:\nالعنوان: {title}\nالنص: {content[:14000]}"
+        f"### بيانات الخبر الأصلي:\nالعنوان: {title}\nالنص: {source_block}"
     )
     def _safe_load_json(raw_txt):
 
@@ -2675,6 +2699,8 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
         "15. ارفض (reject) أي خبر يخص شأناً داخلياً أو خدمياً لدولة غير عربية ولا يمس العرب وليس له أثر دولي كبير.\n"
         "16. التصحيح لغوي وتحريري فقط: لا تغيّر بنية المقال ولا ترتيب فقراته ولا وسومه.\n"
         "17. الطقس المحلي يُتخطى فقط إذا خص مدينة أو محافظة أو ولاية أو مقاطعة بعينها؛ أما العواصف والكوارث التي تضرب دولة أو أجزاء واسعة منها (مثل عاصفة تضرب بريطانيا) فتُقبل.\n"
+        "18. حافظ على توازن الخبر ونسبة الأقوال: لا تحذف اتهاماً أو رداً لطرف، ولا تنسب قولاً لغير قائله. وإن كان المصدر عربياً فاستعمله للتحقق فقط، ولا تنقل جمله إلى المقال في new.\n"
+        "19. أمثلة أخطاء يجب التقاطها: (صاروخ باليستياً ← صاروخاً باليستياً)، (وفي الأربعاء ← ويوم الأربعاء)، (موجهاً للقاطنين ← موجهاً إلى القاطنين)، علامات ترقيم متتالية مثل (،.)، وأخطاء إملائية في أسماء الدول (السعوية ← السعودية) بما فيها الوسوم.\n"
         'أرجع JSON صالحاً فقط بهذا الشكل:\n'
         '{"reject": false, "reject_reason": "", "fixes": [{"old": "...", "new": "..."}], "remove_links": [], "meta_description": "", "improved_image_alt": "", "replace_image": false, "new_image_query": ""}'
     )
