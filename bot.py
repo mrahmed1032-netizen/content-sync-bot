@@ -619,7 +619,7 @@ CURRENT_ARTICLE_TOKENS = 0
 CURRENT_ARTICLE_REQUESTS = 0
 TOKEN_STATS_FILE = "token_stats.json"
 
-def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=None, image_mime="image/jpeg", skip_lite=False, model_chain=None):
+def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_bytes=None, image_mime="image/jpeg", skip_lite=False, model_chain=None, timeout_s=None):
     global LAST_MODEL_USED, CURRENT_ARTICLE_TOKENS, CURRENT_ARTICLE_REQUESTS
     chain = list(model_chain or GEMINI_MODELS_CHAIN)
     if image_bytes and not skip_lite:
@@ -646,6 +646,8 @@ def generate_json_with_fallback(prompt, temperature=0.85, top_p=0.95, image_byte
                         top_p=top_p,
                         response_mime_type="application/json",
                     )
+                    if timeout_s:
+                        cfg.http_options = types.HttpOptions(timeout=int(timeout_s * 1000))
                     response = GEMINI_CLIENT.models.generate_content(model=model_name, contents=contents, config=cfg)
                     CURRENT_ARTICLE_REQUESTS += 1
                     if getattr(response, "usage_metadata", None):
@@ -833,9 +835,10 @@ def rewrite_with_gemini(title, content, style, category_name, category_id=0, sou
         "افحص النص أولاً؛ إذا انطبق عليه أي شرط من التالي، أرجع الكائن التالي فقط دون أي إضافات: {\"skip\": true}\n"
         "- إذا كان النص عرضاً تجارياً، تخفيضات أسعار، أو قائمة تسوق لمنتجات.\n"
         "- إذا كان الخبر عرضاً تجارياً، تخفيضات أسعار، أو قائمة تسوق لمنتجات.\n"
-        "- إذا كان الخبر محلياً ضيقاً أو ترفيهياً غير مهم للقارئ العربي العام (مثل: متجر أو خدمة أو عرف محلي، حوادث طرق، جرائم فردية، أخبار محافظات وبلديات، طقس مدينة، حفلات موسيقية أو أعمال شغب لفنانين أجانب محليين ومغمورين، أندية الدرجة الثانية، أو مشاهير غير معروفين على مستوى الوطن العربي)؛ وفي أقسام أخبار عاجلة (985) وأخبار دولية (128) وأخبار عربية (129) اقبل حصراً الأخبار السياسية والدبلوماسية والعسكرية والاقتصادية الكبرى ذات التأثير الإقليمي أو الدولي وارفض أي خبر فني أو ترفيهي أو اجتماعي محلي.\n"
+        "- إذا كان الخبر محلياً ضيقاً أو ترفيهياً غير مهم للقارئ العربي العام (مثل: متجر أو خدمة أو عرف محلي، حوادث طرق، جرائم فردية، أخبار محافظات وبلديات، طقس مدينة أو منطقة صغيرة، حفلات موسيقية أو أعمال شغب لفنانين أجانب محليين ومغمورين، أندية الدرجة الثانية، أو مشاهير غير معروفين على مستوى الوطن العربي)؛ وفي أقسام أخبار عاجلة (985) وأخبار دولية (128) وأخبار عربية (129) اقبل حصراً الأخبار السياسية والدبلوماسية والعسكرية والاقتصادية الكبرى ذات التأثير الإقليمي أو الدولي وارفض أي خبر فني أو ترفيهي أو اجتماعي محلي.\n"
         "- إذا كان القسم (تغذية وجمال) وكان المحتوى وصفة طبخ دسمة أو حلويات غير متعلقة بالتغذية الصحية.\n"
         "- إذا كان الخبر شأناً داخلياً أو خدمياً لدولة غير عربية (فواتير، أسعار محلية، ضرائب، إعانات، تأمين صحي أو اجتماعي، قوانين عمل أو مرور أو تعليم تخص سكانها فقط) ولا يمس العرب وليس له أثر دولي كبير.\n"
+        "*(الطقس المحلي يُتخطى فقط إذا خص مدينة أو محافظة أو ولاية أو مقاطعة بعينها؛ أما العواصف والكوارث التي تضرب دولة أو أجزاء واسعة منها (مثل عاصفة تضرب بريطانيا) فتُقبل.)*\n"
         f"{recent_rule}"
         "*(ملاحظة: اقبل المقال فوراً إذا كان عن أخبار إقليمية ودولية مؤثرة، قادة عالميين، اقتصاد وعملات رقمية وشركات عالمية، منتخبات وأندية الصف الأول عربياً وعالمياً، نجوم الفن الصف الأول عربياً وعالمياً، علوم، شروحات تقنية، وصفات طبخ، صحة وتغذية، حيل، موضة، أو غرائب ومواقف إنسانية)*.\n\n"
         "### المرحلة 2: قواعد التحرير والالتزام بالوقائع\n"
@@ -1566,7 +1569,13 @@ def repair_seo_with_gemini(ai_data, kw, fails):
             "واجعل الصياغة طبيعية وسليمة نحوياً. العنصر image_alt وصف للصورة فقط.\n"
             "أرجع JSON بالمفاتيح نفسها فقط:\n" + json.dumps(req, ensure_ascii=False)
         )
-        fixed = json.loads(generate_json_with_fallback(prompt, temperature=0.2, top_p=0.9, skip_lite=True))
+        print(f"جاري إصلاح مواضع الكلمة المفتاحية ({'، '.join(fails)}) بمهلة 60 ثانية لكل طلب...")
+        started = time.time()
+        try:
+            raw_fix = generate_json_with_fallback(prompt, temperature=0.2, top_p=0.9, skip_lite=True, timeout_s=60)
+        finally:
+            print(f"مدة طلب إصلاح السيو: {time.time() - started:.0f} ثانية.")
+        fixed = json.loads(raw_fix)
 
         def ok(old, new):
             if not isinstance(new, str) or _norm(kw) not in _norm(new):
@@ -2665,6 +2674,7 @@ def editorial_chief_review(ai_data, source_text="", image_webp_bytes=None):
         "14. improved_image_alt يصف الصورة المرفقة أمامك فقط؛ وصف image_alt في المسودة قد يخص صورة أخرى فلا تعتمد عليه، ولا تذكر شخصاً أو شيئاً لا يظهر.\n"
         "15. ارفض (reject) أي خبر يخص شأناً داخلياً أو خدمياً لدولة غير عربية ولا يمس العرب وليس له أثر دولي كبير.\n"
         "16. التصحيح لغوي وتحريري فقط: لا تغيّر بنية المقال ولا ترتيب فقراته ولا وسومه.\n"
+        "17. الطقس المحلي يُتخطى فقط إذا خص مدينة أو محافظة أو ولاية أو مقاطعة بعينها؛ أما العواصف والكوارث التي تضرب دولة أو أجزاء واسعة منها (مثل عاصفة تضرب بريطانيا) فتُقبل.\n"
         'أرجع JSON صالحاً فقط بهذا الشكل:\n'
         '{"reject": false, "reject_reason": "", "fixes": [{"old": "...", "new": "..."}], "remove_links": [], "meta_description": "", "improved_image_alt": "", "replace_image": false, "new_image_query": ""}'
     )
